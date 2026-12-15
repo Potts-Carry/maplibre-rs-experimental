@@ -34,7 +34,7 @@ impl OffscreenKernel for LoaderKernel {
 /// The browser's `fetch`, reading `pmtiles://` archives with range requests.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn platform_loader(_cache_directory: Option<String>) -> SharedLoader {
-    SharedLoader::new(crate::platform::http_client::web_http_client())
+    crate::platform::http_client::web_http_client()
 }
 
 /// Reqwest with the configured on-disk cache.

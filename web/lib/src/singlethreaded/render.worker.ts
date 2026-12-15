@@ -2,6 +2,7 @@ import * as maplibre from "../wasm/maplibre";
 import {initializeWasm} from "../wasm-instance.mjs";
 import {ensureWebGpuCompatibility, releaseTrackedWebGpuResources} from "../webgpu-compat.mjs";
 import {installPreloadFetchInterceptor} from "../style-preload.mjs";
+import {createWorkerPmtilesBrokerClient} from "../pmtiles-broker.mjs";
 
 type PreinitMessage = {
     type: "preinit"
@@ -13,6 +14,7 @@ type PreinitMessage = {
     scaleFactor: number
     ports: MessagePort[]
     eagerWorkerCount?: number
+    pmtilesBroker?: boolean
 }
 
 type FinishInitMessage = {
@@ -32,6 +34,7 @@ type PreinitDeferredMessage = {
     scaleFactor: number
     ports: MessagePort[]
     eagerWorkerCount?: number
+    pmtilesBroker?: boolean
 }
 
 type StyleReadyMessage = {
@@ -55,6 +58,7 @@ type InitMessage = {
     scaleFactor: number
     ports: MessagePort[]
     eagerWorkerCount?: number
+    pmtilesBroker?: boolean
     styleJson?: string
 }
 
@@ -65,6 +69,7 @@ type RenderWorkerMessage =
     | StyleReadyMessage
     | StyleErrorMessage
     | InitMessage
+    | { type: "pmtiles_range_res", reqId: number, ok: boolean, status?: number, statusText?: string, etag?: string | null, noStore?: boolean, buffer?: ArrayBuffer, error?: string }
     | { type: "resize", width: number, height: number, scaleFactor: number }
     | { type: "pmove", x: number, y: number }
     | { type: "pbtn", button: number, pressed: boolean, x: number, y: number }
@@ -84,6 +89,7 @@ if (!WEBGL) {
 }
 
 const preloadInterceptor = installPreloadFetchInterceptor(self);
+const pmtilesBroker = createWorkerPmtilesBrokerClient(self, msg => postMessage(msg));
 let wasmInitialized = false;
 const pendingWasmSeeds: Array<() => void> = [];
 
@@ -163,11 +169,16 @@ onmessage = async (event: MessageEvent<RenderWorkerMessage>) => {
     const msg = event.data;
     if (!msg) return;
 
+    if (pmtilesBroker.handleMessage(msg)) {
+        return;
+    }
+
     if (msg.type === "destroy") {
         destroyed = true;
         wasmInitialized = false;
         pendingWasmSeeds.length = 0;
         preloadInterceptor.reset();
+        pmtilesBroker.reset();
         if (pendingStyleDeferred && !pendingStyleDeferred.settled) {
             pendingStyleDeferred.settled = true;
             pendingStyleDeferred.reject(new Error("Offscreen map destroyed"));
@@ -276,6 +287,9 @@ onmessage = async (event: MessageEvent<RenderWorkerMessage>) => {
     }
 
     if (msg.type === "preinit_deferred") {
+        if (msg.pmtilesBroker) {
+            pmtilesBroker.enable();
+        }
         let resolveStyle: (styleJson?: string) => void = () => {};
         let rejectStyle: (reason: unknown) => void = () => {};
         const stylePromise = new Promise<string | undefined>((resolve, reject) => {
@@ -315,6 +329,9 @@ onmessage = async (event: MessageEvent<RenderWorkerMessage>) => {
     }
 
     if (msg.type === "preinit") {
+        if (msg.pmtilesBroker) {
+            pmtilesBroker.enable();
+        }
         const {module, memory, canvas, width, height, scaleFactor, ports, eagerWorkerCount} = msg;
         activeCanvas = canvas;
         const hasSharedMemory = Boolean(memory);
@@ -360,6 +377,9 @@ onmessage = async (event: MessageEvent<RenderWorkerMessage>) => {
     }
 
     if (msg.type === "init") {
+        if (msg.pmtilesBroker) {
+            pmtilesBroker.enable();
+        }
         const {id, module, memory, canvas, width, height, scaleFactor, ports, eagerWorkerCount, styleJson} = msg;
         activeCanvas = canvas;
         const hasSharedMemory = Boolean(memory);

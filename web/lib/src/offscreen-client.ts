@@ -8,6 +8,7 @@ import {
 } from "./mt-pool-slots.mjs";
 import {preloadStyleAssets} from "./style-preload.mjs";
 import {createStTileWorkerPool} from "./st-tile-pool.mjs";
+import {createPmtilesMetadataBroker} from "./pmtiles-broker.mjs";
 
 type Waiter = { resolve: (v: any) => void, reject: (e: any) => void };
 
@@ -128,9 +129,27 @@ export const startOffscreenController = async ({
     let compiledMainModule: WebAssembly.Module | null = null;
     let compiledWorkerModule: WebAssembly.Module | null = null;
     const sharedMemory = createSharedWasmMemory();
+    const pmtilesBroker = !MULTITHREADED ? createPmtilesMetadataBroker() : null;
+    const replyWorkerMessage = (worker: Worker, payload: unknown, transfer?: Transferable[]) => {
+        if (closed) return;
+        try {
+            if (transfer && transfer.length > 0) {
+                worker.postMessage(payload, transfer);
+            } else {
+                worker.postMessage(payload);
+            }
+        } catch {
+            // Worker was reclaimed or terminated before the response arrived.
+        }
+    };
     const stPool = !MULTITHREADED
         ? createStTileWorkerPool({
               totalCount: workerCount,
+              onWorkerMessage: (_slot: number, msg: unknown, worker: Worker) => {
+                  pmtilesBroker?.handleWorkerMessage(msg, (payload, transfer) => {
+                      replyWorkerMessage(worker, payload, transfer);
+                  });
+              },
               spawnWorker: (_slot: number, port2: MessagePort, replayMessages: unknown[]) => {
                   const worker = takeOrSpawnTileWorker();
                   if (providerUrls.length > 0) {
@@ -143,6 +162,7 @@ export const startOffscreenController = async ({
                               module: compiledWorkerModule,
                               port: port2,
                               replayMessages,
+                              pmtilesBroker: true,
                           },
                           [port2],
                       );
@@ -245,6 +265,13 @@ export const startOffscreenController = async ({
     renderWorker.onmessage = (event: MessageEvent<any>) => {
         const msg = event.data;
         if (!msg) return;
+        if (
+            pmtilesBroker?.handleWorkerMessage(msg, (payload, transfer) => {
+                replyWorkerMessage(renderWorker, payload, transfer);
+            })
+        ) {
+            return;
+        }
         if (msg.type === "rpc_ok") {
             const waiter = pending.get(msg.id);
             if (waiter) {
@@ -285,6 +312,7 @@ export const startOffscreenController = async ({
     const teardown = () => {
         if (closed) return;
         closed = true;
+        pmtilesBroker?.clear();
         styleAbort?.abort();
         cameraListener = null;
         telemetryListener = null;
@@ -319,7 +347,7 @@ export const startOffscreenController = async ({
                 for (let i = 0; i < workerCount; i++) {
                     const port2 = channels[i].port2;
                     initialStWorkers[i].postMessage(
-                        {type: "wasm_init", module: workerModule, port: port2},
+                        {type: "wasm_init", module: workerModule, port: port2, pmtilesBroker: true},
                         [port2],
                     );
                     stPool?.markInitialized(i);
@@ -496,6 +524,7 @@ export const startOffscreenController = async ({
                             scaleFactor: initial.scaleFactor,
                             ports,
                             eagerWorkerCount,
+                            pmtilesBroker: !MULTITHREADED,
                             styleJson: resolvedStyleValue,
                         },
                         [offscreen, ...ports],
@@ -520,6 +549,7 @@ export const startOffscreenController = async ({
                         scaleFactor: initial.scaleFactor,
                         ports,
                         eagerWorkerCount,
+                        pmtilesBroker: !MULTITHREADED,
                     },
                     [offscreen, ...ports],
                 );

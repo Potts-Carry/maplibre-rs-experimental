@@ -28,8 +28,17 @@ const BROWSER_MEMORY_CACHE_MAX_ITEM_BYTES: usize = 256 * 1024;
 #[cfg(not(target_feature = "atomics"))]
 const BROWSER_MEMORY_CACHE_MAX_ITEM_BYTES: usize = 512 * 1024;
 
+/// Cached response payload paired with its optional origin `ETag`.
+pub(super) type CachedBytesWithEtag = (Arc<[u8]>, Option<Arc<str>>);
+
+struct LruEntry {
+    body: Arc<[u8]>,
+    etag: Option<Arc<str>>,
+    stamp: u64,
+}
+
 struct LruState {
-    entries: HashMap<Arc<str>, (Arc<[u8]>, u64)>,
+    entries: HashMap<Arc<str>, LruEntry>,
     order: VecDeque<(Arc<str>, u64)>,
     bytes: usize,
     clock: u64,
@@ -55,31 +64,34 @@ impl LruState {
         }
     }
 
-    fn get(&mut self, key_str: &str) -> Option<Arc<[u8]>> {
-        let (key, (body, stamp)) = self.entries.get_key_value(key_str)?;
+    fn get(&mut self, key_str: &str) -> Option<CachedBytesWithEtag> {
+        let (key, entry) = self.entries.get_key_value(key_str)?;
         let key = Arc::clone(key);
-        let body = Arc::clone(body);
+        let body = Arc::clone(&entry.body);
+        let etag = entry.etag.clone();
+        let stamp = entry.stamp;
         let next_stamp = self.clock.wrapping_add(1);
         self.clock = next_stamp;
-        if *stamp != next_stamp {
+        if stamp != next_stamp {
             if let Some(entry) = self.entries.get_mut(key_str) {
-                entry.1 = next_stamp;
+                entry.stamp = next_stamp;
             }
             self.order.push_back((key, next_stamp));
             self.compact_if_needed();
         }
-        Some(body)
+        Some((body, etag))
     }
 
-    fn insert(&mut self, key_str: &str, body: &[u8]) {
+    fn insert(&mut self, key_str: &str, body: &[u8], etag: Option<&str>) {
         if body.len() > BROWSER_MEMORY_CACHE_MAX_ITEM_BYTES || body.len() > self.cap_bytes {
             return;
         }
         let next_stamp = self.clock.wrapping_add(1);
         self.clock = next_stamp;
         let payload: Arc<[u8]> = Arc::from(body);
-        if let Some((_, (old, _))) = self.entries.remove_entry(key_str) {
-            self.bytes = self.bytes.saturating_sub(old.len());
+        let etag: Option<Arc<str>> = etag.map(Arc::from);
+        if let Some((_, old)) = self.entries.remove_entry(key_str) {
+            self.bytes = self.bytes.saturating_sub(old.body.len());
         }
         while self.bytes.saturating_add(payload.len()) > self.cap_bytes {
             let Some((evict_key, evict_stamp)) = self.order.pop_front() else {
@@ -90,16 +102,23 @@ impl LruState {
             if self
                 .entries
                 .get(evict_key.as_ref())
-                .is_some_and(|(_, current)| *current == evict_stamp)
+                .is_some_and(|current| current.stamp == evict_stamp)
             {
-                if let Some((evicted, _)) = self.entries.remove(evict_key.as_ref()) {
-                    self.bytes = self.bytes.saturating_sub(evicted.len());
+                if let Some(evicted) = self.entries.remove(evict_key.as_ref()) {
+                    self.bytes = self.bytes.saturating_sub(evicted.body.len());
                 }
             }
         }
         let key: Arc<str> = Arc::from(key_str);
         self.bytes = self.bytes.saturating_add(payload.len());
-        self.entries.insert(Arc::clone(&key), (payload, next_stamp));
+        self.entries.insert(
+            Arc::clone(&key),
+            LruEntry {
+                body: payload,
+                etag,
+                stamp: next_stamp,
+            },
+        );
         self.order.push_back((key, next_stamp));
         self.compact_if_needed();
     }
@@ -113,7 +132,7 @@ impl LruState {
         self.order.retain(|(key, stamp)| {
             entries
                 .get(key.as_ref())
-                .is_some_and(|(_, current)| *current == *stamp)
+                .is_some_and(|current| current.stamp == *stamp)
         });
     }
 }
@@ -154,12 +173,24 @@ impl BrowserMemoryCache {
 
     /// Looks up `key` and updates its LRU recency stamp on hit.
     pub fn get(&self, key: &str) -> Option<Arc<[u8]>> {
+        crate::util::sync::lock_unpoisoned(&self.0)
+            .get(key)
+            .map(|(body, _)| body)
+    }
+
+    /// Looks up `key` and returns both payload bytes and any stored `ETag`.
+    pub(super) fn get_with_etag(&self, key: &str) -> Option<CachedBytesWithEtag> {
         crate::util::sync::lock_unpoisoned(&self.0).get(key)
     }
 
     /// Inserts `body` under `key`, evicting least-recently-used entries to stay under budget.
     pub fn insert(&self, key: &str, body: &[u8]) {
-        crate::util::sync::lock_unpoisoned(&self.0).insert(key, body);
+        crate::util::sync::lock_unpoisoned(&self.0).insert(key, body, None);
+    }
+
+    /// Inserts `body` alongside an optional `etag` under `key`.
+    pub(super) fn insert_with_etag(&self, key: &str, body: &[u8], etag: Option<&str>) {
+        crate::util::sync::lock_unpoisoned(&self.0).insert(key, body, etag);
     }
 
     /// Current byte footprint held in the in-memory cache.

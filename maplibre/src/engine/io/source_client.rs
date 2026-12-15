@@ -23,7 +23,8 @@ pub use self::{
     },
     network::{Connectivity, NetworkState, NetworkStatus, OfflineError},
     request::{
-        is_remote_http_url, CachePolicy, DataUrlError, HttpRequest, RequestTransform, ResourceKind,
+        cache_control_forbids_store, is_remote_http_url, ByteRange, CachePolicy, DataUrlError,
+        HttpRequest, HttpResponse, RangeOutOfBounds, RequestTransform, ResourceKind,
     },
 };
 use crate::{
@@ -79,56 +80,16 @@ pub trait HttpClient: Clone + Sync + Send + 'static {
         }
         self.fetch_request(req).await
     }
-}
 
-/// A span of a resource's bytes, as an HTTP `Range` header asks for it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ByteRange {
-    /// First byte.
-    pub offset: u64,
-    /// Number of bytes.
-    pub length: u64,
-}
-
-/// A range reaches past the end of the resource it was asked of.
-#[derive(Error, Debug)]
-#[error("bytes {offset}..{end} are past the end of {url} ({size} bytes)")]
-pub struct RangeOutOfBounds {
-    /// The resource.
-    pub url: String,
-    /// First byte asked for.
-    pub offset: u64,
-    /// One past the last byte asked for.
-    pub end: u64,
-    /// The resource's size.
-    pub size: usize,
-}
-
-impl ByteRange {
-    /// The `Range` header value asking for these bytes.
-    pub fn header(&self) -> String {
-        format!(
-            "bytes={}-{}",
-            self.offset,
-            self.offset + self.length.saturating_sub(1)
-        )
-    }
-
-    /// These bytes of a whole body, or an error when the body is too short.
-    pub fn slice<'a>(&self, url: &str, body: &'a [u8]) -> Result<&'a [u8], SourceFetchError> {
-        let end = self.offset.saturating_add(self.length);
-        usize::try_from(self.offset)
-            .ok()
-            .zip(usize::try_from(end).ok())
-            .and_then(|(start, end)| body.get(start..end))
-            .ok_or_else(|| {
-                SourceFetchError(Box::new(RangeOutOfBounds {
-                    url: url.to_owned(),
-                    offset: self.offset,
-                    end,
-                    size: body.len(),
-                }))
-            })
+    /// Executes `req` under `status`, returning response bytes alongside optional caching metadata.
+    async fn fetch_response_with_status(
+        &self,
+        req: &HttpRequest,
+        status: NetworkStatus,
+    ) -> Result<HttpResponse, SourceFetchError> {
+        Ok(HttpResponse::from_bytes(
+            self.fetch_request_with_status(req, status).await?,
+        ))
     }
 }
 
@@ -226,6 +187,18 @@ impl SourceFetchError {
     /// tile rather than a failure.
     pub fn is_not_found(&self) -> bool {
         self.0.downcast_ref::<TileNotFound>().is_some()
+    }
+
+    /// Returns the HTTP error status code if this failure was an [`HttpResponseError`].
+    pub fn http_status(&self) -> Option<u16> {
+        self.0
+            .downcast_ref::<HttpResponseError>()
+            .map(|error| error.status)
+    }
+
+    /// Whether this failure resulted from a byte range reaching past the resource end.
+    pub fn is_range_out_of_bounds(&self) -> bool {
+        self.0.downcast_ref::<RangeOutOfBounds>().is_some()
     }
 
     /// The message with every underlying cause appended, for single-line logs that would

@@ -20,11 +20,14 @@ use futures::channel::oneshot;
 use crate::io::chartpack::{ChartpackReader, ChartpackUrl};
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-io"))]
 use crate::io::mbtiles::{MbtilesReader, MbtilesUrl};
+#[cfg(not(target_arch = "wasm32"))]
+mod local_file;
+
 use crate::io::{
     pmtiles::{PmtilesReader, PmtilesUrl},
     source_client::{
         is_remote_http_url, request::decode_data_url, ByteRange, CachePolicy, HttpClient,
-        HttpRequest, NetworkStatus, ResourceKind, SourceFetchError,
+        HttpRequest, HttpResponse, NetworkStatus, RangeOutOfBounds, ResourceKind, SourceFetchError,
     },
 };
 
@@ -58,6 +61,17 @@ pub trait ResourceLoader: Send + Sync + 'static {
         }
         self.load_request(req).await
     }
+
+    /// Executes `req` under `status`, returning response bytes alongside optional caching metadata.
+    async fn load_response_with_status(
+        &self,
+        req: &HttpRequest,
+        status: NetworkStatus,
+    ) -> Result<HttpResponse, SourceFetchError> {
+        Ok(HttpResponse::from_bytes(
+            self.load_request_with_status(req, status).await?,
+        ))
+    }
 }
 
 #[cfg_attr(not(feature = "thread-safe-futures"), async_trait(?Send))]
@@ -81,6 +95,14 @@ impl<T: HttpClient> ResourceLoader for T {
         status: NetworkStatus,
     ) -> Result<Vec<u8>, SourceFetchError> {
         self.fetch_request_with_status(req, status).await
+    }
+
+    async fn load_response_with_status(
+        &self,
+        req: &HttpRequest,
+        status: NetworkStatus,
+    ) -> Result<HttpResponse, SourceFetchError> {
+        self.fetch_response_with_status(req, status).await
     }
 }
 
@@ -112,10 +134,16 @@ struct Key {
     status: NetworkStatus,
 }
 
+struct SharedResponse {
+    body: Arc<[u8]>,
+    etag: Option<Arc<str>>,
+    no_store: bool,
+}
+
 /// What the request in flight delivers to the requests waiting for it.
 #[derive(Clone)]
 enum Outcome {
-    Body(Arc<[u8]>),
+    Body(Arc<SharedResponse>),
     Failed(Arc<Failure>),
 }
 
@@ -127,26 +155,53 @@ struct Failure {
     not_found: bool,
     offline: bool,
     retryable: bool,
+    http_status: Option<u16>,
+    range_out_of_bounds: bool,
 }
 
 impl Outcome {
-    fn new(result: &Result<Vec<u8>, SourceFetchError>) -> Self {
+    fn new(result: &Result<HttpResponse, SourceFetchError>) -> Self {
         match result {
-            Ok(body) => Self::Body(Arc::from(body.as_slice())),
+            Ok(resp) => Self::Body(Arc::new(SharedResponse {
+                body: Arc::from(resp.body.as_slice()),
+                etag: resp.etag.as_deref().map(Arc::from),
+                no_store: resp.no_store,
+            })),
             Err(error) => Self::Failed(Arc::new(Failure {
                 description: error.describe(),
                 not_found: error.is_not_found(),
                 offline: error.is_offline(),
                 retryable: error.is_retryable(),
+                http_status: error.http_status(),
+                range_out_of_bounds: error.is_range_out_of_bounds(),
             })),
         }
     }
 
-    fn into_result(self, url: &str) -> Result<Vec<u8>, SourceFetchError> {
+    fn into_result(self, url: &str) -> Result<HttpResponse, SourceFetchError> {
         match self {
-            Self::Body(body) => Ok(body.to_vec()),
+            Self::Body(resp) => Ok(HttpResponse {
+                body: resp.body.to_vec(),
+                etag: resp.etag.as_deref().map(str::to_owned),
+                no_store: resp.no_store,
+            }),
             Self::Failed(failure) if failure.not_found => Err(SourceFetchError::not_found(url)),
             Self::Failed(failure) if failure.offline => Err(SourceFetchError::offline(url)),
+            Self::Failed(failure) if failure.http_status.is_some() => {
+                Err(SourceFetchError::http_response(
+                    url,
+                    failure.http_status.unwrap_or(500),
+                    SharedFailure(failure),
+                ))
+            }
+            Self::Failed(failure) if failure.range_out_of_bounds => {
+                Err(SourceFetchError(Box::new(RangeOutOfBounds {
+                    url: url.to_owned(),
+                    offset: 0,
+                    end: 0,
+                    size: 0,
+                })))
+            }
             Self::Failed(failure) if failure.retryable => {
                 Err(SourceFetchError::temporary(SharedFailure(failure)))
             }
@@ -194,11 +249,11 @@ impl Inner {
         self.table().remove(key).unwrap_or_default()
     }
 
-    async fn load_request(
+    async fn load_response(
         &self,
         req: &HttpRequest,
         status: NetworkStatus,
-    ) -> Result<Vec<u8>, SourceFetchError> {
+    ) -> Result<HttpResponse, SourceFetchError> {
         let key = Key {
             url: req.url.clone(),
             range: req.range,
@@ -235,11 +290,17 @@ impl Inner {
                     };
                     #[cfg(not(target_arch = "wasm32"))]
                     if let Some(raw_path) = req.url.strip_prefix("file://") {
-                        let result = self.load_local_file(&req.url, raw_path, req.range);
+                        let result = local_file::load_local_file(
+                            &self.local_files,
+                            &req.url,
+                            raw_path,
+                            req.range,
+                        )
+                        .map(HttpResponse::from_bytes);
                         leader.finish(Outcome::new(&result));
                         return result;
                     }
-                    let result = self.loader.load_request_with_status(req, status).await;
+                    let result = self.loader.load_response_with_status(req, status).await;
                     leader.finish(Outcome::new(&result));
                     return result;
                 }
@@ -262,6 +323,11 @@ impl SharedLoader {
             #[cfg(not(target_arch = "wasm32"))]
             local_files: Mutex::default(),
         }))
+    }
+
+    /// Drops cached PMTiles metadata for `archive` so the next request re-reads its header and root.
+    pub fn invalidate_pmtiles(&self, archive: &str) {
+        self.0.pmtiles.invalidate(archive);
     }
 }
 
@@ -296,8 +362,18 @@ impl HttpClient for SharedLoader {
         req: &HttpRequest,
         status: NetworkStatus,
     ) -> Result<Vec<u8>, SourceFetchError> {
+        self.fetch_response_with_status(req, status)
+            .await
+            .map(|resp| resp.body)
+    }
+
+    async fn fetch_response_with_status(
+        &self,
+        req: &HttpRequest,
+        status: NetworkStatus,
+    ) -> Result<HttpResponse, SourceFetchError> {
         if let Some(local) = decode_data_url(&req.url, req.range) {
-            return local;
+            return local.map(HttpResponse::from_bytes);
         }
         // An archive's range requests come back through this loader, so concurrent readers of
         // one archive share them.
@@ -307,7 +383,8 @@ impl HttpClient for SharedLoader {
                     .0
                     .pmtiles
                     .fetch_with_context(self, req, status, pmtiles_req)
-                    .await;
+                    .await
+                    .map(HttpResponse::from_bytes);
             }
             #[cfg(all(not(target_arch = "wasm32"), feature = "chartpack"))]
             if let Some(chart_req) = ChartpackUrl::parse(&req.url) {
@@ -315,122 +392,21 @@ impl HttpClient for SharedLoader {
                     .0
                     .chartpack
                     .fetch_with_context(self, req, status, chart_req)
-                    .await;
+                    .await
+                    .map(HttpResponse::from_bytes);
             }
         }
         #[cfg(all(not(target_arch = "wasm32"), feature = "native-io"))]
         if let Some(mbtiles_req) = MbtilesUrl::parse(&req.url) {
-            return self.0.mbtiles.fetch_with_context(req, mbtiles_req).await;
+            return self
+                .0
+                .mbtiles
+                .fetch_with_context(req, mbtiles_req)
+                .await
+                .map(HttpResponse::from_bytes);
         }
-        self.0.load_request(req, status).await
+        self.0.load_response(req, status).await
     }
-}
-
-impl Inner {
-    #[cfg(not(target_arch = "wasm32"))]
-    fn open_cached_file(
-        &self,
-        url: &str,
-        decoded: &std::path::Path,
-    ) -> Result<(Arc<std::fs::File>, u64), SourceFetchError> {
-        use std::io::ErrorKind;
-
-        {
-            let guard = crate::util::sync::lock_unpoisoned(&self.local_files);
-            if let Some(entry) = guard.get(decoded) {
-                return Ok(entry.clone());
-            }
-        }
-        let file = std::fs::File::open(decoded).map_err(|err| {
-            if err.kind() == ErrorKind::NotFound {
-                SourceFetchError::not_found(url)
-            } else {
-                SourceFetchError(Box::new(err))
-            }
-        })?;
-        let size_u64 = file
-            .metadata()
-            .map_err(|err| SourceFetchError(Box::new(err)))?
-            .len();
-        let handle = Arc::new(file);
-        let mut guard = crate::util::sync::lock_unpoisoned(&self.local_files);
-        guard.insert(decoded.to_path_buf(), (Arc::clone(&handle), size_u64));
-        Ok((handle, size_u64))
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn load_local_file(
-        &self,
-        url: &str,
-        raw_path: &str,
-        range: Option<ByteRange>,
-    ) -> Result<Vec<u8>, SourceFetchError> {
-        use std::io::ErrorKind;
-
-        use crate::io::source_client::RangeOutOfBounds;
-
-        let stripped = raw_path.strip_prefix("localhost").unwrap_or(raw_path);
-        #[cfg(windows)]
-        let stripped = if stripped.as_bytes().get(2) == Some(&b':') {
-            stripped.strip_prefix('/').unwrap_or(stripped)
-        } else {
-            stripped
-        };
-        let decoded = percent_decode_path(stripped);
-
-        match range {
-            None => std::fs::read(&decoded).map_err(|err| {
-                if err.kind() == ErrorKind::NotFound {
-                    SourceFetchError::not_found(url)
-                } else {
-                    SourceFetchError(Box::new(err))
-                }
-            }),
-            Some(range) => {
-                let (file, size_u64) = self.open_cached_file(url, &decoded)?;
-                let end = range.offset.saturating_add(range.length);
-                if end > size_u64 {
-                    return Err(SourceFetchError(Box::new(RangeOutOfBounds {
-                        url: url.to_owned(),
-                        offset: range.offset,
-                        end,
-                        size: usize::try_from(size_u64).unwrap_or(usize::MAX),
-                    })));
-                }
-                let len =
-                    usize::try_from(range.length).map_err(|err| SourceFetchError(Box::new(err)))?;
-                let mut buf = vec![0_u8; len];
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::FileExt;
-                    if let Err(err) = file.read_exact_at(&mut buf, range.offset) {
-                        crate::util::sync::lock_unpoisoned(&self.local_files).remove(&decoded);
-                        return Err(SourceFetchError(Box::new(err)));
-                    }
-                }
-                #[cfg(not(unix))]
-                {
-                    let _ = file;
-                    use std::io::{Read, Seek, SeekFrom};
-                    let mut fresh = std::fs::File::open(&decoded)
-                        .map_err(|err| SourceFetchError(Box::new(err)))?;
-                    fresh
-                        .seek(SeekFrom::Start(range.offset))
-                        .map_err(|err| SourceFetchError(Box::new(err)))?;
-                    fresh
-                        .read_exact(&mut buf)
-                        .map_err(|err| SourceFetchError(Box::new(err)))?;
-                }
-                Ok(buf)
-            }
-        }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn percent_decode_path(input: &str) -> std::path::PathBuf {
-    let decoded = crate::io::source_client::request::percent_decode_bytes(input);
-    std::path::PathBuf::from(String::from_utf8_lossy(&decoded).into_owned())
 }
 
 #[cfg(test)]

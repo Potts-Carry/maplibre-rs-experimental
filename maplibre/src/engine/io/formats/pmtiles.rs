@@ -3,99 +3,55 @@
 //! As with GL JS's `pmtiles` protocol, a source names an archive as `pmtiles://<archive URL>`.
 //! That URL answers with a TileJSON document built from the archive's header and metadata,
 //! whose tile template `pmtiles://<archive URL>/{z}/{x}/{y}` then answers with each tile. The
-//! header and directories are read once per archive and kept; a tile costs one range request.
+//! header and directories are read once per cacheable archive revision and request context,
+//! coalesced across concurrent callers; a tile costs one range request.
 
 use std::sync::{Arc, Mutex};
 
-use async_trait::async_trait;
-use rustc_hash::FxHashMap;
-use thiserror::Error;
-
-pub use self::format::PmtilesFormatError;
-use self::format::{
-    decompress_async, find, parse_directory, tile_id, Entry, Found, Header, HEADER_BYTES,
+use self::{
+    cache::{
+        acquire_open, Archive, ArchiveKey, LeafOutcome, LeafSlot, OpenOutcome, OpenSlot,
+        ReaderState, SharedFailure,
+    },
+    client::{build_tile_json_document, failed},
+    format::{
+        decompress_async, find, parse_directory, tile_id, Entry, Found, Header, HEADER_BYTES,
+    },
+};
+pub use self::{
+    client::{PmtilesClient, PmtilesError, PmtilesUrl},
+    format::PmtilesFormatError,
 };
 use crate::io::source_client::{
-    ByteRange, HttpClient, HttpRequest, NetworkStatus, ResourceKind, SourceFetchError,
+    ByteRange, HttpClient, HttpRequest, HttpResponse, NetworkStatus, ResourceKind, SourceFetchError,
 };
 
+mod cache;
+mod client;
 mod format;
 
-const SCHEME: &str = "pmtiles://";
 /// Root, leaf and leaf-of-leaf: the deepest the format nests directories.
 const MAX_DEPTH: usize = 3;
 
-/// What a `pmtiles://` URL asks for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PmtilesUrl {
-    /// The archive's TileJSON.
-    Archive(String),
-    /// One tile of the archive.
-    Tile {
-        /// The archive's own URL.
-        archive: String,
-        /// Zoom.
-        z: u8,
-        /// Column.
-        x: u32,
-        /// Row.
-        y: u32,
-    },
-}
-
-impl PmtilesUrl {
-    /// Reads a `pmtiles://` URL; any other URL is `None`.
-    pub fn parse(url: &str) -> Option<Self> {
-        let rest = url.strip_prefix(SCHEME)?;
-        let mut parts = rest.rsplitn(4, '/');
-        let tile = (|| {
-            let y = parts.next()?.parse().ok()?;
-            let x = parts.next()?.parse().ok()?;
-            let z = parts.next()?.parse().ok()?;
-            Some((parts.next()?.to_owned(), z, x, y))
-        })();
-        Some(match tile {
-            Some((archive, z, x, y)) => Self::Tile { archive, z, x, y },
-            None => Self::Archive(rest.to_owned()),
-        })
-    }
-}
-
-/// An archive could not be read.
-#[derive(Error, Debug)]
-#[error("cannot read PMTiles archive {archive}")]
-pub struct PmtilesError {
-    /// The archive's URL.
-    pub archive: String,
-    /// Why.
-    #[source]
-    pub source: PmtilesFormatError,
-}
-
-fn failed(archive: &str, source: PmtilesFormatError) -> SourceFetchError {
-    SourceFetchError(Box::new(PmtilesError {
-        archive: archive.to_owned(),
-        source,
-    }))
-}
-
-struct Archive {
-    header: Header,
-    root: Vec<Entry>,
-    leaves: Mutex<FxHashMap<u64, Arc<Vec<Entry>>>>,
-}
-
-/// Reads tiles out of PMTiles archives, keeping each archive's header and directories.
+/// Reads tiles out of PMTiles archives, coalescing concurrent opens and keeping bounded caches
+/// of headers and directories per archive revision and request header context.
 #[derive(Clone, Default)]
 pub struct PmtilesReader {
-    archives: Arc<Mutex<FxHashMap<String, Arc<Archive>>>>,
+    state: Arc<Mutex<ReaderState>>,
 }
 
 #[inline(never)]
-fn build_range_request(base: &HttpRequest, url: &str, offset: u64, length: u64) -> HttpRequest {
+fn build_range_request(
+    base: &HttpRequest,
+    url: &str,
+    offset: u64,
+    length: u64,
+    kind: ResourceKind,
+) -> HttpRequest {
     let mut sub = base.clone();
     sub.url = url.to_owned();
     sub.range = Some(ByteRange { offset, length });
+    sub.resource_kind = kind;
     sub
 }
 
@@ -109,37 +65,29 @@ fn parse_dir(archive: &str, bytes: &[u8]) -> Result<Vec<Entry>, SourceFetchError
     parse_directory(bytes).map_err(|error| failed(archive, error))
 }
 
-#[inline(never)]
-fn build_tile_json_document(
-    header: &Header,
-    archive: &str,
-    metadata: &[u8],
-) -> Result<Vec<u8>, SourceFetchError> {
-    let mut document = match serde_json::from_slice::<serde_json::Value>(metadata) {
-        Ok(serde_json::Value::Object(fields)) => fields,
-        _ => serde_json::Map::new(),
-    };
-    let [west, south, east, north] = header.bounds;
-    for (key, value) in [
-        ("tilejson", serde_json::json!("3.0.0")),
-        (
-            "tiles",
-            serde_json::json!([format!("{SCHEME}{archive}/{{z}}/{{x}}/{{y}}")]),
-        ),
-        ("minzoom", serde_json::json!(header.zooms.0)),
-        ("maxzoom", serde_json::json!(header.zooms.1)),
-        ("bounds", serde_json::json!([west, south, east, north])),
-        (
-            "center",
-            serde_json::json!([header.center.0, header.center.1, header.center.2]),
-        ),
-    ] {
-        document.insert(key.to_owned(), value);
-    }
-    let mut out = Vec::with_capacity(256);
-    crate::util::json::write_json_bytes(&serde_json::Value::Object(document), &mut out);
-    Ok(out)
+fn etag_mismatch(expected: &Option<String>, actual: &Option<String>) -> bool {
+    matches!((expected, actual), (Some(lhs), Some(rhs)) if lhs != rhs)
 }
+
+fn is_stale_revision_error(error: &SourceFetchError) -> bool {
+    error.is_range_out_of_bounds() || matches!(error.http_status(), Some(412 | 416))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn notify_host_invalidation(archive: &str) {
+    use wasm_bindgen::{JsCast, JsValue};
+    let global = js_sys::global();
+    if let Ok(val) =
+        js_sys::Reflect::get(&global, &JsValue::from_str("__maplibrePmtilesInvalidate"))
+    {
+        if let Some(func) = val.dyn_ref::<js_sys::Function>() {
+            drop(func.call1(&global, &JsValue::from_str(archive)));
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn notify_host_invalidation(_archive: &str) {}
 
 struct ArchiveRequest<'a, C> {
     client: &'a C,
@@ -148,16 +96,61 @@ struct ArchiveRequest<'a, C> {
     archive: &'a str,
 }
 
-async fn range<C: HttpClient>(
+async fn range_response<C: HttpClient>(
     ctx: &ArchiveRequest<'_, C>,
     offset: u64,
     length: u64,
-) -> Result<Vec<u8>, SourceFetchError> {
-    let sub = build_range_request(ctx.base, ctx.archive, offset, length);
-    ctx.client.fetch_request_with_status(&sub, ctx.status).await
+    kind: ResourceKind,
+) -> Result<HttpResponse, SourceFetchError> {
+    let sub = build_range_request(ctx.base, ctx.archive, offset, length, kind);
+    ctx.client
+        .fetch_response_with_status(&sub, ctx.status)
+        .await
+}
+
+enum LocateOutcome {
+    Found(Entry),
+    Missing,
+    RevisionChanged,
+}
+
+enum LeafFetch {
+    Entries(Arc<Vec<Entry>>),
+    RevisionChanged,
 }
 
 impl PmtilesReader {
+    /// Creates a reader with explicit LRU ceilings for cached archives and per-archive leaves.
+    pub fn with_cache_limits(max_archives: usize, max_leaves: usize) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(ReaderState::with_limits(
+                max_archives,
+                max_leaves,
+            ))),
+        }
+    }
+
+    /// Drops any cached metadata for `archive` across all request header contexts.
+    pub fn invalidate(&self, archive: &str) {
+        crate::util::sync::lock_unpoisoned(&self.state).invalidate_archive(archive);
+        notify_host_invalidation(archive);
+    }
+
+    /// Drops all cached archive metadata.
+    pub fn clear(&self) {
+        crate::util::sync::lock_unpoisoned(&self.state).clear();
+    }
+
+    fn invalidate_stale<C>(&self, ctx: &ArchiveRequest<'_, C>, opened: &Arc<Archive>) {
+        let key = ArchiveKey::new(ctx.archive, &ctx.base.headers);
+        crate::util::sync::lock_unpoisoned(&self.state).invalidate_if_same(&key, opened);
+        notify_host_invalidation(ctx.archive);
+    }
+
+    fn max_leaves(&self) -> usize {
+        crate::util::sync::lock_unpoisoned(&self.state).max_leaves()
+    }
+
     /// Answers a `pmtiles://` request through `client`'s range requests.
     pub async fn fetch<C: HttpClient>(
         &self,
@@ -196,83 +189,116 @@ impl PmtilesReader {
                     status,
                     archive: &archive,
                 };
-                let opened = self.open(&ctx).await?;
-                let Some(entry) = self.locate(&ctx, &opened, id).await? else {
-                    return Err(SourceFetchError::not_found(&base.url));
-                };
-                let bytes = range(
-                    &ctx,
-                    opened.header.tiles_offset + entry.offset,
-                    entry.length,
-                )
-                .await?;
-                decompress_async(opened.header.tile_compression, bytes, "tile")
-                    .await
-                    .map_err(|error| failed(&archive, error))
+                self.fetch_tile(&ctx, id).await
             }
         }
+    }
+
+    async fn fetch_tile<C: HttpClient>(
+        &self,
+        ctx: &ArchiveRequest<'_, C>,
+        id: u64,
+    ) -> Result<Vec<u8>, SourceFetchError> {
+        for attempt in 0..2 {
+            let opened = self.open(ctx).await?;
+            let entry = match self.locate(ctx, &opened, id).await? {
+                LocateOutcome::Found(entry) => entry,
+                LocateOutcome::Missing => return Err(SourceFetchError::not_found(&ctx.base.url)),
+                LocateOutcome::RevisionChanged if attempt == 0 => {
+                    self.invalidate_stale(ctx, &opened);
+                    continue;
+                }
+                LocateOutcome::RevisionChanged => {
+                    return Err(failed(
+                        ctx.archive,
+                        PmtilesFormatError::Truncated("directory"),
+                    ));
+                }
+            };
+            let resp = match range_response(
+                ctx,
+                opened.header.tiles_offset + entry.offset,
+                entry.length,
+                ResourceKind::Tile,
+            )
+            .await
+            {
+                Ok(resp) => resp,
+                Err(error) if attempt == 0 && is_stale_revision_error(&error) => {
+                    self.invalidate_stale(ctx, &opened);
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+            if attempt == 0 && etag_mismatch(&opened.etag, &resp.etag) {
+                self.invalidate_stale(ctx, &opened);
+                continue;
+            }
+            return decompress_async(opened.header.tile_compression, resp.body, "tile")
+                .await
+                .map_err(|error| failed(ctx.archive, error));
+        }
+        Err(failed(ctx.archive, PmtilesFormatError::Truncated("tile")))
     }
 
     async fn open<C: HttpClient>(
         &self,
         ctx: &ArchiveRequest<'_, C>,
     ) -> Result<Arc<Archive>, SourceFetchError> {
-        if !ctx.base.cache_policy.is_volatile() {
-            if let Some(opened) = self.cached(ctx.archive) {
-                return Ok(opened);
+        if ctx.base.cache_policy.is_volatile() {
+            return self.open_uncached(ctx).await;
+        }
+        let key = ArchiveKey::new(ctx.archive, &ctx.base.headers);
+        loop {
+            match acquire_open(&self.state, key.clone(), ctx.status) {
+                OpenSlot::Cached(opened) => return Ok(opened),
+                OpenSlot::Wait(rx) => match rx.await {
+                    Ok(outcome) => return outcome.into_result(ctx.archive),
+                    Err(_) => continue,
+                },
+                OpenSlot::Lead(guard) => match self.open_uncached(ctx).await {
+                    Ok(opened) => {
+                        let store = opened.cacheable.then(|| (key, Arc::clone(&opened)));
+                        guard.finish(OpenOutcome::Opened(Arc::clone(&opened)), store);
+                        return Ok(opened);
+                    }
+                    Err(error) => {
+                        guard.finish(OpenOutcome::Failed(SharedFailure::from_error(&error)), None);
+                        return Err(error);
+                    }
+                },
             }
         }
-        let bytes = range(ctx, 0, HEADER_BYTES).await?;
-        let header = parse_header(ctx.archive, &bytes)?;
-        let root = self
-            .directory(ctx, &header, header.root.0, header.root.1)
-            .await?;
-        let opened = self.finish_open(
-            ctx.archive,
-            header,
-            root,
-            ctx.base.cache_policy.is_volatile(),
-        );
-        Ok(opened)
     }
 
-    #[inline(never)]
-    fn finish_open(
+    async fn open_uncached<C: HttpClient>(
         &self,
-        archive: &str,
-        header: Header,
-        root: Vec<Entry>,
-        is_volatile: bool,
-    ) -> Arc<Archive> {
-        let opened = Arc::new(Archive {
-            header,
-            root,
-            leaves: Mutex::default(),
-        });
-        if !is_volatile {
-            crate::util::sync::lock_unpoisoned(&self.archives)
-                .insert(archive.to_owned(), opened.clone());
+        ctx: &ArchiveRequest<'_, C>,
+    ) -> Result<Arc<Archive>, SourceFetchError> {
+        for attempt in 0..2 {
+            let header_resp = range_response(ctx, 0, HEADER_BYTES, ResourceKind::Source).await?;
+            let header = parse_header(ctx.archive, &header_resp.body)?;
+            let root_resp =
+                range_response(ctx, header.root.0, header.root.1, ResourceKind::Source).await?;
+            if attempt == 0 && etag_mismatch(&header_resp.etag, &root_resp.etag) {
+                notify_host_invalidation(ctx.archive);
+                continue;
+            }
+            let root_bytes =
+                decompress_async(header.internal_compression, root_resp.body, "directory")
+                    .await
+                    .map_err(|error| failed(ctx.archive, error))?;
+            let root = parse_dir(ctx.archive, &root_bytes)?;
+            let cacheable = !ctx.base.cache_policy.is_volatile()
+                && !header_resp.no_store
+                && !root_resp.no_store;
+            let etag = root_resp.etag.or(header_resp.etag);
+            return Ok(Arc::new(Archive::new(header, root, etag, cacheable)));
         }
-        opened
-    }
-
-    #[inline(never)]
-    fn cached(&self, archive: &str) -> Option<Arc<Archive>> {
-        crate::util::sync::lock_unpoisoned(&self.archives)
-            .get(archive)
-            .cloned()
-    }
-
-    #[inline(never)]
-    fn lookup_leaf(opened: &Archive, offset: u64) -> Option<Arc<Vec<Entry>>> {
-        crate::util::sync::lock_unpoisoned(&opened.leaves)
-            .get(&offset)
-            .cloned()
-    }
-
-    #[inline(never)]
-    fn store_leaf(opened: &Archive, offset: u64, entries: Arc<Vec<Entry>>) {
-        crate::util::sync::lock_unpoisoned(&opened.leaves).insert(offset, entries);
+        Err(failed(
+            ctx.archive,
+            PmtilesFormatError::Truncated("directory"),
+        ))
     }
 
     #[inline(never)]
@@ -280,18 +306,78 @@ impl PmtilesReader {
         find(entries, id)
     }
 
-    async fn directory<C: HttpClient>(
+    async fn fetch_leaf_uncached<C: HttpClient>(
         &self,
         ctx: &ArchiveRequest<'_, C>,
-        header: &Header,
+        opened: &Archive,
         offset: u64,
         length: u64,
-    ) -> Result<Vec<Entry>, SourceFetchError> {
-        let bytes = range(ctx, offset, length).await?;
-        let bytes = decompress_async(header.internal_compression, bytes, "directory")
+    ) -> Result<(LeafFetch, bool), SourceFetchError> {
+        let resp = match range_response(ctx, offset, length, ResourceKind::Source).await {
+            Ok(resp) => resp,
+            Err(error) if is_stale_revision_error(&error) => {
+                return Ok((LeafFetch::RevisionChanged, false));
+            }
+            Err(error) => return Err(error),
+        };
+        if etag_mismatch(&opened.etag, &resp.etag) {
+            return Ok((LeafFetch::RevisionChanged, false));
+        }
+        let bytes = decompress_async(opened.header.internal_compression, resp.body, "directory")
             .await
             .map_err(|error| failed(ctx.archive, error))?;
-        parse_dir(ctx.archive, &bytes)
+        let entries = Arc::new(parse_dir(ctx.archive, &bytes)?);
+        let cacheable = opened.cacheable && !ctx.base.cache_policy.is_volatile() && !resp.no_store;
+        Ok((LeafFetch::Entries(entries), cacheable))
+    }
+
+    async fn load_leaf<C: HttpClient>(
+        &self,
+        ctx: &ArchiveRequest<'_, C>,
+        opened: &Archive,
+        offset: u64,
+        length: u64,
+    ) -> Result<LeafFetch, SourceFetchError> {
+        if ctx.base.cache_policy.is_volatile() {
+            return Ok(self
+                .fetch_leaf_uncached(ctx, opened, offset, length)
+                .await?
+                .0);
+        }
+        let max_leaves = self.max_leaves();
+        loop {
+            match opened.acquire_leaf(offset, max_leaves) {
+                LeafSlot::Cached(entries) => return Ok(LeafFetch::Entries(entries)),
+                LeafSlot::Wait(rx) => match rx.await {
+                    Ok(LeafOutcome::Entries(entries)) => return Ok(LeafFetch::Entries(entries)),
+                    Ok(LeafOutcome::RevisionChanged) => return Ok(LeafFetch::RevisionChanged),
+                    Ok(LeafOutcome::Failed(failure)) => {
+                        return Err(failure.into_error(ctx.archive));
+                    }
+                    Err(_) => continue,
+                },
+                LeafSlot::Lead(guard) => {
+                    match self.fetch_leaf_uncached(ctx, opened, offset, length).await {
+                        Ok((LeafFetch::Entries(entries), cacheable)) => {
+                            let store = cacheable.then(|| Arc::clone(&entries));
+                            guard.finish(LeafOutcome::Entries(Arc::clone(&entries)), store);
+                            return Ok(LeafFetch::Entries(entries));
+                        }
+                        Ok((LeafFetch::RevisionChanged, _)) => {
+                            guard.finish(LeafOutcome::RevisionChanged, None);
+                            return Ok(LeafFetch::RevisionChanged);
+                        }
+                        Err(error) => {
+                            guard.finish(
+                                LeafOutcome::Failed(SharedFailure::from_error(&error)),
+                                None,
+                            );
+                            return Err(error);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     async fn locate<C: HttpClient>(
@@ -299,25 +385,18 @@ impl PmtilesReader {
         ctx: &ArchiveRequest<'_, C>,
         opened: &Archive,
         id: u64,
-    ) -> Result<Option<Entry>, SourceFetchError> {
-        let mut directory = Arc::new(opened.root.clone());
+    ) -> Result<LocateOutcome, SourceFetchError> {
+        let mut directory = Arc::clone(&opened.root);
         for _ in 0..MAX_DEPTH {
             match Self::find_entry(&directory, id) {
-                None => return Ok(None),
-                Some(Found::Tile(entry)) => return Ok(Some(entry)),
+                None => return Ok(LocateOutcome::Missing),
+                Some(Found::Tile(entry)) => return Ok(LocateOutcome::Found(entry)),
                 Some(Found::Leaf(leaf)) => {
                     let offset = opened.header.leaves_offset + leaf.offset;
-                    directory = match Self::lookup_leaf(opened, offset) {
-                        Some(entries) => entries,
-                        None => {
-                            let entries = Arc::new(
-                                self.directory(ctx, &opened.header, offset, leaf.length)
-                                    .await?,
-                            );
-                            Self::store_leaf(opened, offset, entries.clone());
-                            entries
-                        }
-                    };
+                    match self.load_leaf(ctx, opened, offset, leaf.length).await? {
+                        LeafFetch::Entries(entries) => directory = entries,
+                        LeafFetch::RevisionChanged => return Ok(LocateOutcome::RevisionChanged),
+                    }
                 }
             }
         }
@@ -330,73 +409,37 @@ impl PmtilesReader {
         &self,
         ctx: &ArchiveRequest<'_, C>,
     ) -> Result<Vec<u8>, SourceFetchError> {
-        let opened = self.open(ctx).await?;
-        let header = &opened.header;
-        let metadata = range(ctx, header.metadata.0, header.metadata.1).await?;
-        let metadata = decompress_async(header.internal_compression, metadata, "metadata")
+        for attempt in 0..2 {
+            let opened = self.open(ctx).await?;
+            let header = &opened.header;
+            let resp = match range_response(
+                ctx,
+                header.metadata.0,
+                header.metadata.1,
+                ResourceKind::Source,
+            )
             .await
-            .map_err(|error| failed(ctx.archive, error))?;
-        build_tile_json_document(header, ctx.archive, &metadata)
-    }
-}
-
-/// A transport that also answers `pmtiles://` URLs, for hosts whose loader is not a
-/// [`SharedLoader`](crate::io::resource_loader::SharedLoader), which reads archives itself.
-#[derive(Clone)]
-pub struct PmtilesClient<HC: HttpClient> {
-    inner: HC,
-    reader: PmtilesReader,
-}
-
-impl<HC: HttpClient> PmtilesClient<HC> {
-    /// Reads archives through `inner`'s range requests and passes every other URL to it.
-    pub fn new(inner: HC) -> Self {
-        Self {
-            inner,
-            reader: PmtilesReader::default(),
-        }
-    }
-}
-
-impl<HC: HttpClient + Default> Default for PmtilesClient<HC> {
-    fn default() -> Self {
-        Self::new(HC::default())
-    }
-}
-
-#[cfg_attr(not(feature = "thread-safe-futures"), async_trait(?Send))]
-#[cfg_attr(feature = "thread-safe-futures", async_trait)]
-impl<HC: HttpClient> HttpClient for PmtilesClient<HC> {
-    async fn fetch(&self, url: &str) -> Result<Vec<u8>, SourceFetchError> {
-        match PmtilesUrl::parse(url) {
-            Some(request) => self.reader.fetch(&self.inner, url, request).await,
-            None => self.inner.fetch(url).await,
-        }
-    }
-
-    async fn fetch_range(&self, url: &str, range: ByteRange) -> Result<Vec<u8>, SourceFetchError> {
-        self.inner.fetch_range(url, range).await
-    }
-
-    async fn fetch_request(&self, req: &HttpRequest) -> Result<Vec<u8>, SourceFetchError> {
-        self.fetch_request_with_status(req, NetworkStatus::Online)
-            .await
-    }
-
-    async fn fetch_request_with_status(
-        &self,
-        req: &HttpRequest,
-        status: NetworkStatus,
-    ) -> Result<Vec<u8>, SourceFetchError> {
-        if req.range.is_none() {
-            if let Some(pmtiles_req) = PmtilesUrl::parse(&req.url) {
-                return self
-                    .reader
-                    .fetch_with_context(&self.inner, req, status, pmtiles_req)
-                    .await;
+            {
+                Ok(resp) => resp,
+                Err(error) if attempt == 0 && is_stale_revision_error(&error) => {
+                    self.invalidate_stale(ctx, &opened);
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+            if attempt == 0 && etag_mismatch(&opened.etag, &resp.etag) {
+                self.invalidate_stale(ctx, &opened);
+                continue;
             }
+            let metadata = decompress_async(header.internal_compression, resp.body, "metadata")
+                .await
+                .map_err(|error| failed(ctx.archive, error))?;
+            return build_tile_json_document(header, ctx.archive, &metadata);
         }
-        self.inner.fetch_request_with_status(req, status).await
+        Err(failed(
+            ctx.archive,
+            PmtilesFormatError::Truncated("metadata"),
+        ))
     }
 }
 

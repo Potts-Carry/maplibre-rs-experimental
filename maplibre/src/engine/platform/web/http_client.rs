@@ -3,7 +3,7 @@
 
 pub mod cache;
 
-use std::borrow::Cow;
+use std::{borrow::Cow, sync::LazyLock};
 
 use async_trait::async_trait;
 use js_sys::{ArrayBuffer, Uint8Array};
@@ -18,10 +18,10 @@ pub use self::cache::{
     BrowserMemoryCache, BROWSER_MEMORY_CACHE_CAP_BYTES, BROWSER_TILE_CACHE_NAME,
 };
 use crate::io::{
-    pmtiles::PmtilesClient,
+    resource_loader::SharedLoader,
     source_client::{
-        is_remote_http_url, ByteRange, HttpClient, HttpRequest, NetworkStatus, ResourceKind,
-        SourceFetchError,
+        cache_control_forbids_store, is_remote_http_url, ByteRange, HttpClient, HttpRequest,
+        HttpResponse, NetworkStatus, ResourceKind, SourceFetchError,
     },
 };
 
@@ -78,12 +78,15 @@ pub struct WHATWGFetchHttpClient {
     memory: BrowserMemoryCache,
 }
 
-/// The browser transport, also reading tiles out of PMTiles archives with range requests.
-pub type WebHttpClient = PmtilesClient<WHATWGFetchHttpClient>;
+/// The browser transport, sharing in-flight range coalescing and PMTiles metadata across callers.
+pub type WebHttpClient = SharedLoader;
 
-/// A browser client with fresh in-memory LRU and PMTiles archive caches.
+static SHARED_WEB_HTTP_CLIENT: LazyLock<SharedLoader> =
+    LazyLock::new(|| SharedLoader::new(WHATWGFetchHttpClient::new()));
+
+/// Returns a handle to this module's shared browser transport and PMTiles reader.
 pub fn web_http_client() -> WebHttpClient {
-    PmtilesClient::new(WHATWGFetchHttpClient::new())
+    SHARED_WEB_HTTP_CLIENT.clone()
 }
 
 fn rejected(error: JsValue) -> SourceFetchError {
@@ -108,6 +111,7 @@ struct WirePayload {
     bytes: Vec<u8>,
     status: u16,
     cache_control: Option<String>,
+    etag: Option<String>,
 }
 
 impl WHATWGFetchHttpClient {
@@ -183,6 +187,7 @@ impl WHATWGFetchHttpClient {
             ));
         }
         let cache_control = response.headers().get("cache-control").ok().flatten();
+        let etag = response.headers().get("etag").ok().flatten();
         let buffer = response.array_buffer().map_err(rejected)?;
         let body = JsFuture::from(buffer)
             .await
@@ -201,10 +206,111 @@ impl WHATWGFetchHttpClient {
             bytes,
             status,
             cache_control,
+            etag,
         })
     }
 
+    fn decode_broker_payload(
+        url: &str,
+        range: ByteRange,
+        value: JsValue,
+    ) -> Result<WirePayload, SourceFetchError> {
+        let status = js_sys::Reflect::get(&value, &JsValue::from_str("status"))
+            .ok()
+            .and_then(|v| v.as_f64())
+            .map(|n| n as u16)
+            .ok_or_else(|| invalid_response("broker payload missing status"))?;
+        if status == 404 {
+            return Err(SourceFetchError::not_found(url));
+        }
+        if !(200..300).contains(&status) {
+            let status_text = js_sys::Reflect::get(&value, &JsValue::from_str("statusText"))
+                .ok()
+                .and_then(|v| v.as_string())
+                .unwrap_or_default();
+            return Err(SourceFetchError::http_response(
+                url,
+                status,
+                FetchError::Status {
+                    status,
+                    status_text,
+                },
+            ));
+        }
+        let etag = js_sys::Reflect::get(&value, &JsValue::from_str("etag"))
+            .ok()
+            .and_then(|v| v.as_string());
+        let no_store = js_sys::Reflect::get(&value, &JsValue::from_str("noStore"))
+            .ok()
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let buffer = js_sys::Reflect::get(&value, &JsValue::from_str("buffer"))
+            .map_err(rejected)?
+            .dyn_into::<ArrayBuffer>()
+            .map_err(|_| invalid_response("broker payload missing ArrayBuffer"))?;
+        let raw_bytes = Uint8Array::new(&buffer).to_vec();
+        let bytes = if status != 206 {
+            range.slice(url, &raw_bytes).map(<[u8]>::to_vec)?
+        } else {
+            raw_bytes
+        };
+        Ok(WirePayload {
+            bytes,
+            status,
+            cache_control: no_store.then(|| "no-store".to_owned()),
+            etag,
+        })
+    }
+
+    async fn try_broker_range(req: &HttpRequest) -> Option<Result<WirePayload, SourceFetchError>> {
+        if req.cache_policy.is_volatile() || req.resource_kind != ResourceKind::Source {
+            return None;
+        }
+        let range = req.range?;
+        let global = js_sys::global();
+        let broker = js_sys::Reflect::get(&global, &JsValue::from_str("__maplibrePmtilesRange"))
+            .ok()?
+            .dyn_into::<js_sys::Function>()
+            .ok()?;
+        let headers = js_sys::Array::new();
+        for (name, value) in &req.headers {
+            let pair = js_sys::Array::new();
+            pair.push(&JsValue::from_str(name));
+            pair.push(&JsValue::from_str(value));
+            headers.push(&pair);
+        }
+        let args = js_sys::Array::of4(
+            &JsValue::from_str(&req.url),
+            &JsValue::from_f64(range.offset as f64),
+            &JsValue::from_f64(range.length as f64),
+            &headers,
+        );
+        let promise = match broker.apply(&global, &args) {
+            Ok(val) => match val.dyn_into::<js_sys::Promise>() {
+                Ok(promise) => promise,
+                Err(_) => return None,
+            },
+            Err(err) => return Some(Err(rejected(err))),
+        };
+        let value = match JsFuture::from(promise).await {
+            Ok(val) => val,
+            Err(err) => {
+                return Some(Err(SourceFetchError::temporary(FetchError::Network {
+                    url: req.url.clone(),
+                    reason: js_message(&err),
+                })));
+            }
+        };
+        if value.is_null() || value.is_undefined() {
+            return None;
+        }
+        Some(Self::decode_broker_payload(&req.url, range, value))
+    }
+
     async fn fetch_wire(req: &HttpRequest) -> Result<WirePayload, SourceFetchError> {
+        if let Some(result) = Self::try_broker_range(req).await {
+            return result;
+        }
         let url = req.url.as_str();
         let worker = js_sys::global().dyn_into::<WorkerGlobalScope>().ok();
         let (request, abort_guard) = Self::build_wire_request(req, worker.as_ref())?;
@@ -233,13 +339,17 @@ impl WHATWGFetchHttpClient {
         &self,
         req: &HttpRequest,
         status: NetworkStatus,
-    ) -> Result<Vec<u8>, SourceFetchError> {
+    ) -> Result<HttpResponse, SourceFetchError> {
         let volatile = req.cache_policy.is_volatile();
         let mem_key = memory_cache_key(&req.url, req.range, &req.headers);
 
         if !volatile {
-            if let Some(hit) = self.memory.get(&mem_key) {
-                return Ok(hit.to_vec());
+            if let Some((hit, etag)) = self.memory.get_with_etag(&mem_key) {
+                return Ok(HttpResponse {
+                    body: hit.to_vec(),
+                    etag: etag.as_deref().map(str::to_owned),
+                    no_store: false,
+                });
             }
         }
 
@@ -252,7 +362,7 @@ impl WHATWGFetchHttpClient {
             if can_browser_cache {
                 if let Some(persisted) = match_browser_cache(&req.url).await {
                     self.memory.insert(&mem_key, &persisted);
-                    return Ok(persisted);
+                    return Ok(HttpResponse::from_bytes(persisted));
                 }
             }
             return Err(SourceFetchError::offline(&req.url));
@@ -264,14 +374,16 @@ impl WHATWGFetchHttpClient {
                 if can_browser_cache && self.memory.persist_offline() {
                     if let Some(persisted) = match_browser_cache(&req.url).await {
                         self.memory.insert(&mem_key, &persisted);
-                        return Ok(persisted);
+                        return Ok(HttpResponse::from_bytes(persisted));
                     }
                 }
                 return Err(err);
             }
         };
-        if !volatile {
-            self.memory.insert(&mem_key, &payload.bytes);
+        let no_store = cache_control_forbids_store(payload.cache_control.as_deref());
+        if !volatile && !no_store {
+            self.memory
+                .insert_with_etag(&mem_key, &payload.bytes, payload.etag.as_deref());
             if self.memory.persist_offline()
                 && req.headers.is_empty()
                 && should_store_in_browser_cache(
@@ -288,7 +400,11 @@ impl WHATWGFetchHttpClient {
                 });
             }
         }
-        Ok(payload.bytes)
+        Ok(HttpResponse {
+            body: payload.bytes,
+            etag: payload.etag,
+            no_store,
+        })
     }
 }
 
@@ -297,16 +413,22 @@ impl WHATWGFetchHttpClient {
 impl HttpClient for WHATWGFetchHttpClient {
     async fn fetch(&self, url: &str) -> Result<Vec<u8>, SourceFetchError> {
         let req = HttpRequest::new(url, ResourceKind::infer_from_url(url));
-        self.execute(&req, NetworkStatus::Online).await
+        self.execute(&req, NetworkStatus::Online)
+            .await
+            .map(|resp| resp.body)
     }
 
     async fn fetch_range(&self, url: &str, range: ByteRange) -> Result<Vec<u8>, SourceFetchError> {
         let req = HttpRequest::new(url, ResourceKind::infer_from_url(url)).with_range(range);
-        self.execute(&req, NetworkStatus::Online).await
+        self.execute(&req, NetworkStatus::Online)
+            .await
+            .map(|resp| resp.body)
     }
 
     async fn fetch_request(&self, req: &HttpRequest) -> Result<Vec<u8>, SourceFetchError> {
-        self.execute(req, NetworkStatus::Online).await
+        self.execute(req, NetworkStatus::Online)
+            .await
+            .map(|resp| resp.body)
     }
 
     async fn fetch_request_with_status(
@@ -314,6 +436,14 @@ impl HttpClient for WHATWGFetchHttpClient {
         req: &HttpRequest,
         status: NetworkStatus,
     ) -> Result<Vec<u8>, SourceFetchError> {
+        self.execute(req, status).await.map(|resp| resp.body)
+    }
+
+    async fn fetch_response_with_status(
+        &self,
+        req: &HttpRequest,
+        status: NetworkStatus,
+    ) -> Result<HttpResponse, SourceFetchError> {
         self.execute(req, status).await
     }
 }
