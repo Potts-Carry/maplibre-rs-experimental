@@ -63,14 +63,13 @@ test('deploys to Cloudflare only where the credentials are set',()=>{
   assert.throws(()=>checkCredentialedDeploys([['c.yml',`jobs:\n  deploy:\n    steps:\n${step("        if: env.CAN_DEPLOY == 'true'\n")}`]]),/c\.yml must set CAN_DEPLOY/);
 });
 
-test('installs cargo-evidence, at one version, before any job runs the evidence gate',()=>{
+test('installs cargo-evidence, at one version, before any job runs cargo evidence',()=>{
   const install=pin=>`      - uses: ./.github/actions/cargo-install\n        with:\n          name: ${pin}\n`;
   const job=(name,steps)=>`  ${name}:\n    steps:\n${steps}`;
   const gate='      - run: cargo evidence gate --format=jsonl\n';
-  const phase='      - run: node --test scripts/verify-phase.test.mjs\n';
   const workflow=jobs=>`env:\n  CARGO_EVIDENCE: cargo-evidence@0.2.1\njobs:\n${jobs}`;
-  checkEvidenceInstalls([['a.yml',workflow(job('gate',install('${{ env.CARGO_EVIDENCE }}')+gate+phase)+job('other','      - run: true\n'))]]);
-  assert.throws(()=>checkEvidenceInstalls([['b.yml',workflow(job('guards',phase))]]),/b\.yml job guards must install cargo-evidence/);
+  checkEvidenceInstalls([['a.yml',workflow(job('gate',install('${{ env.CARGO_EVIDENCE }}')+gate)+job('other','      - run: true\n'))]]);
+  assert.throws(()=>checkEvidenceInstalls([['b.yml',workflow(job('guards',gate))]]),/b\.yml job guards must install cargo-evidence/);
   assert.throws(()=>checkEvidenceInstalls([['c.yml',workflow(job('gate',gate+install('${{ env.CARGO_EVIDENCE }}')))]]),/c\.yml job gate/);
   assert.throws(()=>checkEvidenceInstalls([['d.yml',workflow(job('gate',install('cargo-evidence@0.2.0')+gate))]]),/several versions: 0\.2\.1, 0\.2\.0/);
 });

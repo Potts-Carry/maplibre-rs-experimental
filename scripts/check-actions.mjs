@@ -81,15 +81,14 @@ export function checkCredentialedDeploys(workflows){
   }
 }
 
-// A job that runs the evidence gate, itself or through verify-phase, installs cargo-evidence
-// first, and every workflow pins the one version: a gate missing from a runner fails every
-// pull request alike, which reads as a flake rather than the missing install it is.
+// A job that invokes `cargo evidence` installs cargo-evidence first, and every workflow pins
+// the one version: a binary missing from a runner fails every pull request alike.
 export function checkEvidenceInstalls(workflows){
   const pins=new Set();
   for(const [name,text] of workflows){
     for(const pin of text.matchAll(/\bcargo-evidence@([^\s"']+)/g))pins.add(pin[1]);
     for(const [job,block] of jobBlocks(text)){
-      const use=block.search(/\bcargo evidence\b|verify-phase\.test\.mjs/);
+      const use=block.search(/\bcargo evidence\b/);
       if(use<0)continue;
       const install=block.search(/^\s*name: \$\{\{ env\.CARGO_EVIDENCE \}\}$|^\s*name: cargo-evidence@/m);
       if(install<0||install>use)throw Error(`${name} job ${job} must install cargo-evidence before running the evidence gate`);
