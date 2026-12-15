@@ -22,6 +22,11 @@ type RasterRegionMemoKey = (
 );
 type RasterRegionMemo = Vec<(RasterRegionMemoKey, Option<crate::coords::ViewRegion>)>;
 
+/// When active on [`World::resources`], raster coverings promote their zoom level to the finest
+/// resident source tiles so small reference render targets still use high-detail supplied data.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ReferenceDetailMode(pub(crate) bool);
+
 /// The tiles each raster source used by a visible layer covers, following that source's tile
 /// size, rounding and zoom range through the same covering as the view.
 pub fn raster_source_regions(
@@ -38,6 +43,10 @@ pub fn raster_source_regions(
     let mut regions = Vec::new();
     let mut memo: RasterRegionMemo = Vec::new();
     let histories = world.resources.get::<FrameLodHistory>();
+    let reference_detail = world
+        .resources
+        .get::<ReferenceDetailMode>()
+        .is_some_and(|mode| mode.0);
     let pixel_ratio = world
         .resources
         .get::<crate::sdf::provided::DisplayPixelRatio>()
@@ -48,8 +57,11 @@ pub fn raster_source_regions(
             continue;
         }
         let source = RasterSourceId::new(source_name.clone());
-        let request =
+        let mut request =
             raster_request_for_source(style, &source, view_state, zoom, style_zoom, pixel_ratio);
+        if reference_detail {
+            promote_to_resident_detail(&mut request, &source, world);
+        }
         let tiles = covering_tiles_for_source(
             style,
             view_state,
@@ -61,6 +73,78 @@ pub fn raster_source_regions(
         regions.push((source, tiles));
     }
     Ok(regions)
+}
+
+pub(crate) fn promote_terrain_to_resident_detail(
+    request: &mut CoveringRequest,
+    style: &Style,
+    world: &World,
+) {
+    if !world
+        .resources
+        .get::<ReferenceDetailMode>()
+        .is_some_and(|mode| mode.0)
+    {
+        return;
+    }
+    let mut finest = world
+        .resources
+        .get::<crate::terrain::coverage::TerrainCoverageIndex>()
+        .and_then(|idx| idx.finest_zoom())
+        .unwrap_or(0);
+    #[cfg(feature = "raster")]
+    if let Some(resources) = world
+        .resources
+        .get::<crate::render::eventually::Eventually<crate::raster::resource::RasterResources>>()
+        .and_then(|res| match res {
+            crate::render::eventually::Eventually::Initialized(res) => Some(res),
+            crate::render::eventually::Eventually::Uninitialized => None,
+        })
+    {
+        for (source_name, _) in raster_source_layer_indices(style).iter() {
+            let source = RasterSourceId::new(source_name.clone());
+            if let Some(z) = resources.finest_resident_zoom(&source) {
+                finest = finest.max(z);
+            }
+        }
+    }
+    #[cfg(not(feature = "raster"))]
+    let _ = style;
+    let level = request
+        .zoom_range
+        .cap(crate::coords::ZoomLevel::new(finest));
+    if u8::from(level) > u8::from(request.level) {
+        request.level = level;
+        request.requested_zoom = f64::from(u8::from(level));
+    }
+}
+
+fn promote_to_resident_detail(
+    request: &mut CoveringRequest,
+    source: &RasterSourceId,
+    world: &World,
+) {
+    #[cfg(feature = "raster")]
+    {
+        let resident = world
+            .resources
+            .get::<crate::render::eventually::Eventually<crate::raster::resource::RasterResources>>(
+            )
+            .and_then(|res| match res {
+                crate::render::eventually::Eventually::Initialized(res) => Some(res),
+                crate::render::eventually::Eventually::Uninitialized => None,
+            })
+            .and_then(|res| res.finest_resident_zoom(source));
+        if let Some(finest) = resident {
+            let level = crate::coords::ZoomLevel::new(finest);
+            if finest > u8::from(request.level) && request.zoom_range.serves(level) {
+                request.level = level;
+                request.requested_zoom = f64::from(finest);
+            }
+        }
+    }
+    #[cfg(not(feature = "raster"))]
+    let _ = (request, source, world);
 }
 
 fn any_layer_visible(style: &Style, layer_indices: &[usize], style_zoom: f64) -> bool {

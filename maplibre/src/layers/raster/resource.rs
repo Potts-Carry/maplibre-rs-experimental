@@ -322,6 +322,31 @@ impl RasterResources {
         self.bound_textures.get(source).map_or(0, TilePyramid::len)
     }
 
+    /// Finest zoom level among currently bound textures for `source`, if any.
+    pub(crate) fn finest_resident_zoom(&self, source: &RasterSourceId) -> Option<u8> {
+        self.bound_textures
+            .get(source)?
+            .coords_coarse_to_fine()
+            .map(|coords| u8::from(coords.z))
+            .max()
+    }
+
+    /// Whether `source` has a bound texture at `coords` or any covering ancestor.
+    #[cfg(feature = "headless")]
+    pub(crate) fn covers_tile(&self, source: &RasterSourceId, coords: WorldTileCoords) -> bool {
+        let Some(pyramid) = self.bound_textures.get(source) else {
+            return false;
+        };
+        let mut current = Some(coords);
+        while let Some(tile) = current {
+            if pyramid.contains(tile) {
+                return true;
+            }
+            current = tile.get_parent();
+        }
+        false
+    }
+
     /// Drops one source binding while retaining other sources at these coordinates.
     pub fn remove_source_texture(&mut self, source: &RasterSourceId, coords: WorldTileCoords) {
         if let Some(textures) = self.bound_textures.get_mut(source) {

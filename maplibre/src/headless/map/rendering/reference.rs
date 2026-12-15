@@ -2,14 +2,17 @@
 //!
 //! A reference render is the map as a real camera with the given intrinsics
 //! and pose would see it. Visual positioning compares a camera frame with such
-//! a render. [`ReferenceTarget`] owns the depth attachment, draws the view, and
-//! reads it back. Depth is the distance along the optical axis in metres.
+//! a render. [`ReferenceTarget`] owns the depth attachment, draws one or more
+//! candidate views using the finest resident source detail, settles until
+//! required tiles and terrain blocks are resident (or reports incomplete
+//! coverage), and reads the colour and optical-axis metric depth back.
 
 use std::time::Duration;
 
 use cgmath::{Matrix4, SquareMatrix};
 use thiserror::Error;
 
+use self::settle::{build_batch_eyes, reference_missing_tiles, ReferenceModeGuard};
 pub use super::readback::{
     read as read_texture, read_blocking as read_texture_blocking, ReadbackError,
 };
@@ -22,12 +25,14 @@ use crate::{
     },
 };
 
+mod settle;
+
 /// Near clip distance of every reference render, in metres.
 pub const REFERENCE_NEAR_M: f64 = 10.0;
 /// Far clip distance of every reference render, in metres.
 pub const REFERENCE_FAR_M: f64 = 1_000_000.0;
-/// Frames drawn per reference so that supplied tiles and terrain are resident.
-pub const REFERENCE_SETTLE_FRAMES: u32 = 4;
+/// Maximum frames drawn per reference while waiting for resident tiles and terrain drapes.
+pub const REFERENCE_MAX_SETTLE_FRAMES: u32 = 16;
 /// Time between settle frames. Frames continue from the map's last frame time,
 /// so reference and display frames share one monotonic clock.
 const SETTLE_FRAME_INTERVAL: Duration = Duration::from_millis(16);
@@ -92,6 +97,16 @@ pub enum ReferenceError {
     /// The map has no colour texture to read.
     #[error("the map has no colour texture")]
     MissingColour,
+    /// Required tiles or terrain blocks were not resident for the view.
+    #[error(
+        "reference view coverage is incomplete ({pending_drapes} pending drapes, {missing_tiles} missing tiles)"
+    )]
+    IncompleteCoverage {
+        /// Terrain drapes still awaiting their final render pass.
+        pending_drapes: usize,
+        /// Required raster or terrain tiles absent from the resident set.
+        missing_tiles: usize,
+    },
     /// Drawing the view failed.
     #[error("reference view could not be drawn")]
     Draw(#[from] XrFrameError),
@@ -123,9 +138,8 @@ pub struct ReferenceTarget {
 impl ReferenceTarget {
     /// Create the depth attachment for a camera. The map must render at its size.
     ///
-    /// The render size and field of view select the tile zoom that the map
-    /// draws. A supplied tile at another zoom is not used, so a small render of
-    /// a package with only fine tiles can show no imagery and no depth.
+    /// Reference draws promote tile detail to the finest resident source tiles for the view
+    /// rather than downgrading to the display size's zoom level.
     pub fn new(map: &HeadlessMap, intrinsics: PinholeIntrinsics) -> Result<Self, ReferenceError> {
         intrinsics.validate()?;
         let depth = map.device().create_texture(&wgpu::TextureDescriptor {
@@ -150,7 +164,8 @@ impl ReferenceTarget {
         self.intrinsics
     }
 
-    /// Draw the view from `world_from_eye` in the frame anchored at `anchor`.
+    /// Draw the view from `world_from_eye` in the frame anchored at `anchor`, advancing frames
+    /// until required tiles and terrain blocks are resident or reporting incomplete coverage.
     pub fn draw(
         &self,
         map: &mut HeadlessMap,
@@ -158,7 +173,19 @@ impl ReferenceTarget {
         world_from_eye: Matrix4<f64>,
     ) -> Result<(), ReferenceError> {
         self.check_size(map)?;
-        for _ in 0..REFERENCE_SETTLE_FRAMES {
+        let guard = ReferenceModeGuard::enter(map);
+        self.settle_eye(guard.map, anchor, world_from_eye)
+    }
+
+    fn settle_eye(
+        &self,
+        map: &mut HeadlessMap,
+        anchor: ExternalAnchor,
+        world_from_eye: Matrix4<f64>,
+    ) -> Result<(), ReferenceError> {
+        let mut last_pending = 0;
+        let mut last_missing = 0;
+        for _ in 0..REFERENCE_MAX_SETTLE_FRAMES {
             let timestamp = map.frame_input_mut().timestamp + SETTLE_FRAME_INTERVAL;
             map.run_xr_frame(XrFrame {
                 timestamp,
@@ -178,8 +205,26 @@ impl ReferenceTarget {
                 request_overscan: 1.0,
                 prefetch: None,
             })?;
+            last_pending = map.pending_drapes();
+            last_missing = reference_missing_tiles(map);
+            let reasons = map.redraw_reasons();
+            if last_pending == 0 && last_missing == 0 && !reasons.loading && !reasons.worker_results
+            {
+                return Ok(());
+            }
+            if last_pending == 0
+                && !reasons.loading
+                && !reasons.worker_results
+                && !reasons.awaiting_images
+                && !map.has_ready_work()
+            {
+                break;
+            }
         }
-        Ok(())
+        Err(ReferenceError::IncompleteCoverage {
+            pending_drapes: last_pending,
+            missing_tiles: last_missing,
+        })
     }
 
     /// Read the last drawn view. The browser drives the mapping, so this suits WebGPU.
@@ -210,6 +255,110 @@ impl ReferenceTarget {
     ) -> Result<ReferenceRender, ReferenceError> {
         self.draw(map, anchor, world_from_eye)?;
         self.read_blocking(map)
+    }
+
+    /// Draw several candidate poses in one multi-eye pass into paired colour and depth array
+    /// textures and read them all back together in a single GPU submission and poll.
+    pub fn render_batch_blocking(
+        &self,
+        map: &mut HeadlessMap,
+        anchor: ExternalAnchor,
+        world_from_eyes: &[Matrix4<f64>],
+    ) -> Result<Vec<ReferenceRender>, ReferenceError> {
+        self.check_size(map)?;
+        if world_from_eyes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let color_format = map
+            .head_texture()
+            .ok_or(ReferenceError::MissingColour)?
+            .format();
+        let layers =
+            u32::try_from(world_from_eyes.len()).map_err(|_| ReferenceError::InvalidIntrinsics)?;
+        let (color_array, depth_array) = self.create_batch_textures(map, color_format, layers);
+        let guard = ReferenceModeGuard::enter(map);
+        let frustum = self.intrinsics.frustum();
+        let mut last_pending = 0;
+        let mut last_missing = 0;
+        let mut settled = false;
+        for _ in 0..REFERENCE_MAX_SETTLE_FRAMES {
+            let timestamp = guard.map.frame_input_mut().timestamp + SETTLE_FRAME_INTERVAL;
+            let eyes = build_batch_eyes(world_from_eyes, frustum, &color_array, &depth_array);
+            guard.map.run_xr_frame(XrFrame {
+                timestamp,
+                opaque_environment: true,
+                placement: ScenePlacement {
+                    anchor,
+                    world_from_scene: Matrix4::identity(),
+                },
+                eyes,
+                request_overscan: 1.0,
+                prefetch: None,
+            })?;
+            last_pending = guard.map.pending_drapes();
+            last_missing = reference_missing_tiles(guard.map);
+            let reasons = guard.map.redraw_reasons();
+            if last_pending == 0 && last_missing == 0 && !reasons.loading && !reasons.worker_results
+            {
+                settled = true;
+                break;
+            }
+            if last_pending == 0
+                && !reasons.loading
+                && !reasons.worker_results
+                && !reasons.awaiting_images
+                && !guard.map.has_ready_work()
+            {
+                break;
+            }
+        }
+        if !settled {
+            return Err(ReferenceError::IncompleteCoverage {
+                pending_drapes: last_pending,
+                missing_tiles: last_missing,
+            });
+        }
+        let (color_layers, depth_layers) =
+            readback::read_pair_array_blocking(guard.map, &color_array, &depth_array)?;
+        Ok(color_layers
+            .into_iter()
+            .zip(depth_layers)
+            .map(|(rgba, depth)| self.assemble(rgba, &depth))
+            .collect())
+    }
+
+    fn create_batch_textures(
+        &self,
+        map: &HeadlessMap,
+        color_format: wgpu::TextureFormat,
+        layers: u32,
+    ) -> (wgpu::Texture, wgpu::Texture) {
+        let size = wgpu::Extent3d {
+            width: self.intrinsics.width,
+            height: self.intrinsics.height,
+            depth_or_array_layers: layers,
+        };
+        let color_array = map.device().create_texture(&wgpu::TextureDescriptor {
+            label: Some("reference batch colour"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: color_format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let depth_array = map.device().create_texture(&wgpu::TextureDescriptor {
+            label: Some("reference batch depth"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        (color_array, depth_array)
     }
 
     fn check_size(&self, map: &HeadlessMap) -> Result<(), ReferenceError> {
