@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["load_local_file","open_cached_file","percent_decode_path","read_local_range"]};

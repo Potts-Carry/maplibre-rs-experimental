@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_CACHED_ARCHIVES","MAX_CACHED_LEAVES"],"enum":["LeafOutcome","LeafSlot","OpenOutcome","OpenSlot"],"fn":["acquire_open","insert_bounded_leaf"],"struct":["Archive","ArchiveKey","LeafLeaderGuard","LeafState","OpenLeaderGuard","PendingOpenKey","ReaderState","SharedFailure","SharedFailureWrapper"]};

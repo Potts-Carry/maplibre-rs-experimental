@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["CachePolicy","ResourceKind"],"fn":["is_remote_http_url"],"struct":["DataUrlError","HttpRequest"],"type":["RequestTransform"]};
+window.SIDEBAR_ITEMS = {"enum":["CachePolicy","ResourceKind"],"fn":["cache_control_forbids_store","is_remote_http_url"],"struct":["ByteRange","DataUrlError","HttpRequest","HttpResponse","RangeOutOfBounds"],"type":["RequestTransform"]};

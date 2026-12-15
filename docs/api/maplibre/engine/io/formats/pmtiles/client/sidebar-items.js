@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["SCHEME"],"enum":["PmtilesUrl"],"fn":["build_tile_json_document","failed"],"struct":["PmtilesClient","PmtilesError"]};
