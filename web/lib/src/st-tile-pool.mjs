@@ -18,6 +18,7 @@ export const createStTileWorkerPool = ({
     idleTimeoutMs = DEFAULT_ST_IDLE_TIMEOUT_MS,
     now = defaultNow,
     spawnWorker,
+    onWorkerMessage,
 }) => {
     const floor = Math.max(1, Math.min(totalCount, warmFloor));
     const slots = Array.from({length: totalCount}, (_, slot) => ({
@@ -164,6 +165,10 @@ export const createStTileWorkerPool = ({
                 };
                 port.start?.();
             }
+            return;
+        }
+        if (typeof onWorkerMessage === "function" && entry.worker) {
+            onWorkerMessage(slot, msg, entry.worker);
         }
     };
 

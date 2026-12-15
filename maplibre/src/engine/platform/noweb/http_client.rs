@@ -25,8 +25,8 @@ pub use self::cache::HttpCacheFrontend;
 use self::cache::MemoryTileCacheState;
 use self::cache::{SharedCacheFrontend, MEMORY_CACHE_CAP_BYTES};
 use crate::io::source_client::{
-    is_remote_http_url, ByteRange, CachePolicy, HttpClient, HttpRequest, NetworkStatus,
-    ResourceKind, SourceFetchError,
+    cache_control_forbids_store, is_remote_http_url, ByteRange, CachePolicy, HttpClient,
+    HttpRequest, HttpResponse, NetworkStatus, ResourceKind, SourceFetchError,
 };
 
 const USER_AGENT: &str = concat!(
@@ -321,7 +321,7 @@ impl ReqwestHttpClient {
         &self,
         req: &HttpRequest,
         status: NetworkStatus,
-    ) -> Result<Vec<u8>, SourceFetchError> {
+    ) -> Result<HttpResponse, SourceFetchError> {
         let url = req.url.as_str();
         let range = req.range;
         let volatile = req.cache_policy.is_volatile();
@@ -334,11 +334,11 @@ impl ReqwestHttpClient {
                 .as_deref()
                 .and_then(|frontend| frontend.get(&cache_key))
             {
-                return Ok(body.to_vec());
+                return Ok(HttpResponse::from_bytes(body.to_vec()));
             }
             if range.is_none() && req.headers.is_empty() {
                 if let Some(cached) = self.try_disk_cache(url, &cache_key).await {
-                    return cached;
+                    return cached.map(HttpResponse::from_bytes);
                 }
             }
         }
@@ -352,7 +352,7 @@ impl ReqwestHttpClient {
             .await?
         {
             Ok(response) => response,
-            Err(bytes) => return Ok(bytes),
+            Err(bytes) => return Ok(HttpResponse::from_bytes(bytes)),
         };
         self.decode_response(url, range, req.cache_policy, &cache_key, response)
             .await
@@ -363,11 +363,11 @@ impl ReqwestHttpClient {
         req: &HttpRequest,
         header_map: &HeaderMap,
         cache_key: &str,
-    ) -> Result<Vec<u8>, SourceFetchError> {
+    ) -> Result<HttpResponse, SourceFetchError> {
         let url = req.url.as_str();
         if !req.cache_policy.is_volatile() && req.range.is_none() {
             if let Some(cached) = self.try_disk_cache(url, cache_key).await {
-                return cached;
+                return cached.map(HttpResponse::from_bytes);
             }
             if let Some(offline_client) = self.offline_client() {
                 let _io_permit = match &self.frontend {
@@ -393,7 +393,7 @@ impl ReqwestHttpClient {
         }
         // Non-HTTP custom scheme fallback if registered in-process.
         if let Some(handler) = self.lookup_in_process_handler(url) {
-            return handler(url, req.range).await;
+            return handler(url, req.range).await.map(HttpResponse::from_bytes);
         }
         Err(SourceFetchError::offline(url))
     }
@@ -405,7 +405,7 @@ impl ReqwestHttpClient {
         policy: CachePolicy,
         cache_key: &str,
         response: reqwest::Response,
-    ) -> Result<Vec<u8>, SourceFetchError> {
+    ) -> Result<HttpResponse, SourceFetchError> {
         if response.status() == StatusCode::NOT_FOUND {
             return Err(SourceFetchError::not_found(url));
         }
@@ -416,18 +416,32 @@ impl ReqwestHttpClient {
                     log::info!("Using data from cache");
                 }
 
+                let etag = response
+                    .headers()
+                    .get(reqwest::header::ETAG)
+                    .and_then(|value| value.to_str().ok())
+                    .map(str::to_owned);
+                let cache_control = response
+                    .headers()
+                    .get(reqwest::header::CACHE_CONTROL)
+                    .and_then(|value| value.to_str().ok());
+                let no_store = cache_control_forbids_store(cache_control);
                 let partial = response.status() == StatusCode::PARTIAL_CONTENT;
                 let body = response.bytes().await?;
                 let out = match range {
                     Some(range) if !partial => range.slice(url, &body).map(<[u8]>::to_vec)?,
                     Some(_) | None => Vec::from(body.as_ref()),
                 };
-                if !policy.is_volatile() {
+                if !policy.is_volatile() && !no_store {
                     if let Some(frontend) = &self.frontend {
                         frontend.insert(cache_key, &out);
                     }
                 }
-                Ok(out)
+                Ok(HttpResponse {
+                    body: out,
+                    etag,
+                    no_store,
+                })
             }
             Err(error) => Err(SourceFetchError::http_response(url, status, error)),
         }
@@ -439,16 +453,22 @@ impl ReqwestHttpClient {
 impl HttpClient for ReqwestHttpClient {
     async fn fetch(&self, url: &str) -> Result<Vec<u8>, SourceFetchError> {
         let req = HttpRequest::new(url, ResourceKind::infer_from_url(url));
-        self.execute(&req, NetworkStatus::Online).await
+        self.execute(&req, NetworkStatus::Online)
+            .await
+            .map(|resp| resp.body)
     }
 
     async fn fetch_range(&self, url: &str, range: ByteRange) -> Result<Vec<u8>, SourceFetchError> {
         let req = HttpRequest::new(url, ResourceKind::infer_from_url(url)).with_range(range);
-        self.execute(&req, NetworkStatus::Online).await
+        self.execute(&req, NetworkStatus::Online)
+            .await
+            .map(|resp| resp.body)
     }
 
     async fn fetch_request(&self, req: &HttpRequest) -> Result<Vec<u8>, SourceFetchError> {
-        self.execute(req, NetworkStatus::Online).await
+        self.execute(req, NetworkStatus::Online)
+            .await
+            .map(|resp| resp.body)
     }
 
     async fn fetch_request_with_status(
@@ -456,6 +476,14 @@ impl HttpClient for ReqwestHttpClient {
         req: &HttpRequest,
         status: NetworkStatus,
     ) -> Result<Vec<u8>, SourceFetchError> {
+        self.execute(req, status).await.map(|resp| resp.body)
+    }
+
+    async fn fetch_response_with_status(
+        &self,
+        req: &HttpRequest,
+        status: NetworkStatus,
+    ) -> Result<HttpResponse, SourceFetchError> {
         self.execute(req, status).await
     }
 }

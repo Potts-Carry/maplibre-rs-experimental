@@ -2,7 +2,110 @@
 
 use std::sync::{Arc, RwLock};
 
-use super::{ByteRange, SourceFetchError};
+use thiserror::Error;
+
+use super::SourceFetchError;
+
+/// A span of a resource's bytes, as an HTTP `Range` header asks for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ByteRange {
+    /// First byte.
+    pub offset: u64,
+    /// Number of bytes.
+    pub length: u64,
+}
+
+/// A range reaches past the end of the resource it was asked of.
+#[derive(Error, Debug)]
+#[error("bytes {offset}..{end} are past the end of {url} ({size} bytes)")]
+pub struct RangeOutOfBounds {
+    /// The resource.
+    pub url: String,
+    /// First byte asked for.
+    pub offset: u64,
+    /// One past the last byte asked for.
+    pub end: u64,
+    /// The resource's size.
+    pub size: usize,
+}
+
+impl ByteRange {
+    /// The `Range` header value asking for these bytes.
+    pub fn header(&self) -> String {
+        format!(
+            "bytes={}-{}",
+            self.offset,
+            self.offset + self.length.saturating_sub(1)
+        )
+    }
+
+    /// These bytes of a whole body, or an error when the body is too short.
+    pub fn slice<'a>(&self, url: &str, body: &'a [u8]) -> Result<&'a [u8], SourceFetchError> {
+        let end = self.offset.saturating_add(self.length);
+        usize::try_from(self.offset)
+            .ok()
+            .zip(usize::try_from(end).ok())
+            .and_then(|(start, end)| body.get(start..end))
+            .ok_or_else(|| {
+                SourceFetchError(Box::new(RangeOutOfBounds {
+                    url: url.to_owned(),
+                    offset: self.offset,
+                    end,
+                    size: body.len(),
+                }))
+            })
+    }
+}
+
+/// Response payload alongside optional HTTP caching and revision validators.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HttpResponse {
+    /// Response payload bytes.
+    pub body: Vec<u8>,
+    /// Optional `ETag` validator returned by the origin.
+    pub etag: Option<String>,
+    /// Whether the origin forbade storing the response (e.g. `Cache-Control: no-store`).
+    pub no_store: bool,
+}
+
+impl HttpResponse {
+    /// Wraps raw response bytes with no validator and default storeability.
+    pub fn from_bytes(body: Vec<u8>) -> Self {
+        Self {
+            body,
+            etag: None,
+            no_store: false,
+        }
+    }
+
+    /// Attaches an `ETag` validator to the response.
+    pub fn with_etag(mut self, etag: Option<String>) -> Self {
+        self.etag = etag;
+        self
+    }
+
+    /// Marks whether the response carried a `Cache-Control: no-store` directive.
+    pub fn with_no_store(mut self, no_store: bool) -> Self {
+        self.no_store = no_store;
+        self
+    }
+}
+
+/// Returns `true` when `cache_control` contains a `no-store` directive.
+pub fn cache_control_forbids_store(cache_control: Option<&str>) -> bool {
+    let Some(raw) = cache_control else {
+        return false;
+    };
+    raw.split(',').any(|directive| {
+        let token = directive
+            .trim()
+            .split('=')
+            .next()
+            .unwrap_or_default()
+            .trim();
+        token.eq_ignore_ascii_case("no-store")
+    })
+}
 
 /// Caching policy attached to an [`HttpRequest`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

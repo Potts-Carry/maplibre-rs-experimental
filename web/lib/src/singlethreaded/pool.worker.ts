@@ -2,6 +2,7 @@ import * as maplibre from "../wasm/maplibre_tile_worker"
 import {initializeWorkerWasm} from "../wasm-worker-instance.mjs";
 import {decodeBatchAttempt, partitionBatchWords, registerBatchCalls} from "./st-call-batch.mjs";
 import {installPreloadFetchInterceptor} from "../style-preload.mjs";
+import {createWorkerPmtilesBrokerClient} from "../pmtiles-broker.mjs";
 
 type BatchAttempts = ArrayLike<bigint> & Iterable<bigint>
 
@@ -18,7 +19,8 @@ type CallMessage =
         input?: undefined,
     }
 
-type MessageData = { type: 'wasm_init', module: WebAssembly.Module, port?: MessagePort, replayMessages?: MessageData[] }
+type MessageData = { type: 'wasm_init', module: WebAssembly.Module, port?: MessagePort, replayMessages?: MessageData[], pmtilesBroker?: boolean }
+    | { type: 'pmtiles_range_res', reqId: number, ok: boolean, status?: number, statusText?: string, etag?: string | null, noStore?: boolean, buffer?: ArrayBuffer, error?: string }
     | { type: 'kernel_config', config: string }
     | { type: 'quiesce', minIdleMs?: number }
     | CallMessage
@@ -114,7 +116,12 @@ const postToHost = (msg: unknown, transfer?: Transferable[]) => {
     }
 };
 
+const pmtilesBroker = createWorkerPmtilesBrokerClient(self, msg => postToHost(msg));
+
 const handleMessage = async (message: MessageEvent<MessageData>) => {
+    if (pmtilesBroker.handleMessage(message.data)) {
+        return;
+    }
     // Calls and cancels are noted before any await: the port delivers them in order, but
     // their handlers resume in the order their awaits settle.
     let call: { cancelled: boolean } = null
@@ -155,6 +162,7 @@ const handleMessage = async (message: MessageEvent<MessageData>) => {
             || activeCalls > 0
             || rustActive > 0
             || waiting.size > 0
+            || pmtilesBroker.pendingSize > 0
             || !boundReplyPort
             || idleMs < minIdleMs
         ) {
@@ -218,6 +226,9 @@ const handleMessage = async (message: MessageEvent<MessageData>) => {
     const type = message.data.type;
     if (type === 'wasm_init') {
         const data = message.data;
+        if (data.pmtilesBroker) {
+            pmtilesBroker.enable();
+        }
         const port = data.port;
         const replayMessages = data.replayMessages;
         boundReplyPort = port ?? null;

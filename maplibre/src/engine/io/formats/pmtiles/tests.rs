@@ -3,7 +3,11 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+use async_trait::async_trait;
+
 use super::*;
+
+mod coalesce;
 
 fn varint(mut value: u64, out: &mut Vec<u8>) {
     while value >= 0x80 {
