@@ -441,4 +441,5 @@ fn clamp_to_ground_emits_translucent_occluded_pass_while_orbital_does_not() {
     assert!(orbital_meshes.occluded.is_empty());
 }
 
+mod markers;
 mod zoom_out;

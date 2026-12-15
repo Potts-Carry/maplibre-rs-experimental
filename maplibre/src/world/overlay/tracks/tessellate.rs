@@ -6,7 +6,7 @@ use shapes::{emit_half_cap, emit_marker};
 
 use crate::overlay::{OverlayMesh, OverlayVertex};
 
-const OCCLUDED_ALPHA_FACTOR: f32 = 0.34;
+pub(super) const OCCLUDED_ALPHA_FACTOR: f32 = 0.34;
 const MAX_MITER_RATIO: f32 = 2.0;
 
 /// Visible (`GreaterEqual` depth) and occluded-ridge (`Less` depth) overlay meshes.

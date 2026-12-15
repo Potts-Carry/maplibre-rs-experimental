@@ -193,6 +193,33 @@ impl<'a> Projector<'a> {
         unit * self.body.unit_radius_at(elev)
     }
 
+    fn marker_anchor_occluded_by_terrain(
+        &self,
+        world_pt: Vector3<f64>,
+        unit: Vector3<f64>,
+    ) -> bool {
+        let (ProjectionBackend::Globe { eye, .. }, Some(terrain)) = (&self.backend, self.terrain)
+        else {
+            return false;
+        };
+        let to_pt = world_pt - *eye;
+        let dist = to_pt.magnitude();
+        if dist <= 1e-9 {
+            return false;
+        }
+        let dir = to_pt / dist;
+        let end = dist * (1.0 - f64::from(crate::overlay::DEPTH_BIAS) * 1.5);
+        if end <= 0.0 {
+            return false;
+        }
+        terrain
+            .follow(*eye, dir, (0.0, end), |loc| {
+                (lat_lon_to_unit_sphere(loc) - unit).magnitude2() < 1e-12
+            })
+            .ground
+            .is_some()
+    }
+
     fn project_clip_globe(&self, world_pt: Vector3<f64>) -> Option<Vector4<f64>> {
         let ProjectionBackend::Globe { vp, .. } = &self.backend else {
             return None;
@@ -334,11 +361,16 @@ impl<'a> Projector<'a> {
         if !lat.is_finite() || !lon.is_finite() {
             return None;
         }
+        let mut ridge_occluded = false;
         let screen = match self.backend {
             ProjectionBackend::Globe { .. } => {
                 let unit = lat_lon_to_unit_sphere(LatLon::new(lat, lon));
                 let wp = self.world_point(unit, alt, m.altitude_mode);
                 if self.is_occluded(wp, m.altitude_mode) {
+                    return None;
+                }
+                ridge_occluded = self.marker_anchor_occluded_by_terrain(wp, unit);
+                if ridge_occluded && m.altitude_mode == AltitudeMode::AbsoluteMeters {
                     return None;
                 }
                 let clip = self.project_clip_globe(wp)?;
@@ -351,12 +383,24 @@ impl<'a> Projector<'a> {
         if !self.inside_padded_screen(screen) {
             return None;
         }
+        let alpha_scale = if ridge_occluded {
+            super::tessellate::OCCLUDED_ALPHA_FACTOR
+        } else {
+            1.0
+        };
+        let mut fill_color = m.fill_color;
+        let mut stroke_color = m.stroke_color;
+        fill_color[3] *= alpha_scale;
+        stroke_color[3] *= alpha_scale;
         Some(ProjectedMarker {
             center: screen.pos,
-            depth: screen.depth,
+            // Billboard markers span screen pixels around their ground anchor rather than lying
+            // on the ground plane, so testing each edge vertex at the anchor's depth would clip
+            // their lower half into foreground terrain on tilted 3D views.
+            depth: 1.0,
             radius_px: m.radius_px * pixel_ratio,
-            fill_color: m.fill_color,
-            stroke_color: m.stroke_color,
+            fill_color,
+            stroke_color,
             stroke_width_px: m.stroke_width_px * pixel_ratio,
             outer_ring_radius_px: m.outer_ring_radius_px * pixel_ratio,
             z_order: m.z_order,
