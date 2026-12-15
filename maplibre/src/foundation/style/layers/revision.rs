@@ -160,7 +160,6 @@ impl<S> StyleRevisionState<S> {
         self.clear_snapshots();
     }
 
-    #[cfg(feature = "geojson")]
     pub(crate) fn bump_non_drape(&mut self) {
         self.revision = next_style_revision();
         self.clear_snapshots();
@@ -191,7 +190,6 @@ impl Style {
 
     /// Invalidates cached worker snapshots and advances [`Self::revision`] while preserving
     /// [`Self::drape_revision`] when a mutation affects only non-drapeable layers.
-    #[cfg(feature = "geojson")]
     #[inline]
     pub(crate) fn bump_non_drape_revision(&mut self) {
         self.revision_state.bump_non_drape();

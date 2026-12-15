@@ -35,14 +35,32 @@ impl MapContext {
         #[cfg(feature = "geojson")]
         let geojson = crate::geojson::update::GeoJsonVersions::of(&self.style);
         let old_zooms = snapshot_layer_zooms(&self.style);
+        let rev_before = self.style.revision();
+        let drape_before = self.style.drape_revision();
         let change = apply(&mut self.style)?;
-        self.style.bump_revision();
+        let rev_changed =
+            self.style.revision() != rev_before || self.style.drape_revision() != drape_before;
+        let widened = zoom_bounds_widened(&old_zooms, &self.style);
+        #[cfg(feature = "geojson")]
+        let geojson_changed = geojson.any_changed(&self.style);
+        #[cfg(not(feature = "geojson"))]
+        let geojson_changed = false;
+        let has_change = !change.layers.is_empty()
+            || !change.removed_layers.is_empty()
+            || !change.removed_raster_sources.is_empty()
+            || !change.reloaded_image_sources.is_empty()
+            || change.redraw_tiles;
+        if !has_change && !rev_changed && !widened && !geojson_changed {
+            return Ok(change);
+        }
+        if !rev_changed {
+            self.style.bump_revision();
+        }
         #[cfg(feature = "geojson")]
         crate::vector::upload_system::dynamic_points::invalidate_after_style_change(
             &self.style,
             &mut self.world,
         );
-        let widened = zoom_bounds_widened(&old_zooms, &self.style);
         crate::render::frame_signals::mark_dirty(&mut self.world);
         if self.style.has_active_transitions() {
             crate::render::frame_signals::keep_animating(&mut self.world);

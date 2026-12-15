@@ -354,5 +354,63 @@ fn paint_only_global_state_refreshes_gpu_fill_in_place() {
     })
 }
 
+#[test]
+fn noop_style_mutations_preserve_revisions_and_idle_state() {
+    crate::headless::map::test_async::run_async(async {
+        let mut map = vector_map(json!({
+            "version": 8,
+            "center": [0.0, 0.0],
+            "zoom": 0.0,
+            "sources": {
+                "parks": {
+                    "type": "geojson",
+                    "data": {
+                        "type": "FeatureCollection",
+                        "features": [world_box_feature(json!({"kind": "park"}))]
+                    }
+                }
+            },
+            "layers": [
+                {"id": "park-fill", "type": "fill", "source": "parks",
+                 "paint": {"fill-color": "#00ff00"}},
+                {"id": "park-label", "type": "symbol", "source": "parks",
+                 "layout": {"visibility": "visible"}}
+            ]
+        }))
+        .await;
+        for _ in 0..16 {
+            if !map.needs_redraw() {
+                break;
+            }
+            map.run_frame().expect("settle frame");
+        }
+        assert!(!map.needs_redraw(), "map settles before no-op edits");
+
+        let rev = map.map_context.style.revision();
+        let drape_rev = map.map_context.style.drape_revision();
+
+        map.mutate_style(|s| s.set_layout_property("park-fill", "visibility", json!("visible")))
+            .expect("no-op visibility");
+        map.mutate_style(|s| s.set_paint_property("park-fill", "fill-color", json!("#00ff00")))
+            .expect("no-op paint");
+
+        assert_eq!(map.map_context.style.revision(), rev);
+        assert_eq!(map.map_context.style.drape_revision(), drape_rev);
+        assert!(
+            !map.needs_redraw(),
+            "no-op style edits must not mark the map dirty"
+        );
+
+        map.mutate_style(|s| s.set_layout_property("park-label", "visibility", json!("none")))
+            .expect("hide symbol layer");
+        assert!(map.map_context.style.revision() > rev);
+        assert_eq!(
+            map.map_context.style.drape_revision(),
+            drape_rev,
+            "hiding a symbol layer must preserve drape_revision"
+        );
+    })
+}
+
 mod review_regressions;
 mod transitions_media;

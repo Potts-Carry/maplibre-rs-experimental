@@ -351,7 +351,13 @@ impl Style {
         Ok(if before == after {
             StyleChange::default()
         } else {
-            self.bump_revision();
+            let affects_drape = crate::style::layer::classify::layer_affects_drape(&before_layer)
+                || after_layer.is_some_and(crate::style::layer::classify::layer_affects_drape);
+            if affects_drape {
+                self.bump_revision();
+            } else {
+                self.bump_non_drape_revision();
+            }
             StyleChange {
                 layers: vec![id.to_owned()],
                 redraw_tiles,

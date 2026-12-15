@@ -53,6 +53,25 @@ impl GeoJsonVersions {
         self.refresh_changed_with_reach(style, world, None);
     }
 
+    /// Returns `true` when any GeoJSON source was added, removed, replaced, or updated.
+    pub(crate) fn any_changed(&self, style: &Style) -> bool {
+        let existing_changed = self.0.iter().any(|(name, before)| {
+            !matches!(
+                style.sources.get(name),
+                Some(Source::GeoJson(after)) if after.generation == before.generation
+            )
+        });
+        if existing_changed {
+            return true;
+        }
+        let current_geojson_count = style
+            .sources
+            .values()
+            .filter(|source| matches!(source, Source::GeoJson(_)))
+            .count();
+        current_geojson_count != self.0.len()
+    }
+
     /// Variant of [`Self::refresh_changed`] that reuses precomputed feature-reach bounds
     /// prepared off-thread whenever the source generation and tiling options still match.
     pub(crate) fn refresh_changed_with_reach(

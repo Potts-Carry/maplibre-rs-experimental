@@ -41,6 +41,39 @@ fn is_data_driven<T: crate::style::property::PropertyValue>(
     prop.is_some_and(|p| !p.is_feature_constant())
 }
 
+fn layer_is_drapeable_type(layer_type: &str) -> bool {
+    matches!(
+        layer_type,
+        "background" | "fill" | "line" | "raster" | "hillshade" | "color-relief"
+    )
+}
+
+fn layer_is_terrain_structure(layer: &StyleLayer) -> bool {
+    match layer.type_.as_str() {
+        "heatmap" | "circle" | "fill-extrusion" => true,
+        "line" => {
+            matches!(&layer.paint, Some(LayerPaint::Line(paint)) if paint.line_elevation.is_some())
+                || matches!(
+                    layer
+                        .metadata
+                        .as_ref()
+                        .and_then(|meta| meta.get("maplibre-rs:terrain-structure"))
+                        .and_then(|val| val.as_str()),
+                    Some("bridge" | "tunnel" | "overlay")
+                )
+        }
+        _ => false,
+    }
+}
+
+/// Returns `true` when `layer` renders into terrain drape textures rather than straight to screen.
+pub(crate) fn layer_affects_drape(layer: &StyleLayer) -> bool {
+    !layer.is_hidden()
+        && layer_is_drapeable_type(&layer.type_)
+        && layer.layer_blend().is_normal()
+        && !layer_is_terrain_structure(layer)
+}
+
 /// Returns `true` only when `before -> after` changes geometry, filtering, or layout baked by
 /// workers rather than layer order, visibility hiding, zoom bounds, or GPU paint buffers.
 pub(crate) fn needs_tile_redraw(before: &StyleLayer, after: &StyleLayer) -> bool {

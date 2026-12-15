@@ -122,7 +122,7 @@ struct Inner {
     #[cfg(all(not(target_arch = "wasm32"), feature = "native-io"))]
     mbtiles: MbtilesReader,
     #[cfg(not(target_arch = "wasm32"))]
-    local_files: Mutex<HashMap<std::path::PathBuf, (Arc<std::fs::File>, u64)>>,
+    local_files: Mutex<local_file::LocalFileCache>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]

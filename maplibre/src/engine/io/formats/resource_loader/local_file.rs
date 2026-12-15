@@ -1,7 +1,6 @@
 //! Local `file://` whole-file and byte-range reader for native platforms.
 
 use std::{
-    collections::HashMap,
     io::ErrorKind,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -9,8 +8,53 @@ use std::{
 
 use crate::io::source_client::{ByteRange, RangeOutOfBounds, SourceFetchError};
 
+const MAX_CACHED_LOCAL_FILES: usize = 32;
+
+struct CachedLocalFile {
+    path: PathBuf,
+    file: Arc<std::fs::File>,
+    size_u64: u64,
+}
+
+/// Bounded LRU cache of open local file descriptors so range reads avoid exhausting OS FD limits.
+#[derive(Default)]
+pub(super) struct LocalFileCache {
+    /// Ordered from least-recently-used at index `0` to most-recently-used at the back.
+    entries: Vec<CachedLocalFile>,
+}
+
+impl LocalFileCache {
+    fn get_and_touch(&mut self, path: &Path) -> Option<(Arc<std::fs::File>, u64)> {
+        let pos = self.entries.iter().position(|entry| entry.path == path)?;
+        let entry = self.entries.remove(pos);
+        let result = (Arc::clone(&entry.file), entry.size_u64);
+        self.entries.push(entry);
+        Some(result)
+    }
+
+    fn insert(&mut self, path: PathBuf, file: Arc<std::fs::File>, size_u64: u64) {
+        if let Some(pos) = self.entries.iter().position(|entry| entry.path == path) {
+            self.entries.remove(pos);
+        } else if self.entries.len() >= MAX_CACHED_LOCAL_FILES {
+            self.entries.remove(0);
+        }
+        self.entries.push(CachedLocalFile {
+            path,
+            file,
+            size_u64,
+        });
+    }
+
+    #[cfg(unix)]
+    fn remove(&mut self, path: &Path) {
+        if let Some(pos) = self.entries.iter().position(|entry| entry.path == path) {
+            self.entries.remove(pos);
+        }
+    }
+}
+
 pub(super) fn load_local_file(
-    local_files: &Mutex<HashMap<PathBuf, (Arc<std::fs::File>, u64)>>,
+    local_files: &Mutex<LocalFileCache>,
     url: &str,
     raw_path: &str,
     range: Option<ByteRange>,
@@ -37,14 +81,14 @@ pub(super) fn load_local_file(
 }
 
 fn open_cached_file(
-    local_files: &Mutex<HashMap<PathBuf, (Arc<std::fs::File>, u64)>>,
+    local_files: &Mutex<LocalFileCache>,
     url: &str,
     decoded: &Path,
 ) -> Result<(Arc<std::fs::File>, u64), SourceFetchError> {
     {
-        let guard = crate::util::sync::lock_unpoisoned(local_files);
-        if let Some(entry) = guard.get(decoded) {
-            return Ok(entry.clone());
+        let mut guard = crate::util::sync::lock_unpoisoned(local_files);
+        if let Some(entry) = guard.get_and_touch(decoded) {
+            return Ok(entry);
         }
     }
     let file = std::fs::File::open(decoded).map_err(|err| {
@@ -60,12 +104,12 @@ fn open_cached_file(
         .len();
     let handle = Arc::new(file);
     let mut guard = crate::util::sync::lock_unpoisoned(local_files);
-    guard.insert(decoded.to_path_buf(), (Arc::clone(&handle), size_u64));
+    guard.insert(decoded.to_path_buf(), Arc::clone(&handle), size_u64);
     Ok((handle, size_u64))
 }
 
 fn read_local_range(
-    local_files: &Mutex<HashMap<PathBuf, (Arc<std::fs::File>, u64)>>,
+    local_files: &Mutex<LocalFileCache>,
     url: &str,
     decoded: &Path,
     range: ByteRange,
@@ -109,4 +153,65 @@ fn read_local_range(
 fn percent_decode_path(input: &str) -> PathBuf {
     let decoded = crate::io::source_client::request::percent_decode_bytes(input);
     PathBuf::from(String::from_utf8_lossy(&decoded).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_file_cache_evicts_lru_above_capacity_and_rereads_range() {
+        let dir = std::env::temp_dir().join(format!(
+            "maplibre_local_file_lru_{}_{}",
+            std::process::id(),
+            MAX_CACHED_LOCAL_FILES
+        ));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let cache = Mutex::new(LocalFileCache::default());
+
+        let total = MAX_CACHED_LOCAL_FILES + 5;
+        let mut paths = Vec::with_capacity(total);
+        for idx in 0..total {
+            let path = dir.join(format!("file_{idx:02}.bin"));
+            let payload = format!("payload-{idx:02}-abcdefgh");
+            std::fs::write(&path, payload.as_bytes()).expect("write temp file");
+            let url = format!("file://{}", path.display());
+            let slice = read_local_range(
+                &cache,
+                &url,
+                &path,
+                ByteRange {
+                    offset: 8,
+                    length: 2,
+                },
+            )
+            .expect("range read");
+            assert_eq!(slice, format!("{idx:02}").as_bytes());
+            paths.push(path);
+        }
+
+        let guard = crate::util::sync::lock_unpoisoned(&cache);
+        assert_eq!(guard.entries.len(), MAX_CACHED_LOCAL_FILES);
+        assert_eq!(guard.entries[0].path, paths[total - MAX_CACHED_LOCAL_FILES]);
+        drop(guard);
+
+        let url0 = format!("file://{}", paths[0].display());
+        let reread = read_local_range(
+            &cache,
+            &url0,
+            &paths[0],
+            ByteRange {
+                offset: 0,
+                length: 10,
+            },
+        )
+        .expect("re-open evicted file");
+        assert_eq!(reread, b"payload-00");
+        assert_eq!(
+            crate::util::sync::lock_unpoisoned(&cache).entries.len(),
+            MAX_CACHED_LOCAL_FILES
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
