@@ -42,6 +42,7 @@ pub(super) struct RasterRequestKey {
     raster_arrival_epoch: u64,
     dem_arrival_epoch: u64,
     tiles_len: usize,
+    reference_detail: bool,
     multi_key: Option<u64>,
 }
 
@@ -170,6 +171,10 @@ impl RasterRequestMemo {
             raster_arrival_epoch: crate::raster::raster_arrival_epoch(world),
             dem_arrival_epoch: crate::terrain::dem_arrival_epoch(world),
             tiles_len: world.tiles.len(),
+            reference_detail: world
+                .resources
+                .get::<crate::render::eye_covering::ReferenceDetailMode>()
+                .is_some_and(|mode| mode.0),
             multi_key: multi.map(hash_multi_raster),
         })
     }

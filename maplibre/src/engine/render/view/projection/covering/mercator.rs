@@ -13,13 +13,18 @@ pub(super) fn mercator_view_region(
     let visible_level = request.level;
     let pitch_degrees = view_state.camera().get_pitch().0.to_degrees().abs();
     let fov_degrees = view_state.field_of_view().0.to_degrees();
-    let variable_zoom = view_state.has_external_view()
-        || style.terrain.is_some()
-        || pitch_degrees > max_constant_zoom_pitch(fov_degrees);
+    let reference_detail = world
+        .resources
+        .get::<crate::render::eye_covering::ReferenceDetailMode>()
+        .is_some_and(|mode| mode.0);
+    let variable_zoom = !reference_detail
+        && (view_state.has_external_view()
+            || style.terrain.is_some()
+            || pitch_degrees > max_constant_zoom_pitch(fov_degrees));
     let has_tilt_or_rotation = pitch_degrees > 1e-3
         || view_state.camera().get_bearing().0.abs() > 1e-4
         || view_state.camera().get_roll().0.abs() > 1e-4;
-    let needs_frustum = variable_zoom || has_tilt_or_rotation;
+    let needs_frustum = reference_detail || variable_zoom || has_tilt_or_rotation;
     if !needs_frustum {
         return Ok(view_state.create_view_region(visible_level, padding));
     }

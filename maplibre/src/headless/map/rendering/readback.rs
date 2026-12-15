@@ -229,6 +229,110 @@ pub fn read_blocking(
     unpad(staging)
 }
 
+/// Tightly packed byte buffers for each layer of an array texture readback.
+pub(crate) type LayerBytes = Vec<Vec<u8>>;
+
+/// Copy every layer of a paired colour and depth 2D array texture in one GPU submission and poll.
+pub(crate) fn read_pair_array_blocking(
+    map: &HeadlessMap,
+    color: &wgpu::Texture,
+    depth: &wgpu::Texture,
+) -> Result<(LayerBytes, LayerBytes), ReadbackError> {
+    let width = color.width();
+    let height = color.height();
+    let layers = color.depth_or_array_layers();
+    let row = width * 4;
+    let padded = padded_row(row);
+    let layer_bytes = u64::from(padded) * u64::from(height);
+    let total_bytes = layer_bytes * u64::from(layers);
+    let color_buf = map.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("reference batch colour readback"),
+        size: total_bytes,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let depth_buf = map.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("reference batch depth readback"),
+        size: total_bytes,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let copy_size = wgpu::Extent3d {
+        width,
+        height,
+        depth_or_array_layers: layers,
+    };
+    let mut encoder = map.device().create_command_encoder(&Default::default());
+    for (texture, aspect, buffer) in [
+        (color, wgpu::TextureAspect::All, &color_buf),
+        (depth, wgpu::TextureAspect::DepthOnly, &depth_buf),
+    ] {
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded),
+                    rows_per_image: Some(height),
+                },
+            },
+            copy_size,
+        );
+    }
+    map.queue().submit([encoder.finish()]);
+    let color_mapped = request(&color_buf);
+    let depth_mapped = request(&depth_buf);
+    color_mapped.wait_blocking(map.device())?;
+    depth_mapped.wait_blocking(map.device())?;
+    let color_layers = unpad_layers(
+        &color_buf,
+        row as usize,
+        padded as usize,
+        height as usize,
+        layers as usize,
+    )?;
+    let depth_layers = unpad_layers(
+        &depth_buf,
+        row as usize,
+        padded as usize,
+        height as usize,
+        layers as usize,
+    )?;
+    Ok((color_layers, depth_layers))
+}
+
+fn unpad_layers(
+    buffer: &wgpu::Buffer,
+    row: usize,
+    padded: usize,
+    height: usize,
+    layers: usize,
+) -> Result<Vec<Vec<u8>>, ReadbackError> {
+    let mapped = buffer.slice(..).get_mapped_range()?;
+    let layer_stride = padded * height;
+    let mut out = Vec::with_capacity(layers);
+    for layer in 0..layers {
+        let start = layer * layer_stride;
+        let Some(slice) = mapped.get(start..start + layer_stride) else {
+            break;
+        };
+        let bytes = slice
+            .chunks_exact(padded)
+            .flat_map(|r| r.iter().take(row).copied())
+            .collect();
+        out.push(bytes);
+    }
+    drop(mapped);
+    buffer.unmap();
+    Ok(out)
+}
+
 /// Copies colour frames of one size into caller buffers through one reusable staging buffer.
 ///
 /// A texture to read must have `COPY_SRC` usage, the readback's size, and an 8-bit RGBA or

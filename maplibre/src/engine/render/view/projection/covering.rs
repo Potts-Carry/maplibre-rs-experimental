@@ -185,14 +185,9 @@ pub fn terrain_region(
         .resources
         .get::<FrameLodHistory>()
         .map(|history| &history.terrain);
-    covering_region_with_history(
-        style,
-        view_state,
-        world,
-        CoveringRequest::terrain(view_state.zoom().value(), f64::from(dem_tile_size)),
-        padding,
-        history,
-    )
+    let mut request = CoveringRequest::terrain(view_state.zoom().value(), f64::from(dem_tile_size));
+    crate::render::eye_covering::promote_terrain_to_resident_detail(&mut request, style, world);
+    covering_region_with_history(style, view_state, world, request, padding, history)
 }
 
 /// Selects the visible region using the projection declared by the current style.
@@ -419,7 +414,16 @@ fn globe_view_region(
             LodContext::uniform(request.requested_zoom)
         }
     };
-    let reach = if pose && (request.surface || (request.is_raster && style.terrain.is_some())) {
+    let reference_detail = world
+        .resources
+        .get::<crate::render::eye_covering::ReferenceDetailMode>()
+        .is_some_and(|mode| mode.0);
+    let reach = if reference_detail {
+        (
+            LodContext::uniform(request.requested_zoom),
+            FarPlane::HighestGround,
+        )
+    } else if pose && (request.surface || (request.is_raster && style.terrain.is_some())) {
         let level_offset = request.requested_zoom - view_state.zoom().value();
         let focal = view_state.external_lod_focal_pixels().unwrap_or_else(|| {
             0.5 * view_state.height() / (0.5 * camera.field_of_view_degrees()).to_radians().tan()
