@@ -187,3 +187,38 @@ async fn a_new_flight_interrupts_the_one_under_way() {
     );
     assert!((map.view_state().zoom().value() - 4.0).abs() < 1e-9);
 }
+
+#[tokio::test]
+async fn ease_to_completes_while_auto_tilt_navigation_updates_every_frame() {
+    use crate::input::{InputController, UpdateState};
+
+    let mut map = ocean_map().await;
+    map.set_navigation_mode(NavigationMode::Constrained)
+        .expect("constrained navigation");
+    let mut input = InputController::new(0.2, 100.0, 1.0);
+    input.update_state(&mut map.map_context, FRAME);
+    assert!(input.navigation_state().auto_tilt);
+
+    let flight = map.fly_to(
+        CameraOptions {
+            center: Some(ORYOL),
+            zoom: Some(14.0),
+            ..Default::default()
+        },
+        FlightCurve::Ease {
+            duration: Duration::from_millis(320),
+        },
+    );
+    let mut frames = 0;
+    while map.context().flight_outcome(flight) == FlightOutcome::Flying {
+        input.update_state(&mut map.map_context, FRAME);
+        frame(&mut map);
+        frames += 1;
+        assert!(frames < 100, "ease never settled");
+    }
+    assert_eq!(map.context().flight_outcome(flight), FlightOutcome::Arrived);
+    let arrived = map.view_state().center_lat_lon();
+    assert!((arrived.latitude - ORYOL.latitude).abs() < 1e-5);
+    assert!((arrived.longitude - ORYOL.longitude).abs() < 1e-5);
+    assert!((map.view_state().zoom().value() - 14.0).abs() < 1e-6);
+}

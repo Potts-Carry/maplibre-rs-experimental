@@ -430,3 +430,45 @@ fn terrain_pitched_query_hits_elevated_ridge_extrusion_and_circle_and_misses_sky
         "sky above horizon must miss: {sky_hits:?}"
     );
 }
+
+#[test]
+fn project_and_unproject_roundtrip_across_mercator_and_globe() {
+    let world = World::default();
+    let mercator_style = Style::default();
+    let target = crate::coords::LatLon::new(40.6258, -74.6702);
+    let center = target.to_mercator();
+    let zoom = Zoom::new(10.0);
+    let ws = TILE_SIZE * 2.0_f64.powf(zoom.value());
+    let merc_view = make_view(center.x * ws, center.y * ws, zoom, 35.0);
+
+    let px = project_lat_lon(&world, &mercator_style, &merc_view, target, Some(0.0)).unwrap();
+    let roundtrip = unproject_pixel(&world, &mercator_style, &merc_view, px).unwrap();
+    assert!((roundtrip.latitude - target.latitude).abs() < 1e-4);
+    assert!((roundtrip.longitude - target.longitude).abs() < 1e-4);
+
+    let globe_style: Style = serde_json::from_value(serde_json::json!({
+        "version": 8,
+        "projection": {"type": "globe"},
+        "sources": {},
+        "layers": []
+    }))
+    .unwrap();
+    let globe_zoom = Zoom::new(2.0);
+    let globe_ws = TILE_SIZE * 2.0_f64.powf(globe_zoom.value());
+    let globe_view = make_view(center.x * globe_ws, center.y * globe_ws, globe_zoom, 0.0);
+    let globe_px = project_lat_lon(&world, &globe_style, &globe_view, target, Some(0.0)).unwrap();
+    let globe_rt = unproject_pixel(&world, &globe_style, &globe_view, globe_px).unwrap();
+    assert!((globe_rt.latitude - target.latitude).abs() < 1e-3);
+    assert!((globe_rt.longitude - target.longitude).abs() < 1e-3);
+    assert!(unproject_pixel(&world, &globe_style, &globe_view, [1.0, 1.0]).is_none());
+
+    let batch = project_lat_lons(
+        &world,
+        &globe_style,
+        &globe_view,
+        &[target, crate::coords::LatLon::new(-40.0, 105.0)],
+        None,
+    );
+    assert!(batch[0].is_some());
+    assert!(batch[1].is_none());
+}

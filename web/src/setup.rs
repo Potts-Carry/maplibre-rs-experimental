@@ -23,6 +23,7 @@ where
 {
     let base: Vec<Box<dyn Plugin<E>>> = vec![
         Box::<maplibre::RenderPlugin>::default(),
+        Box::new(maplibre::starfield::StarfieldPlugin),
         Box::<maplibre::background::BackgroundPlugin>::default(),
         Box::<maplibre::vector::VectorPlugin<platform::UsedVectorTransferables>>::default(),
         Box::new(maplibre::sdf::SdfPlugin::<platform::UsedVectorTransferables>::default()),

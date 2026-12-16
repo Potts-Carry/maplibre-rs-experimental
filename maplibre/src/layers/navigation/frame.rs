@@ -32,7 +32,18 @@ impl NavigationState {
     /// the GPU HUD overlay.
     pub fn update_frame(&mut self, map_context: &mut MapContext, dt: Duration) {
         self.ensure_initialized(map_context);
-        self.advance(&map_context.style, &mut map_context.view_state, dt);
+        let active_flight = map_context.active_flight_id();
+        if active_flight.is_some() && active_flight != self.last_flight_id {
+            // Clear stale HUD/wheel settle targets so an incoming `easeTo`/`flyTo` owns the view.
+            self.stop_animations();
+        }
+        self.last_flight_id = active_flight;
+        self.advance_inner(
+            &map_context.style,
+            &mut map_context.view_state,
+            dt,
+            active_flight.is_none(),
+        );
         self.sync_hud(map_context);
     }
 
@@ -40,6 +51,16 @@ impl NavigationState {
     /// settle animations, and edge scrolling. A host that draws its own controls calls this
     /// each frame while [`wants_frame`](Self::wants_frame) holds.
     pub fn advance(&mut self, style: &Style, view: &mut ViewState, dt: Duration) {
+        self.advance_inner(style, view, dt, true);
+    }
+
+    fn advance_inner(
+        &mut self,
+        style: &Style,
+        view: &mut ViewState,
+        dt: Duration,
+        allow_auto_tilt: bool,
+    ) {
         self.update_hover(view);
         self.apply_compass_drag(view);
         if self.pending_trackpad_rotation.0.abs() > 1e-6 {
@@ -54,7 +75,7 @@ impl NavigationState {
         let alpha = (1.0 - (-dt.as_secs_f64() * 14.0).exp()).clamp(0.05, 1.0);
         self.advance_fly_home(style, view, alpha);
         self.advance_bearing(view, alpha);
-        self.advance_pitch(view, alpha);
+        self.advance_pitch(view, alpha, allow_auto_tilt);
         self.edge_scroll(style, view, dt);
     }
 
@@ -147,7 +168,7 @@ impl NavigationState {
 
     /// Eases the pitch toward its target, or back onto the Auto-Tilt curve once terrain
     /// clearance allows, such as after panning off a steep ridge over a valley.
-    fn advance_pitch(&mut self, view: &mut ViewState, alpha: f64) {
+    fn advance_pitch(&mut self, view: &mut ViewState, alpha: f64, allow_auto_tilt: bool) {
         let max_pitch = view.camera().max_pitch().0.to_degrees();
         let current = view.camera().get_pitch().0.to_degrees();
         if let Some(target) = self.target_pitch_deg {
@@ -159,7 +180,7 @@ impl NavigationState {
             } else {
                 set_pitch_keeping_center(view, Deg(current + diff * alpha));
             }
-        } else if self.three_dimensional && self.auto_tilt && !self.fly_home {
+        } else if allow_auto_tilt && self.three_dimensional && self.auto_tilt && !self.fly_home {
             let desired = self
                 .pitch_for_zoom(view.zoom().value())
                 .clamp(0.0, max_pitch);

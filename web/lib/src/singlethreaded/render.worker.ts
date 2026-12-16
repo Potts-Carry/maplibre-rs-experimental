@@ -77,6 +77,7 @@ type RenderWorkerMessage =
     | { type: "touch", id: number, phase: number, x: number, y: number }
     | { type: "mods", shift: boolean, alt: boolean, ctrl: boolean }
     | { type: "key", key: string, pressed: boolean }
+    | { type: "hud", visible: boolean }
     | { type: "preload_begin", urls: string[] }
     | { type: "preload_asset", url: string, buffer: ArrayBuffer | null }
     | { type: "preload_sprite_rgba", url: string, width: number, height: number, rgba: ArrayBuffer, rawBuffer?: ArrayBuffer | null }
@@ -115,8 +116,13 @@ let pendingStyleDeferred: {
     settled: boolean
 } | null = null;
 
-const postReply = (id: number, ok: boolean, value: unknown) => {
-    postMessage(ok ? {type: "rpc_ok", id, result: value} : {type: "rpc_err", id, error: String(value)});
+const postReply = (id: number, ok: boolean, value: unknown, transfer?: Transferable[]) => {
+    const payload = ok ? {type: "rpc_ok", id, result: value} : {type: "rpc_err", id, error: String(value)};
+    if (transfer && transfer.length > 0) {
+        (postMessage as unknown as (message: unknown, transfer: Transferable[]) => void)(payload, transfer);
+    } else {
+        postMessage(payload);
+    }
 };
 
 const instantiateAndStartPorts = async (
@@ -205,6 +211,7 @@ onmessage = async (event: MessageEvent<RenderWorkerMessage>) => {
             port?.close();
         }
         if (controller) {
+            controller.setCameraListener?.(null);
             controller.setArenaCameraListener?.(null);
             controller.setArenaTelemetryListener?.(null);
             controller.free?.();
@@ -450,17 +457,18 @@ onmessage = async (event: MessageEvent<RenderWorkerMessage>) => {
         case "key":
             runner.key(msg.key, msg.pressed);
             break;
+        case "hud":
+            runner.set_hud_visible?.(Boolean(msg.visible));
+            break;
         case "listen":
-            if (ARENA_TELEMETRY) {
-                if (msg.kind === "camera") {
-                    controller.setArenaCameraListener?.(
-                        msg.enabled ? (payload: unknown) => postMessage({type: "camera", payload}) : null,
-                    );
-                } else if (msg.kind === "telemetry") {
-                    controller.setArenaTelemetryListener?.(
-                        msg.enabled ? (payload: unknown) => postMessage({type: "telemetry", payload}) : null,
-                    );
-                }
+            if (msg.kind === "camera") {
+                controller.setCameraListener?.(
+                    msg.enabled ? (payload: unknown) => postMessage({type: "camera", payload}) : null,
+                );
+            } else if (ARENA_TELEMETRY && msg.kind === "telemetry") {
+                controller.setArenaTelemetryListener?.(
+                    msg.enabled ? (payload: unknown) => postMessage({type: "telemetry", payload}) : null,
+                );
             }
             break;
         case "rpc": {
@@ -471,7 +479,8 @@ onmessage = async (event: MessageEvent<RenderWorkerMessage>) => {
                     return;
                 }
                 const result = await fn.apply(controller, msg.args);
-                postReply(msg.id, true, result);
+                const transfer = ArrayBuffer.isView(result) ? [result.buffer] : undefined;
+                postReply(msg.id, true, result, transfer);
             } catch (err) {
                 postReply(msg.id, false, err);
             }

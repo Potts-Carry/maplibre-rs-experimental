@@ -33,7 +33,7 @@ static NEXT_BUNDLE_GENERATION: AtomicU64 = AtomicU64::new(1);
 /// Returns a strictly monotonic non-zero generation token for render-bundle invalidation.
 ///
 /// Starting at `1` guarantees newly constructed GPU resource tables never collide with `0`
-/// (absent resource) or previously replaced instances.
+/// (absent resource) or earlier replaced instances.
 #[inline]
 pub fn next_render_bundle_generation() -> u64 {
     NEXT_BUNDLE_GENERATION.fetch_add(1, Ordering::Relaxed)

@@ -225,6 +225,29 @@ struct PipelineSetupContext<'a> {
     dashes_layout: Option<&'a wgpu::BindGroupLayout>,
 }
 
+fn build_pipeline_setup<'a>(
+    ctx: &PipelineSetupContext<'a>,
+    projection: &'a wgpu::BindGroupLayout,
+) -> PipelineSetup<'a> {
+    PipelineSetup {
+        device: ctx.device,
+        settings: *ctx.settings,
+        format: ctx.surface.surface_format(),
+        multisampling: ctx.surface.is_multisampling_supported(ctx.settings.msaa),
+        projection,
+        pattern: crate::render::resource::create_bind_group_layout_cached(
+            ctx.device,
+            Some("pattern layout"),
+            &crate::vector::pattern::layout_entries(),
+        ),
+        extrusion_elevation: crate::render::resource::create_bind_group_layout_cached(
+            ctx.device,
+            Some("fill_extrusion_elevation_layout"),
+            &crate::vector::extrusion_elevation::layout_entries(),
+        ),
+    }
+}
+
 fn apply_pipeline_setup(
     world: &mut crate::tcs::world::World,
     ctx: PipelineSetupContext<'_>,
@@ -264,23 +287,7 @@ fn apply_pipeline_setup(
         return Ok(());
     }
 
-    let setup = PipelineSetup {
-        device: ctx.device,
-        settings: *ctx.settings,
-        format: ctx.surface.surface_format(),
-        multisampling: ctx.surface.is_multisampling_supported(ctx.settings.msaa),
-        projection: projection_resources.as_ref(),
-        pattern: crate::render::resource::create_bind_group_layout_cached(
-            ctx.device,
-            Some("pattern layout"),
-            &crate::vector::pattern::layout_entries(),
-        ),
-        extrusion_elevation: crate::render::resource::create_bind_group_layout_cached(
-            ctx.device,
-            Some("fill_extrusion_elevation_layout"),
-            &crate::vector::extrusion_elevation::layout_entries(),
-        ),
-    };
+    let setup = build_pipeline_setup(&ctx, projection_resources.as_ref());
     if ctx.need_base || ctx.checks.need_circle_pipeline {
         setup.initialize(
             vector_pipeline,

@@ -20,7 +20,7 @@ use maplibre::{
 use maplibre_winit::{WinitEnvironment, WinitMapWindowConfig};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
-use web::WHATWGOffscreenKernelEnvironment;
+use web::{web_http_client, WHATWGOffscreenKernelEnvironment};
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -101,7 +101,7 @@ fn create_canvas() -> web_sys::HtmlCanvasElement {
 fn create_map(backend: wgpu::Backends, config: WinitMapWindowConfig<()>) -> Map<TestEnvironment> {
     let kernel = KernelBuilder::new()
         .with_map_window_config(config)
-        .with_http_client(Default::default())
+        .with_http_client(web_http_client())
         .with_apc(SchedulerAsyncProcedureCall::new(
             BrowserScheduler,
             OffscreenKernelConfig {

@@ -96,6 +96,10 @@ pub enum JSError {
     #[cfg(feature = "renderer")]
     #[error(transparent)]
     Argument(#[from] ArgumentError),
+    /// A celestial input (sun/moon vector, twilight band, or disc radius) was invalid.
+    #[cfg(feature = "renderer")]
+    #[error(transparent)]
+    Celestial(#[from] maplibre::celestial::CelestialError),
 }
 
 /// Why an argument passed from JavaScript, or a result returned to it, could not cross.

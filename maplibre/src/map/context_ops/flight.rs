@@ -61,6 +61,14 @@ impl MapContext {
         id
     }
 
+    /// Returns the ID of the move currently under way, if any.
+    pub(crate) fn active_flight_id(&self) -> Option<FlightId> {
+        self.world
+            .resources
+            .get::<CameraFlights>()
+            .and_then(|flights| flights.active.map(|flight| flight.id))
+    }
+
     /// How the move `id` stands.
     pub fn flight_outcome(&self, id: FlightId) -> FlightOutcome {
         let Some(flights) = self.world.resources.get::<CameraFlights>() else {

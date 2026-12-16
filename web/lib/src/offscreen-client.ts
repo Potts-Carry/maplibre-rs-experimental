@@ -303,9 +303,9 @@ export const startOffscreenController = async ({
         }
     };
 
-    const callRpc = (method: string, args: unknown[]): Promise<any> => {
+    const callRpc = (method: string, args: unknown[], transfer?: Transferable[]): Promise<any> => {
         coalescer.flushBeforeOrderedRpc();
-        return rawRpc(method, args);
+        return rawRpc(method, args, transfer);
     };
 
     const cleanupFns: Array<() => void> = [];
@@ -756,6 +756,28 @@ export const startOffscreenController = async ({
             callRpc("updateGeoJsonData", [source, diff]),
         queryRenderedFeatures: (geometry?: unknown, options?: unknown) =>
             callRpc("queryRenderedFeatures", [geometry, options]),
+        setSky: (options: unknown) => callRpc("setSky", [options]),
+        setStars: (packed: Float32Array) => {
+            const copy = new Float32Array(packed);
+            return callRpc("setStars", [copy], [copy.buffer]);
+        },
+        project: (lngLat: unknown) => callRpc("project", [lngLat]),
+        projectPoints: (lngLats: Float64Array) => {
+            const copy = new Float64Array(lngLats);
+            return callRpc("projectPoints", [copy], [copy.buffer]);
+        },
+        unproject: (point: unknown) => callRpc("unproject", [point]),
+        setCameraListener: (cb: ((camera: CameraState) => void) | null) => {
+            cameraListener = cb;
+            if (!closed) {
+                renderWorker.postMessage({type: "listen", kind: "camera", enabled: Boolean(cb)});
+            }
+        },
+        setHudVisible: (visible: boolean) => {
+            if (!closed) {
+                renderWorker.postMessage({type: "hud", visible: Boolean(visible)});
+            }
+        },
         pruneIdleWorkers: () => stPool?.pruneIdleWorkers() ?? 0,
         remove: teardown,
         destroy: teardown,
@@ -764,10 +786,7 @@ export const startOffscreenController = async ({
 
     if (ARENA_TELEMETRY) {
         proxy.setArenaCameraListener = (cb: ((camera: CameraState) => void) | null) => {
-            cameraListener = cb;
-            if (!closed) {
-                renderWorker.postMessage({type: "listen", kind: "camera", enabled: Boolean(cb)});
-            }
+            proxy.setCameraListener(cb);
         };
         proxy.setArenaTelemetryListener = (cb: ((telemetry: ArenaFrameTelemetry) => void) | null) => {
             telemetryListener = cb;

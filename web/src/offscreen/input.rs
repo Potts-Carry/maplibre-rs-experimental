@@ -150,6 +150,21 @@ impl OffscreenMapRunner {
         }
     }
 
+    /// Shows or hides the built-in GPU navigation HUD overlay (`+` / `-` / `Home` / `2D/3D`).
+    pub fn set_hud_visible(&self, visible: bool) {
+        let changed = self.inner.try_borrow_mut().is_ok_and(|mut inner| {
+            !inner.closed.get() && {
+                let hud = &mut inner.input.navigation_state_mut().show_hud;
+                let diff = *hud != visible;
+                *hud = visible;
+                diff
+            }
+        });
+        if changed {
+            RunnerInner::schedule_raf(&self.inner);
+        }
+    }
+
     /// Stops the runner and releases GPU/worker resources.
     pub fn destroy(&self) {
         self.controller.remove();

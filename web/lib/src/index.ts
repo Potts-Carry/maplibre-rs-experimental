@@ -208,7 +208,7 @@ export const startMapLibre = async (
     }
 
     preventDefaultTouchActions();
-    const targetCanvasId = ARENA_TELEMETRY && canvasId ? canvasId : "maplibre";
+    const targetCanvasId = canvasId || "maplibre";
     const canvas = mapCanvas(targetCanvasId);
 
     // Default path (WebGPU & WebGL2, single-threaded & multithreaded): run Map + GPU surface

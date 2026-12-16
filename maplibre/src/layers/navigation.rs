@@ -81,6 +81,8 @@ pub struct NavigationState {
     pub selection_drag: Option<(Vector2<f64>, Vector2<f64>)>,
     /// Smoothly animated target pitch in degrees.
     target_pitch_deg: Option<f64>,
+    /// ID of the programmatic `CameraFlights` move seen on the previous frame.
+    last_flight_id: Option<crate::context::FlightId>,
     /// Smoothly animated target bearing in radians.
     target_bearing_rad: Option<f64>,
     /// Whether a smooth fly-to-home animation is running.
@@ -161,6 +163,7 @@ impl Default for NavigationState {
             compass_dragged: false,
             selection_drag: None,
             target_pitch_deg: None,
+            last_flight_id: None,
             target_bearing_rad: None,
             fly_home: false,
             pending_smooth_zoom: 0.0,

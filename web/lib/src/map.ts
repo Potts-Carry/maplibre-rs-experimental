@@ -54,6 +54,34 @@ export interface MapFeature {
     text?: string
 }
 
+/** Earth-centred Sun vector and optional disc radius for [`MapLibreMap.setSky`]. */
+export interface SkyBodyOptions {
+    direction: [number, number, number]
+    angularRadiusDeg?: number
+}
+
+/** Earth-centred Moon vector and disc radius for [`MapLibreMap.setSky`]. */
+export interface SkyMoonOptions {
+    direction: [number, number, number]
+    angularRadiusDeg: number
+}
+
+/** Solar elevation band over which ground illumination shifts from night to day. */
+export interface SkyTwilightOptions {
+    nightEndDeg?: number
+    dayStartDeg?: number
+    nightBrightness: number
+}
+
+/** Globe atmosphere, daylight terminator, eclipse, and Sun/Moon disc parameters. */
+export interface SkyOptions {
+    sun?: SkyBodyOptions | null
+    moon?: SkyMoonOptions | null
+    twilight?: SkyTwilightOptions
+    atmosphere?: boolean
+    sunVisibleFraction?: number
+}
+
 /** Feature-level changes to an inline GeoJSON source, as GL JS `GeoJSONSourceDiff`. */
 export interface GeoJsonSourceDiff {
     removeAll?: boolean
@@ -109,8 +137,10 @@ export interface MapMouseEvent {
 }
 
 export type MapMouseEventType = "click" | "mousemove"
+export type MapCameraEventType = "move"
 
-type Listener = (event: MapMouseEvent) => void
+type MouseListener = (event: MapMouseEvent) => void
+type CameraListener = (camera: CameraState) => void
 
 /** How far, in CSS pixels, a press may move and still be a click, as GL JS `clickTolerance`. */
 const CLICK_TOLERANCE = 3
@@ -121,7 +151,8 @@ const CLICK_TOLERANCE = 3
  * rejecting with the reason a command was refused.
  */
 export class MapLibreMap {
-    private readonly listeners = new Map<MapMouseEventType, Set<Listener>>()
+    private readonly mouseListeners = new Map<MapMouseEventType, Set<MouseListener>>()
+    private readonly moveListeners = new Set<CameraListener>()
     private pressed: { x: number, y: number, id: number } | null = null
     private readonly removeDomListeners: () => void
 
@@ -157,24 +188,45 @@ export class MapLibreMap {
     }
 
     /** Calls `listener` for each `type` event, as GL JS `on`. */
-    on(type: MapMouseEventType, listener: Listener): this {
-        let listeners = this.listeners.get(type)
+    on(type: MapMouseEventType, listener: MouseListener): this
+    on(type: MapCameraEventType, listener: CameraListener): this
+    on(type: MapMouseEventType | MapCameraEventType, listener: MouseListener | CameraListener): this {
+        if (type === "move") {
+            const wasEmpty = this.moveListeners.size === 0
+            this.moveListeners.add(listener as CameraListener)
+            if (wasEmpty) {
+                this.controller.setCameraListener(camera => {
+                    for (const cb of [...this.moveListeners]) cb(camera)
+                })
+            }
+            return this
+        }
+        let listeners = this.mouseListeners.get(type)
         if (!listeners) {
             listeners = new Set()
-            this.listeners.set(type, listeners)
+            this.mouseListeners.set(type, listeners)
         }
-        listeners.add(listener)
+        listeners.add(listener as MouseListener)
         return this
     }
 
     /** Stops calling `listener`, as GL JS `off`. */
-    off(type: MapMouseEventType, listener: Listener): this {
-        this.listeners.get(type)?.delete(listener)
+    off(type: MapMouseEventType, listener: MouseListener): this
+    off(type: MapCameraEventType, listener: CameraListener): this
+    off(type: MapMouseEventType | MapCameraEventType, listener: MouseListener | CameraListener): this {
+        if (type === "move") {
+            this.moveListeners.delete(listener as CameraListener)
+            if (this.moveListeners.size === 0) {
+                this.controller.setCameraListener(null)
+            }
+            return this
+        }
+        this.mouseListeners.get(type)?.delete(listener as MouseListener)
         return this
     }
 
     private fire(type: MapMouseEventType, originalEvent: PointerEvent) {
-        const listeners = this.listeners.get(type)
+        const listeners = this.mouseListeners.get(type)
         if (!listeners || listeners.size === 0) return
         const rect = this.canvas.getBoundingClientRect()
         const point: PointLike = [originalEvent.clientX - rect.left, originalEvent.clientY - rect.top]
@@ -255,6 +307,36 @@ export class MapLibreMap {
         return this.controller.queryRenderedFeatures(geometry, options)
     }
 
+    /** Updates globe Sun/Moon directions, twilight terminator, and atmosphere scattering. */
+    setSky(options: SkyOptions): Promise<void> {
+        return this.controller.setSky(options)
+    }
+
+    /** Replaces the celestial starfield from stride-7 `[ex, ey, ez, vMag, r, g, b]` floats. */
+    setStars(packed: Float32Array): Promise<void> {
+        return this.controller.setStars(packed)
+    }
+
+    /** Projects `[lng, lat]` or `{lng, lat}` into CSS pixels, or `null` behind the camera or horizon. */
+    project(lngLat: LngLatLike): Promise<PointLike | null> {
+        return this.controller.project(lngLat)
+    }
+
+    /** Batch-projects packed `[lng0, lat0, ...]` coordinates into `[x0, y0, ...]` (`NaN` when hidden). */
+    projectPoints(lngLats: Float64Array): Promise<Float64Array> {
+        return this.controller.projectPoints(lngLats)
+    }
+
+    /** Unprojects CSS pixels `[x, y]` onto the ground surface, or `null` when pointing into sky. */
+    unproject(point: PointLike): Promise<[number, number] | null> {
+        return this.controller.unproject(point)
+    }
+
+    /** Shows or hides the built-in GPU navigation HUD buttons when the host renders its own UI. */
+    setHudVisible(visible: boolean): void {
+        (this.controller as unknown as { setHudVisible?: (v: boolean) => void }).setHudVisible?.(visible)
+    }
+
     /** Subscribes to post-frame camera updates (no-op unless built with `--arena-telemetry`). */
     setArenaCameraListener(listener: ((camera: CameraState) => void) | null): void {
         if (ARENA_TELEMETRY) {
@@ -290,7 +372,11 @@ export class MapLibreMap {
     /** Tears down the running map event loop, workers, and GPU resources, as GL JS `remove`. */
     remove(): void {
         this.removeDomListeners()
-        this.listeners.clear()
+        this.mouseListeners.clear()
+        if (this.moveListeners.size > 0) {
+            this.moveListeners.clear()
+            this.controller.setCameraListener(null)
+        }
         this.controller.remove()
     }
 

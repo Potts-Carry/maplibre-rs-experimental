@@ -2,9 +2,11 @@
 //! shapes. Every method queues a command the map applies between frames, in call order, and
 //! returns a promise that settles once it has.
 
-#[cfg(feature = "arena-telemetry")]
-use std::cell::RefCell;
-use std::{cell::Cell, future::Future, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    future::Future,
+    rc::Rc,
+};
 
 use futures::channel::oneshot;
 use maplibre::{
@@ -21,8 +23,10 @@ use wasm_bindgen::prelude::*;
 use crate::environment::CurrentEnvironment;
 use crate::error::{ArgumentError, JSError};
 
+mod celestial;
 mod coalesce;
 pub(crate) mod options;
+mod viewport;
 use coalesce::{
     apply_style_swap, enqueue_geojson, enqueue_jump, CoalescedCommands, PendingGeoJsonPayload,
 };
@@ -30,23 +34,6 @@ use options::{
     read, read_optional, try_read_camera_fast, Animation, Camera, CameraState, Feature, Query,
     ScreenGeometry,
 };
-
-/// Active frame-watcher handles attached to a [`MapController`]. Dropping or replacing a [`Reply`]
-/// cancels its watcher in [`maplibre::map::handle::MapCommands::observe`] automatically.
-#[cfg(feature = "arena-telemetry")]
-#[derive(Clone, Default)]
-pub(crate) struct TelemetryWatchers {
-    pub(crate) camera: Rc<RefCell<Option<Reply<()>>>>,
-    pub(crate) telemetry: Rc<RefCell<Option<Reply<()>>>>,
-}
-
-#[cfg(feature = "arena-telemetry")]
-impl TelemetryWatchers {
-    pub(crate) fn detach(&self) {
-        self.camera.borrow_mut().take();
-        self.telemetry.borrow_mut().take();
-    }
-}
 
 #[derive(Clone)]
 pub(crate) enum ControllerHandle {
@@ -90,7 +77,6 @@ macro_rules! with_controller_handle {
         }
     };
 }
-#[cfg(feature = "arena-telemetry")]
 pub(crate) use with_controller_handle;
 
 /// A running map, as `startMapLibre` resolves it.
@@ -99,8 +85,9 @@ pub(crate) use with_controller_handle;
 pub struct MapController {
     pub(crate) handle: ControllerHandle,
     coalesced: Rc<CoalescedCommands>,
+    pub(crate) camera_watcher: Rc<RefCell<Option<Reply<()>>>>,
     #[cfg(feature = "arena-telemetry")]
-    pub(crate) watchers: TelemetryWatchers,
+    pub(crate) telemetry_watcher: Rc<RefCell<Option<Reply<()>>>>,
 }
 
 impl std::fmt::Debug for MapController {
@@ -118,8 +105,9 @@ impl MapController {
         Self {
             handle: ControllerHandle::Main(handle),
             coalesced: Rc::default(),
+            camera_watcher: Rc::default(),
             #[cfg(feature = "arena-telemetry")]
-            watchers: Default::default(),
+            telemetry_watcher: Rc::default(),
         }
     }
 
@@ -129,8 +117,9 @@ impl MapController {
         Self {
             handle: ControllerHandle::Offscreen(handle),
             coalesced: Rc::default(),
+            camera_watcher: Rc::default(),
             #[cfg(feature = "arena-telemetry")]
-            watchers: Default::default(),
+            telemetry_watcher: Rc::default(),
         }
     }
 
@@ -187,6 +176,8 @@ macro_rules! settle_call {
         }
     }};
 }
+
+pub(crate) use settle_call;
 
 macro_rules! settle_change {
     ($self:ident, |$map:ident| $body:expr) => {
@@ -453,8 +444,9 @@ impl MapController {
 
     /// Shuts down the running map event loop, worker pool and GPU resources cleanly, as GL JS `remove`.
     pub fn remove(&self) {
+        self.camera_watcher.borrow_mut().take();
         #[cfg(feature = "arena-telemetry")]
-        self.watchers.detach();
+        self.telemetry_watcher.borrow_mut().take();
         self.coalesced.drain_waiters();
         self.handle.close();
     }
@@ -466,7 +458,6 @@ impl MapController {
 }
 
 /// Encodes a command's result for JavaScript through JSON.
-#[cfg(feature = "arena-telemetry")]
 pub(crate) fn write_js<R: Serialize>(value: &R) -> Result<JsValue, JSError> {
     write(value)
 }
@@ -477,11 +468,11 @@ fn write<R: Serialize>(value: &R) -> Result<JsValue, JSError> {
     js_sys::JSON::parse(&json).map_err(|_| ArgumentError::NotJson { what: "result" }.into())
 }
 
-async fn flatten<R>(reply: Reply<Result<R, JSError>>) -> Result<R, JSError> {
+pub(crate) async fn flatten<R>(reply: Reply<Result<R, JSError>>) -> Result<R, JSError> {
     reply.await?
 }
 
-fn settle<R: Serialize>(
+pub(crate) fn settle<R: Serialize>(
     future: impl Future<Output = Result<R, JSError>> + 'static,
 ) -> js_sys::Promise {
     wasm_bindgen_futures::future_to_promise(async move {
@@ -493,6 +484,6 @@ fn settle<R: Serialize>(
     })
 }
 
-fn rejected(error: JSError) -> js_sys::Promise {
+pub(crate) fn rejected(error: JSError) -> js_sys::Promise {
     js_sys::Promise::reject(&error.into())
 }

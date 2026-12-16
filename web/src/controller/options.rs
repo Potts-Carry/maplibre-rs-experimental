@@ -414,6 +414,12 @@ impl FromJsJson for serde_json::Value {
     }
 }
 
+impl FromJsJson for LngLat {
+    fn from_json_value(value: &serde_json::Value) -> Result<Self, serde_json::Error> {
+        Self::from_json_value(value)
+    }
+}
+
 impl FromJsJson for maplibre::style::layer::StyleLayer {
     fn from_json_value(value: &serde_json::Value) -> Result<Self, serde_json::Error> {
         Self::from_json_value(value)

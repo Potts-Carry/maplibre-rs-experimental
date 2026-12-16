@@ -376,27 +376,20 @@ fn globe_view_region(
     let camera = crate::render::resolved_view::ResolvedFrameView::globe_camera_for_frame(
         world, style, view_state,
     )?;
-    let max_tiles = if request.is_raster && style.terrain.is_some() {
-        if cfg!(target_arch = "wasm32") {
-            192
-        } else {
-            384
-        }
-    } else {
-        512
+    let raster_terrain = request.is_raster && style.terrain.is_some();
+    let max_tiles = match (raster_terrain, cfg!(target_arch = "wasm32")) {
+        (true, true) => 192,
+        (true, false) => 384,
+        (false, _) => 512,
     };
     let options = GlobeCoveringOptions {
         zoom: visible_level,
         requested_zoom: request.requested_zoom,
         variable_zoom: u8::from(visible_level) > 4
-            || ((request.surface || (request.is_raster && style.terrain.is_some()))
-                && u8::from(visible_level) >= 3),
+            || ((request.surface || raster_terrain) && u8::from(visible_level) >= 3),
         rounding: request.rounding,
         zoom_range: request.zoom_range,
-        padding: match padding {
-            ViewStatePadding::Loose => 1,
-            ViewStatePadding::Tight => 0,
-        },
+        padding: i32::from(matches!(padding, ViewStatePadding::Loose)),
         max_tiles,
     };
     let fallback = TileElevationRange {
@@ -407,12 +400,9 @@ fn globe_view_region(
     // Both free-globe poses and host-supplied external views stand where the eye is placed,
     // often near the ground and looking toward the horizon or distant mountains.
     let pose = view_state.pose_view().is_some() || view_state.has_external_view();
-    let make_lod = || {
-        if options.variable_zoom {
-            LodContext::new(&camera, request.requested_zoom)
-        } else {
-            LodContext::uniform(request.requested_zoom)
-        }
+    let make_lod = || match options.variable_zoom {
+        true => LodContext::new(&camera, request.requested_zoom),
+        false => LodContext::uniform(request.requested_zoom),
     };
     let reference_detail = world
         .resources
@@ -423,7 +413,7 @@ fn globe_view_region(
             LodContext::uniform(request.requested_zoom),
             FarPlane::HighestGround,
         )
-    } else if pose && (request.surface || (request.is_raster && style.terrain.is_some())) {
+    } else if pose && (request.surface || raster_terrain) {
         let level_offset = request.requested_zoom - view_state.zoom().value();
         let focal = view_state.external_lod_focal_pixels().unwrap_or_else(|| {
             0.5 * view_state.height() / (0.5 * camera.field_of_view_degrees()).to_radians().tan()
@@ -436,10 +426,8 @@ fn globe_view_region(
         );
         (lod, FarPlane::HighestGround)
     } else if request.headroom_meters > 0.0 {
-        (
-            make_lod(),
-            FarPlane::ElevatedMeters(request.headroom_meters.round() as u32),
-        )
+        let headroom = request.headroom_meters.round() as u32;
+        (make_lod(), FarPlane::ElevatedMeters(headroom))
     } else {
         (make_lod(), FarPlane::Horizon)
     };
