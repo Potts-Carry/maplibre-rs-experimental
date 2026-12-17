@@ -217,3 +217,118 @@ fn incremental_structure_cache_marks_only_affected_tiles_dirty() {
 }
 
 mod metadata;
+
+fn terrace_vertices(
+    line: bool,
+    roof: bool,
+    clearance: f64,
+) -> Result<Vec<ShaderVertex>, Box<dyn std::error::Error>> {
+    use geozero::{ColumnValue, FeatureProcessor, GeomProcessor, PropertyProcessor};
+    use serde_json::json;
+
+    use crate::{
+        style::layer::{LayerPaint, StyleLayer},
+        vector::tessellation::{ExtrusionOptions, ZeroTessellator},
+    };
+
+    let layer: StyleLayer = serde_json::from_value(if line {
+        json!({"id":"rim","type":"line","paint":{
+            "line-elevation": if roof { 2000 } else { 500 },
+            "line-elevation-datum":"msl", "line-elevation-min-agl":["get","min_agl"]
+        }})
+    } else {
+        json!({"id":"terrace","type":"fill-extrusion","paint":{
+            "fill-extrusion-translucent":true,
+            "fill-extrusion-base":500,"fill-extrusion-height":2000,
+            "fill-extrusion-base-datum":"msl","fill-extrusion-height-datum":"msl",
+            "fill-extrusion-base-min-agl": if roof { json!(-1) } else { json!(["get","min_agl"]) },
+            "fill-extrusion-height-min-agl": if roof { json!(["get","min_agl"]) } else { json!(-1) }
+        }})
+    })?;
+    let mut tess =
+        ZeroTessellator::<IndexDataType>::default().with_globe_subdivision(32, false, false, false);
+    match layer.paint {
+        Some(LayerPaint::FillExtrusion(p)) => {
+            assert!(p.may_use_vertex_agl());
+            tess = tess.with_extrusion(ExtrusionOptions::for_paint(&p, 1.0));
+        }
+        Some(LayerPaint::Line(p)) => {
+            assert!(p.may_use_vertex_agl());
+            tess.line_elevation = LineElevationOptions::for_paint(&p, 10.0);
+        }
+        _ => return Err("layer has no 3D paint".into()),
+    }
+    tess.feature_begin(0)?;
+    tess.property(0, "min_agl", &ColumnValue::Double(clearance))?;
+    tess.geometry_begin()?;
+    if !line {
+        tess.polygon_begin(true, 1, 0)?;
+    }
+    tess.linestring_begin(line, 5, 0)?;
+    for (i, (x, y)) in [
+        (100., 100.),
+        (2200., 100.),
+        (2200., 500.),
+        (100., 500.),
+        (100., 100.),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        tess.xy(x, y, i)?;
+    }
+    tess.linestring_end(line, 0)?;
+    if !line {
+        tess.polygon_end(true, 0)?;
+    }
+    tess.feature_end(0)?;
+    Ok(tess.into_raw_buffers().0)
+}
+
+#[test]
+fn terrain_clearance_lifts_only_the_constrained_surface_and_its_rim(
+) -> Result<(), Box<dyn std::error::Error>> {
+    for roof in [true, false] {
+        for line in [true, false] {
+            let kind = if line {
+                StructureKind::ElevatedLine
+            } else {
+                StructureKind::Extrusion
+            };
+            let fixed = terrace_vertices(line, roof, -1.0)?;
+            let mut vertices = terrace_vertices(line, roof, 250.0)?;
+            assert!(!vertices.is_empty());
+            assert!(is_pure_msl_bucket(kind, &fixed));
+            assert!(!is_pure_msl_bucket(kind, &vertices));
+            let mut unloaded = vertices.clone();
+            elevate_span(&mut unloaded, kind, 0.0, None, &|_| None);
+            assert!(vertices
+                .iter()
+                .zip(unloaded)
+                .all(|(a, b)| a.elevation == b.elevation && a.distance == b.distance));
+            elevate_span(&mut vertices, kind, 0.0, None, &|p| Some(f64::from(p[0])));
+            let mut low = false;
+            let mut high = false;
+            for v in vertices {
+                let target = v.position[0] + 250.;
+                let plane = if roof { 2000.0 } else { 500.0 };
+                let actual = if line || roof {
+                    v.elevation
+                } else {
+                    v.distance
+                };
+                assert_eq!(actual, target.max(plane));
+                low |= target < plane;
+                high |= target > plane;
+                if !line {
+                    assert!(v.elevation >= v.distance);
+                    if roof {
+                        assert_eq!(v.distance, 500.)
+                    }
+                }
+            }
+            assert!(low && high);
+        }
+    }
+    Ok(())
+}

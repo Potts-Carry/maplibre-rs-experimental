@@ -54,6 +54,22 @@ pub enum ElevationDatum {
 }
 
 impl ElevationDatum {
+    /// Returns a valid local terrain clearance at the GPU's 1/16 metre height precision.
+    pub(crate) fn min_agl(
+        self,
+        prop: Option<&StyleProperty<f32>>,
+        properties: &crate::style::expression::FeatureProperties,
+        zoom: f64,
+    ) -> Option<f32> {
+        if self != Self::Msl {
+            return None;
+        }
+        prop?
+            .evaluate_for(properties, zoom)
+            .filter(|m| (0.0..=32766.0).contains(m))
+            .map(|m| (m * 16.0).round() / 16.0)
+    }
+
     /// Parses a `fill-extrusion-base-datum` or `fill-extrusion-height-datum` value; defaults to
     /// [`Self::CentroidAgl`] for standard building behavior.
     pub fn from_extrusion_str(value: &str) -> Self {
@@ -160,13 +176,16 @@ impl FillExtrusionPaint {
     /// Whether any feature in this extrusion layer may evaluate its base or height datum to
     /// [`ElevationDatum::VertexAgl`], requiring per-tile mesh subdivision over sloped terrain.
     pub fn may_use_vertex_agl(&self) -> bool {
-        property_may_be_vertex_agl(
-            self.fill_extrusion_base_datum.as_ref(),
-            ElevationDatum::from_extrusion_str,
-        ) || property_may_be_vertex_agl(
-            self.fill_extrusion_height_datum.as_ref(),
-            ElevationDatum::from_extrusion_str,
-        )
+        self.fill_extrusion_base_min_agl.is_some()
+            || self.fill_extrusion_height_min_agl.is_some()
+            || property_may_be_vertex_agl(
+                self.fill_extrusion_base_datum.as_ref(),
+                ElevationDatum::from_extrusion_str,
+            )
+            || property_may_be_vertex_agl(
+                self.fill_extrusion_height_datum.as_ref(),
+                ElevationDatum::from_extrusion_str,
+            )
     }
 
     /// Evaluated wall/ground ambient occlusion intensity in `0.0..=1.0`; defaults to `0.0`.
@@ -226,10 +245,11 @@ impl LinePaint {
     /// [`ElevationDatum::VertexAgl`], requiring segment subdivision over sloped terrain.
     pub fn may_use_vertex_agl(&self) -> bool {
         self.line_elevation.is_some()
-            && property_may_be_vertex_agl(
-                self.line_elevation_datum.as_ref(),
-                ElevationDatum::from_line_str,
-            )
+            && (self.line_elevation_min_agl.is_some()
+                || property_may_be_vertex_agl(
+                    self.line_elevation_datum.as_ref(),
+                    ElevationDatum::from_line_str,
+                ))
     }
 }
 

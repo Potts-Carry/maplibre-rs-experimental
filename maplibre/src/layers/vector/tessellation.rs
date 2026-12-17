@@ -37,6 +37,7 @@ mod sort_key;
 pub(crate) use config::{
     ZeroTessellatorFinishOptions, ZeroTessellatorPaintConfig, ZeroTessellatorTileInput,
 };
+pub(crate) use extrusion::extrusion_clearance;
 pub use extrusion::{pack_extrusion_code, unpack_datum_pair, ExtrusionOptions};
 pub use line::{
     line_elevation::LineElevationOptions,

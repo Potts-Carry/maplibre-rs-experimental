@@ -87,6 +87,8 @@ fn to_projected(p: crate::render::resolved_view::ProjectedWindowPoint) -> Projec
 struct ExtrusionHeights<'a> {
     raw_base: f64,
     raw_top: f64,
+    base_min_agl: Option<f32>,
+    height_min_agl: Option<f32>,
     base_datum: ElevationDatum,
     height_datum: ElevationDatum,
     centroid_ground: f64,
@@ -96,7 +98,9 @@ struct ExtrusionHeights<'a> {
 impl ExtrusionHeights<'_> {
     fn base_and_top(&self, pt: [f64; 2]) -> (f64, f64) {
         let needs_vertex = self.base_datum == ElevationDatum::VertexAgl
-            || self.height_datum == ElevationDatum::VertexAgl;
+            || self.height_datum == ElevationDatum::VertexAgl
+            || self.base_min_agl.is_some()
+            || self.height_min_agl.is_some();
         let vertex_ground = if needs_vertex {
             self.occlusion.map_or(0.0, |ctx| {
                 sample_ground_elevation(ctx.world, ctx.resolved, ctx.terrain_index, pt)
@@ -109,8 +113,17 @@ impl ExtrusionHeights<'_> {
             ElevationDatum::CentroidAgl => self.centroid_ground,
             ElevationDatum::VertexAgl => vertex_ground,
         };
-        let base = self.raw_base + resolve(self.base_datum);
-        let top = (self.raw_top + resolve(self.height_datum)).max(base);
+        let place = |metres: f64, datum, clearance: Option<f32>| {
+            let altitude = metres + resolve(datum);
+            match clearance {
+                Some(m) if self.occlusion.is_some_and(|ctx| ctx.has_terrain()) => {
+                    altitude.max(vertex_ground + f64::from(m))
+                }
+                _ => altitude,
+            }
+        };
+        let base = place(self.raw_base, self.base_datum, self.base_min_agl);
+        let top = place(self.raw_top, self.height_datum, self.height_min_agl).max(base);
         (base, top)
     }
 }
@@ -249,6 +262,8 @@ pub(super) fn intersection_depth(
     let heights = ExtrusionHeights {
         raw_base: span.0,
         raw_top: span.1,
+        base_min_agl: None,
+        height_min_agl: None,
         base_datum: ElevationDatum::Msl,
         height_datum: ElevationDatum::Msl,
         centroid_ground: 0.0,
@@ -362,6 +377,16 @@ pub(super) fn extruded_depth(
     let heights = ExtrusionHeights {
         raw_base,
         raw_top,
+        base_min_agl: base_datum.min_agl(
+            paint.fill_extrusion_base_min_agl.as_ref(),
+            properties,
+            zoom,
+        ),
+        height_min_agl: height_datum.min_agl(
+            paint.fill_extrusion_height_min_agl.as_ref(),
+            properties,
+            zoom,
+        ),
         base_datum,
         height_datum,
         centroid_ground,
@@ -371,7 +396,7 @@ pub(super) fn extruded_depth(
         occlusion.resolved,
         &rings,
         heights,
-        (part, raw_base > 0.0),
+        (part, raw_base > 0.0 || heights.base_min_agl.is_some()),
         screen,
     )
 }

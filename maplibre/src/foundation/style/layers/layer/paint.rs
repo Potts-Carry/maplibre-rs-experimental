@@ -153,6 +153,14 @@ pub struct FillExtrusionPaint {
         skip_serializing_if = "Option::is_none"
     )]
     pub fill_extrusion_base_datum: Option<StyleProperty<String>>,
+    /// Minimum clearance above local terrain in metres for a fixed MSL wall base. Negative disables it.
+    #[serde(
+        rename = "fill-extrusion-base-min-agl",
+        default,
+        deserialize_with = "StyleProperty::<f32>::deserialize_f32_or_none",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub fill_extrusion_base_min_agl: Option<StyleProperty<f32>>,
     /// Vertical datum of `fill-extrusion-height`: `"centroid-agl"` (default), `"msl"`, or `"agl"`.
     #[serde(
         rename = "fill-extrusion-height-datum",
@@ -161,6 +169,14 @@ pub struct FillExtrusionPaint {
         skip_serializing_if = "Option::is_none"
     )]
     pub fill_extrusion_height_datum: Option<StyleProperty<String>>,
+    /// Minimum clearance above local terrain in metres for a fixed MSL roof. Negative disables it.
+    #[serde(
+        rename = "fill-extrusion-height-min-agl",
+        default,
+        deserialize_with = "StyleProperty::<f32>::deserialize_f32_or_none",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub fill_extrusion_height_min_agl: Option<StyleProperty<f32>>,
     /// Shell component emitted per feature: `"full"` (default), `"walls"`, `"roof"`, or `"floor"`.
     #[serde(
         rename = "fill-extrusion-part",
@@ -312,6 +328,14 @@ pub struct LinePaint {
         skip_serializing_if = "Option::is_none"
     )]
     pub line_elevation_datum: Option<StyleProperty<String>>,
+    /// Minimum clearance above local terrain in metres for a fixed MSL stroke. Negative disables it.
+    #[serde(
+        rename = "line-elevation-min-agl",
+        default,
+        deserialize_with = "StyleProperty::<f32>::deserialize_f32_or_none",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub line_elevation_min_agl: Option<StyleProperty<f32>>,
     /// W3C blend mode used to composite the entire line layer onto the backdrop.
     #[serde(
         rename = "line-layer-blend",

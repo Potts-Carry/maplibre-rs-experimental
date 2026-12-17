@@ -88,8 +88,18 @@ impl LayerValidation<'_> {
             Feature,
         );
         self.property(
+            "paint.fill-extrusion-base-min-agl",
+            p.fill_extrusion_base_min_agl.as_ref(),
+            Feature,
+        );
+        self.property(
             "paint.fill-extrusion-height-datum",
             p.fill_extrusion_height_datum.as_ref(),
+            Feature,
+        );
+        self.property(
+            "paint.fill-extrusion-height-min-agl",
+            p.fill_extrusion_height_min_agl.as_ref(),
             Feature,
         );
         self.property(
@@ -136,6 +146,11 @@ impl LayerValidation<'_> {
         self.property(
             "paint.line-elevation-datum",
             p.line_elevation_datum.as_ref(),
+            Feature,
+        );
+        self.property(
+            "paint.line-elevation-min-agl",
+            p.line_elevation_min_agl.as_ref(),
             Feature,
         );
         if let Some(value) = &p.line_dasharray {

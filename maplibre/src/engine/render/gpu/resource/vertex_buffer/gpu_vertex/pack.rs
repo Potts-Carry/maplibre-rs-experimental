@@ -271,6 +271,10 @@ fn encode_compact_angle_u9(kind: u32, angle: f32) -> u32 {
 
 #[inline]
 fn extrusion_zoom_params(corner_code: f32) -> (f32, f32, f32) {
+    // A terrain-clearance tag denotes a non-compact, fixed-height plane.
+    if corner_code < 0.0 {
+        return (1.0, 0.0, 0.0);
+    }
     let datum_code = (corner_code / 1_048_576.0).floor();
     let zoom_code = corner_code - datum_code * 1_048_576.0;
     let overscale_f = (zoom_code / 65536.0).floor();

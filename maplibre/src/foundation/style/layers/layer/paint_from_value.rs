@@ -153,6 +153,7 @@ fn parse_line(
         line_dasharray: map.get("line-dasharray").filter(|v| !v.is_null()).cloned(),
         line_elevation: parse_opt_f32(map, "line-elevation"),
         line_elevation_datum: parse_opt_string_prop(map, "line-elevation-datum"),
+        line_elevation_min_agl: parse_opt_f32(map, "line-elevation-min-agl"),
         line_layer_blend: parse_layer_blend(map, "line-layer-blend")?,
     }))
 }
@@ -200,7 +201,9 @@ fn parse_fill_extrusion(
         )?,
         fill_extrusion_translucent_profile: parse_translucent_profile(map)?,
         fill_extrusion_base_datum: parse_opt_string_prop(map, "fill-extrusion-base-datum"),
+        fill_extrusion_base_min_agl: parse_opt_f32(map, "fill-extrusion-base-min-agl"),
         fill_extrusion_height_datum: parse_opt_string_prop(map, "fill-extrusion-height-datum"),
+        fill_extrusion_height_min_agl: parse_opt_f32(map, "fill-extrusion-height-min-agl"),
         fill_extrusion_part: parse_opt_string_prop(map, "fill-extrusion-part"),
         fill_extrusion_rounded_corner_distance: rounded,
         fill_extrusion_translate: parse_opt_translation(map, "fill-extrusion-translate"),

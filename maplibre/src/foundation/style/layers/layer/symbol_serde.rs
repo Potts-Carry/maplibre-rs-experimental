@@ -59,7 +59,9 @@ impl KnownPaintKeys for FillExtrusionPaint {
         "fill-extrusion-translucent",
         "fill-extrusion-translucent-profile",
         "fill-extrusion-base-datum",
+        "fill-extrusion-base-min-agl",
         "fill-extrusion-height-datum",
+        "fill-extrusion-height-min-agl",
         "fill-extrusion-part",
         "fill-extrusion-rounded-corner-distance",
         "fill-extrusion-translate",
@@ -85,6 +87,7 @@ impl KnownPaintKeys for LinePaint {
         "line-dasharray",
         "line-elevation",
         "line-elevation-datum",
+        "line-elevation-min-agl",
         "line-layer-blend",
     ];
 }

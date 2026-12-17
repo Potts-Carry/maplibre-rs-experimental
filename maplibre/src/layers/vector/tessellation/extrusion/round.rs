@@ -12,7 +12,7 @@ use super::{
     clip::{is_hole, normalized_rings, on_clipped_edge, rings, signed_area},
     ExtrusionHeights, MAX_EDGE_DISTANCE,
 };
-use crate::{render::ShaderVertex, style::layer::ElevationDatum};
+use crate::render::ShaderVertex;
 
 pub(super) struct RoundedRing {
     pub points: Vec<[f32; 2]>,
@@ -259,8 +259,7 @@ pub(super) fn emit_rounded_walls<I: From<VertexId>>(
     rings: &[(RoundedRing, f32)],
     heights: ExtrusionHeights,
 ) {
-    let subdivide_agl_wall = heights.base_datum == ElevationDatum::VertexAgl
-        || heights.height_datum == ElevationDatum::VertexAgl;
+    let subdivide_agl_wall = heights.follows_terrain();
     for (rounded, facing) in rings {
         let n = rounded.points.len();
         if n < 3 {
