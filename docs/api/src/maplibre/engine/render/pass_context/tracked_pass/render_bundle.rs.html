@@ -33,7 +33,7 @@
 <a href=#33 id=33 data-nosnippet>33</a><span class="doccomment">/// Returns a strictly monotonic non-zero generation token for render-bundle invalidation.
 <a href=#34 id=34 data-nosnippet>34</a>///
 <a href=#35 id=35 data-nosnippet>35</a>/// Starting at `1` guarantees newly constructed GPU resource tables never collide with `0`
-<a href=#36 id=36 data-nosnippet>36</a>/// (absent resource) or previously replaced instances.
+<a href=#36 id=36 data-nosnippet>36</a>/// (absent resource) or earlier replaced instances.
 <a href=#37 id=37 data-nosnippet>37</a></span><span class="attr">#[inline]
 <a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">pub fn </span>next_render_bundle_generation() -&gt; u64 {
 <a href=#39 id=39 data-nosnippet>39</a>    NEXT_BUNDLE_GENERATION.fetch_add(<span class="number">1</span>, Ordering::Relaxed)

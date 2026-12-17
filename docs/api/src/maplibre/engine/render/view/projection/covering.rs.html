@@ -376,124 +376,112 @@
 <a href=#376 id=376 data-nosnippet>376</a>    <span class="kw">let </span>camera = <span class="kw">crate</span>::render::resolved_view::ResolvedFrameView::globe_camera_for_frame(
 <a href=#377 id=377 data-nosnippet>377</a>        world, style, view_state,
 <a href=#378 id=378 data-nosnippet>378</a>    )<span class="question-mark">?</span>;
-<a href=#379 id=379 data-nosnippet>379</a>    <span class="kw">let </span>max_tiles = <span class="kw">if </span>request.is_raster &amp;&amp; style.terrain.is_some() {
-<a href=#380 id=380 data-nosnippet>380</a>        <span class="kw">if </span><span class="macro">cfg!</span>(target_arch = <span class="string">"wasm32"</span>) {
-<a href=#381 id=381 data-nosnippet>381</a>            <span class="number">192
-<a href=#382 id=382 data-nosnippet>382</a>        </span>} <span class="kw">else </span>{
-<a href=#383 id=383 data-nosnippet>383</a>            <span class="number">384
-<a href=#384 id=384 data-nosnippet>384</a>        </span>}
-<a href=#385 id=385 data-nosnippet>385</a>    } <span class="kw">else </span>{
-<a href=#386 id=386 data-nosnippet>386</a>        <span class="number">512
-<a href=#387 id=387 data-nosnippet>387</a>    </span>};
-<a href=#388 id=388 data-nosnippet>388</a>    <span class="kw">let </span>options = GlobeCoveringOptions {
-<a href=#389 id=389 data-nosnippet>389</a>        zoom: visible_level,
-<a href=#390 id=390 data-nosnippet>390</a>        requested_zoom: request.requested_zoom,
-<a href=#391 id=391 data-nosnippet>391</a>        variable_zoom: u8::from(visible_level) &gt; <span class="number">4
-<a href=#392 id=392 data-nosnippet>392</a>            </span>|| ((request.surface || (request.is_raster &amp;&amp; style.terrain.is_some()))
-<a href=#393 id=393 data-nosnippet>393</a>                &amp;&amp; u8::from(visible_level) &gt;= <span class="number">3</span>),
-<a href=#394 id=394 data-nosnippet>394</a>        rounding: request.rounding,
-<a href=#395 id=395 data-nosnippet>395</a>        zoom_range: request.zoom_range,
-<a href=#396 id=396 data-nosnippet>396</a>        padding: <span class="kw">match </span>padding {
-<a href=#397 id=397 data-nosnippet>397</a>            ViewStatePadding::Loose =&gt; <span class="number">1</span>,
-<a href=#398 id=398 data-nosnippet>398</a>            ViewStatePadding::Tight =&gt; <span class="number">0</span>,
-<a href=#399 id=399 data-nosnippet>399</a>        },
-<a href=#400 id=400 data-nosnippet>400</a>        max_tiles,
-<a href=#401 id=401 data-nosnippet>401</a>    };
-<a href=#402 id=402 data-nosnippet>402</a>    <span class="kw">let </span>fallback = TileElevationRange {
-<a href=#403 id=403 data-nosnippet>403</a>        min_meters: <span class="number">0.0</span>,
-<a href=#404 id=404 data-nosnippet>404</a>        max_meters: elevation_for_tile_culling(<span class="kw-2">&amp;</span>camera, view_state.center_elevation()),
-<a href=#405 id=405 data-nosnippet>405</a>    };
-<a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">let </span>elevation = tile_elevation(style, world, fallback, request.headroom_meters);
-<a href=#407 id=407 data-nosnippet>407</a>    <span class="comment">// Both free-globe poses and host-supplied external views stand where the eye is placed,
-<a href=#408 id=408 data-nosnippet>408</a>    // often near the ground and looking toward the horizon or distant mountains.
-<a href=#409 id=409 data-nosnippet>409</a>    </span><span class="kw">let </span>pose = view_state.pose_view().is_some() || view_state.has_external_view();
-<a href=#410 id=410 data-nosnippet>410</a>    <span class="kw">let </span>make_lod = || {
-<a href=#411 id=411 data-nosnippet>411</a>        <span class="kw">if </span>options.variable_zoom {
-<a href=#412 id=412 data-nosnippet>412</a>            LodContext::new(<span class="kw-2">&amp;</span>camera, request.requested_zoom)
-<a href=#413 id=413 data-nosnippet>413</a>        } <span class="kw">else </span>{
-<a href=#414 id=414 data-nosnippet>414</a>            LodContext::uniform(request.requested_zoom)
-<a href=#415 id=415 data-nosnippet>415</a>        }
-<a href=#416 id=416 data-nosnippet>416</a>    };
-<a href=#417 id=417 data-nosnippet>417</a>    <span class="kw">let </span>reference_detail = world
-<a href=#418 id=418 data-nosnippet>418</a>        .resources
-<a href=#419 id=419 data-nosnippet>419</a>        .get::&lt;<span class="kw">crate</span>::render::eye_covering::ReferenceDetailMode&gt;()
-<a href=#420 id=420 data-nosnippet>420</a>        .is_some_and(|mode| mode.<span class="number">0</span>);
-<a href=#421 id=421 data-nosnippet>421</a>    <span class="kw">let </span>reach = <span class="kw">if </span>reference_detail {
-<a href=#422 id=422 data-nosnippet>422</a>        (
-<a href=#423 id=423 data-nosnippet>423</a>            LodContext::uniform(request.requested_zoom),
-<a href=#424 id=424 data-nosnippet>424</a>            FarPlane::HighestGround,
-<a href=#425 id=425 data-nosnippet>425</a>        )
-<a href=#426 id=426 data-nosnippet>426</a>    } <span class="kw">else if </span>pose &amp;&amp; (request.surface || (request.is_raster &amp;&amp; style.terrain.is_some())) {
-<a href=#427 id=427 data-nosnippet>427</a>        <span class="kw">let </span>level_offset = request.requested_zoom - view_state.zoom().value();
-<a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">let </span>focal = view_state.external_lod_focal_pixels().unwrap_or_else(|| {
-<a href=#429 id=429 data-nosnippet>429</a>            <span class="number">0.5 </span>* view_state.height() / (<span class="number">0.5 </span>* camera.field_of_view_degrees()).to_radians().tan()
-<a href=#430 id=430 data-nosnippet>430</a>        });
-<a href=#431 id=431 data-nosnippet>431</a>        <span class="kw">let </span>lod = LodContext::screen_resolution_focal(
-<a href=#432 id=432 data-nosnippet>432</a>            <span class="kw-2">&amp;</span>camera,
-<a href=#433 id=433 data-nosnippet>433</a>            focal,
-<a href=#434 id=434 data-nosnippet>434</a>            level_offset,
-<a href=#435 id=435 data-nosnippet>435</a>            nadir_ground_elevation(style, world, <span class="kw-2">&amp;</span>camera),
-<a href=#436 id=436 data-nosnippet>436</a>        );
-<a href=#437 id=437 data-nosnippet>437</a>        (lod, FarPlane::HighestGround)
-<a href=#438 id=438 data-nosnippet>438</a>    } <span class="kw">else if </span>request.headroom_meters &gt; <span class="number">0.0 </span>{
-<a href=#439 id=439 data-nosnippet>439</a>        (
-<a href=#440 id=440 data-nosnippet>440</a>            make_lod(),
-<a href=#441 id=441 data-nosnippet>441</a>            FarPlane::ElevatedMeters(request.headroom_meters.round() <span class="kw">as </span>u32),
-<a href=#442 id=442 data-nosnippet>442</a>        )
-<a href=#443 id=443 data-nosnippet>443</a>    } <span class="kw">else </span>{
-<a href=#444 id=444 data-nosnippet>444</a>        (make_lod(), FarPlane::Horizon)
-<a href=#445 id=445 data-nosnippet>445</a>    };
-<a href=#446 id=446 data-nosnippet>446</a>    <span class="kw">let </span>tiles = covering_tiles_with_history(<span class="kw-2">&amp;</span>camera, options, reach, <span class="kw-2">&amp;</span>elevation, history)
-<a href=#447 id=447 data-nosnippet>447</a>        .map_err(|source| ProjectionStateError::GlobeCovering { source })<span class="question-mark">?</span>;
-<a href=#448 id=448 data-nosnippet>448</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(ViewRegion::from_tiles(
-<a href=#449 id=449 data-nosnippet>449</a>        tiles,
-<a href=#450 id=450 data-nosnippet>450</a>        visible_level,
-<a href=#451 id=451 data-nosnippet>451</a>        max_tiles,
-<a href=#452 id=452 data-nosnippet>452</a>    )))
-<a href=#453 id=453 data-nosnippet>453</a>}
-<a href=#454 id=454 data-nosnippet>454</a>
-<a href=#455 id=455 data-nosnippet>455</a><span class="doccomment">/// Tiles a request may hold once a flight's destination is added to what the eye sees. The
-<a href=#456 id=456 data-nosnippet>456</a>/// destination's covering comes nearest first, so this many tiles are the ground around
-<a href=#457 id=457 data-nosnippet>457</a>/// the arrival gaze; the rest load after landing, when they can be drawn.
-<a href=#458 id=458 data-nosnippet>458</a></span><span class="kw">const </span>PREFETCH_MAX_TILES: usize = <span class="number">96</span>;
-<a href=#459 id=459 data-nosnippet>459</a>
-<a href=#460 id=460 data-nosnippet>460</a><span class="doccomment">/// The tiles of both regions, those of `primary` first, as one region at `level`, at most
-<a href=#461 id=461 data-nosnippet>461</a>/// `max_tiles` of them, or all primary tiles when that view alone exceeds the limit.
-<a href=#462 id=462 data-nosnippet>462</a></span><span class="kw">fn </span>union_regions(
-<a href=#463 id=463 data-nosnippet>463</a>    primary: <span class="prelude-ty">Option</span>&lt;ViewRegion&gt;,
-<a href=#464 id=464 data-nosnippet>464</a>    secondary: <span class="prelude-ty">Option</span>&lt;ViewRegion&gt;,
-<a href=#465 id=465 data-nosnippet>465</a>    level: ZoomLevel,
-<a href=#466 id=466 data-nosnippet>466</a>    max_tiles: usize,
-<a href=#467 id=467 data-nosnippet>467</a>) -&gt; <span class="prelude-ty">Option</span>&lt;ViewRegion&gt; {
-<a href=#468 id=468 data-nosnippet>468</a>    <span class="kw">match </span>(primary, secondary) {
-<a href=#469 id=469 data-nosnippet>469</a>        (<span class="prelude-val">None</span>, other) | (other, <span class="prelude-val">None</span>) =&gt; other,
-<a href=#470 id=470 data-nosnippet>470</a>        (<span class="prelude-val">Some</span>(primary), <span class="prelude-val">Some</span>(secondary)) =&gt; {
-<a href=#471 id=471 data-nosnippet>471</a>            <span class="comment">// Speculative padding must never evict tiles the primary view actually draws.
-<a href=#472 id=472 data-nosnippet>472</a>            </span><span class="kw">let </span>max_tiles = max_tiles.max(primary.iter().count());
-<a href=#473 id=473 data-nosnippet>473</a>            <span class="kw">let </span><span class="kw-2">mut </span>seen = FxHashSet::default();
-<a href=#474 id=474 data-nosnippet>474</a>            <span class="kw">let </span>tiles: Vec&lt;WorldTileCoords&gt; = primary
-<a href=#475 id=475 data-nosnippet>475</a>                .iter()
-<a href=#476 id=476 data-nosnippet>476</a>                .chain(secondary.iter())
-<a href=#477 id=477 data-nosnippet>477</a>                .filter(|coords| seen.insert(<span class="kw-2">*</span>coords))
-<a href=#478 id=478 data-nosnippet>478</a>                .collect();
-<a href=#479 id=479 data-nosnippet>479</a>            <span class="prelude-val">Some</span>(ViewRegion::from_tiles(tiles, level, max_tiles))
-<a href=#480 id=480 data-nosnippet>480</a>        }
-<a href=#481 id=481 data-nosnippet>481</a>    }
-<a href=#482 id=482 data-nosnippet>482</a>}
-<a href=#483 id=483 data-nosnippet>483</a>
-<a href=#484 id=484 data-nosnippet>484</a><span class="kw">mod </span>anchor;
-<a href=#485 id=485 data-nosnippet>485</a><span class="kw">mod </span>elevation;
-<a href=#486 id=486 data-nosnippet>486</a><span class="kw">mod </span>mercator;
-<a href=#487 id=487 data-nosnippet>487</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>mercator_tiles;
-<a href=#488 id=488 data-nosnippet>488</a><span class="attr">#[cfg(test)]
-<a href=#489 id=489 data-nosnippet>489</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>tests;
-<a href=#490 id=490 data-nosnippet>490</a>
-<a href=#491 id=491 data-nosnippet>491</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>anchor::{
-<a href=#492 id=492 data-nosnippet>492</a>    compute_globe_anchor, eligible_globe_anchor_key, needs_vector_stencil_borders,
-<a href=#493 id=493 data-nosnippet>493</a>    GlobeCoveringAnchor,
-<a href=#494 id=494 data-nosnippet>494</a>};
-<a href=#495 id=495 data-nosnippet>495</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>elevation::style_elevated_headroom_meters;
-<a href=#496 id=496 data-nosnippet>496</a><span class="kw">use </span>elevation::{nadir_ground_elevation, tile_elevation};
-<a href=#497 id=497 data-nosnippet>497</a><span class="kw">pub use </span>elevation::{ElevationBoundsView, TerrainElevationBridge, TerrainElevationSource};
-<a href=#498 id=498 data-nosnippet>498</a><span class="kw">use </span>mercator::mercator_view_region;
+<a href=#379 id=379 data-nosnippet>379</a>    <span class="kw">let </span>raster_terrain = request.is_raster &amp;&amp; style.terrain.is_some();
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="kw">let </span>max_tiles = <span class="kw">match </span>(raster_terrain, <span class="macro">cfg!</span>(target_arch = <span class="string">"wasm32"</span>)) {
+<a href=#381 id=381 data-nosnippet>381</a>        (<span class="bool-val">true</span>, <span class="bool-val">true</span>) =&gt; <span class="number">192</span>,
+<a href=#382 id=382 data-nosnippet>382</a>        (<span class="bool-val">true</span>, <span class="bool-val">false</span>) =&gt; <span class="number">384</span>,
+<a href=#383 id=383 data-nosnippet>383</a>        (<span class="bool-val">false</span>, <span class="kw">_</span>) =&gt; <span class="number">512</span>,
+<a href=#384 id=384 data-nosnippet>384</a>    };
+<a href=#385 id=385 data-nosnippet>385</a>    <span class="kw">let </span>options = GlobeCoveringOptions {
+<a href=#386 id=386 data-nosnippet>386</a>        zoom: visible_level,
+<a href=#387 id=387 data-nosnippet>387</a>        requested_zoom: request.requested_zoom,
+<a href=#388 id=388 data-nosnippet>388</a>        variable_zoom: u8::from(visible_level) &gt; <span class="number">4
+<a href=#389 id=389 data-nosnippet>389</a>            </span>|| ((request.surface || raster_terrain) &amp;&amp; u8::from(visible_level) &gt;= <span class="number">3</span>),
+<a href=#390 id=390 data-nosnippet>390</a>        rounding: request.rounding,
+<a href=#391 id=391 data-nosnippet>391</a>        zoom_range: request.zoom_range,
+<a href=#392 id=392 data-nosnippet>392</a>        padding: i32::from(<span class="macro">matches!</span>(padding, ViewStatePadding::Loose)),
+<a href=#393 id=393 data-nosnippet>393</a>        max_tiles,
+<a href=#394 id=394 data-nosnippet>394</a>    };
+<a href=#395 id=395 data-nosnippet>395</a>    <span class="kw">let </span>fallback = TileElevationRange {
+<a href=#396 id=396 data-nosnippet>396</a>        min_meters: <span class="number">0.0</span>,
+<a href=#397 id=397 data-nosnippet>397</a>        max_meters: elevation_for_tile_culling(<span class="kw-2">&amp;</span>camera, view_state.center_elevation()),
+<a href=#398 id=398 data-nosnippet>398</a>    };
+<a href=#399 id=399 data-nosnippet>399</a>    <span class="kw">let </span>elevation = tile_elevation(style, world, fallback, request.headroom_meters);
+<a href=#400 id=400 data-nosnippet>400</a>    <span class="comment">// Both free-globe poses and host-supplied external views stand where the eye is placed,
+<a href=#401 id=401 data-nosnippet>401</a>    // often near the ground and looking toward the horizon or distant mountains.
+<a href=#402 id=402 data-nosnippet>402</a>    </span><span class="kw">let </span>pose = view_state.pose_view().is_some() || view_state.has_external_view();
+<a href=#403 id=403 data-nosnippet>403</a>    <span class="kw">let </span>make_lod = || <span class="kw">match </span>options.variable_zoom {
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="bool-val">true </span>=&gt; LodContext::new(<span class="kw-2">&amp;</span>camera, request.requested_zoom),
+<a href=#405 id=405 data-nosnippet>405</a>        <span class="bool-val">false </span>=&gt; LodContext::uniform(request.requested_zoom),
+<a href=#406 id=406 data-nosnippet>406</a>    };
+<a href=#407 id=407 data-nosnippet>407</a>    <span class="kw">let </span>reference_detail = world
+<a href=#408 id=408 data-nosnippet>408</a>        .resources
+<a href=#409 id=409 data-nosnippet>409</a>        .get::&lt;<span class="kw">crate</span>::render::eye_covering::ReferenceDetailMode&gt;()
+<a href=#410 id=410 data-nosnippet>410</a>        .is_some_and(|mode| mode.<span class="number">0</span>);
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">let </span>reach = <span class="kw">if </span>reference_detail {
+<a href=#412 id=412 data-nosnippet>412</a>        (
+<a href=#413 id=413 data-nosnippet>413</a>            LodContext::uniform(request.requested_zoom),
+<a href=#414 id=414 data-nosnippet>414</a>            FarPlane::HighestGround,
+<a href=#415 id=415 data-nosnippet>415</a>        )
+<a href=#416 id=416 data-nosnippet>416</a>    } <span class="kw">else if </span>pose &amp;&amp; (request.surface || raster_terrain) {
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">let </span>level_offset = request.requested_zoom - view_state.zoom().value();
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">let </span>focal = view_state.external_lod_focal_pixels().unwrap_or_else(|| {
+<a href=#419 id=419 data-nosnippet>419</a>            <span class="number">0.5 </span>* view_state.height() / (<span class="number">0.5 </span>* camera.field_of_view_degrees()).to_radians().tan()
+<a href=#420 id=420 data-nosnippet>420</a>        });
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="kw">let </span>lod = LodContext::screen_resolution_focal(
+<a href=#422 id=422 data-nosnippet>422</a>            <span class="kw-2">&amp;</span>camera,
+<a href=#423 id=423 data-nosnippet>423</a>            focal,
+<a href=#424 id=424 data-nosnippet>424</a>            level_offset,
+<a href=#425 id=425 data-nosnippet>425</a>            nadir_ground_elevation(style, world, <span class="kw-2">&amp;</span>camera),
+<a href=#426 id=426 data-nosnippet>426</a>        );
+<a href=#427 id=427 data-nosnippet>427</a>        (lod, FarPlane::HighestGround)
+<a href=#428 id=428 data-nosnippet>428</a>    } <span class="kw">else if </span>request.headroom_meters &gt; <span class="number">0.0 </span>{
+<a href=#429 id=429 data-nosnippet>429</a>        <span class="kw">let </span>headroom = request.headroom_meters.round() <span class="kw">as </span>u32;
+<a href=#430 id=430 data-nosnippet>430</a>        (make_lod(), FarPlane::ElevatedMeters(headroom))
+<a href=#431 id=431 data-nosnippet>431</a>    } <span class="kw">else </span>{
+<a href=#432 id=432 data-nosnippet>432</a>        (make_lod(), FarPlane::Horizon)
+<a href=#433 id=433 data-nosnippet>433</a>    };
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">let </span>tiles = covering_tiles_with_history(<span class="kw-2">&amp;</span>camera, options, reach, <span class="kw-2">&amp;</span>elevation, history)
+<a href=#435 id=435 data-nosnippet>435</a>        .map_err(|source| ProjectionStateError::GlobeCovering { source })<span class="question-mark">?</span>;
+<a href=#436 id=436 data-nosnippet>436</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(ViewRegion::from_tiles(
+<a href=#437 id=437 data-nosnippet>437</a>        tiles,
+<a href=#438 id=438 data-nosnippet>438</a>        visible_level,
+<a href=#439 id=439 data-nosnippet>439</a>        max_tiles,
+<a href=#440 id=440 data-nosnippet>440</a>    )))
+<a href=#441 id=441 data-nosnippet>441</a>}
+<a href=#442 id=442 data-nosnippet>442</a>
+<a href=#443 id=443 data-nosnippet>443</a><span class="doccomment">/// Tiles a request may hold once a flight's destination is added to what the eye sees. The
+<a href=#444 id=444 data-nosnippet>444</a>/// destination's covering comes nearest first, so this many tiles are the ground around
+<a href=#445 id=445 data-nosnippet>445</a>/// the arrival gaze; the rest load after landing, when they can be drawn.
+<a href=#446 id=446 data-nosnippet>446</a></span><span class="kw">const </span>PREFETCH_MAX_TILES: usize = <span class="number">96</span>;
+<a href=#447 id=447 data-nosnippet>447</a>
+<a href=#448 id=448 data-nosnippet>448</a><span class="doccomment">/// The tiles of both regions, those of `primary` first, as one region at `level`, at most
+<a href=#449 id=449 data-nosnippet>449</a>/// `max_tiles` of them, or all primary tiles when that view alone exceeds the limit.
+<a href=#450 id=450 data-nosnippet>450</a></span><span class="kw">fn </span>union_regions(
+<a href=#451 id=451 data-nosnippet>451</a>    primary: <span class="prelude-ty">Option</span>&lt;ViewRegion&gt;,
+<a href=#452 id=452 data-nosnippet>452</a>    secondary: <span class="prelude-ty">Option</span>&lt;ViewRegion&gt;,
+<a href=#453 id=453 data-nosnippet>453</a>    level: ZoomLevel,
+<a href=#454 id=454 data-nosnippet>454</a>    max_tiles: usize,
+<a href=#455 id=455 data-nosnippet>455</a>) -&gt; <span class="prelude-ty">Option</span>&lt;ViewRegion&gt; {
+<a href=#456 id=456 data-nosnippet>456</a>    <span class="kw">match </span>(primary, secondary) {
+<a href=#457 id=457 data-nosnippet>457</a>        (<span class="prelude-val">None</span>, other) | (other, <span class="prelude-val">None</span>) =&gt; other,
+<a href=#458 id=458 data-nosnippet>458</a>        (<span class="prelude-val">Some</span>(primary), <span class="prelude-val">Some</span>(secondary)) =&gt; {
+<a href=#459 id=459 data-nosnippet>459</a>            <span class="comment">// Speculative padding must never evict tiles the primary view actually draws.
+<a href=#460 id=460 data-nosnippet>460</a>            </span><span class="kw">let </span>max_tiles = max_tiles.max(primary.iter().count());
+<a href=#461 id=461 data-nosnippet>461</a>            <span class="kw">let </span><span class="kw-2">mut </span>seen = FxHashSet::default();
+<a href=#462 id=462 data-nosnippet>462</a>            <span class="kw">let </span>tiles: Vec&lt;WorldTileCoords&gt; = primary
+<a href=#463 id=463 data-nosnippet>463</a>                .iter()
+<a href=#464 id=464 data-nosnippet>464</a>                .chain(secondary.iter())
+<a href=#465 id=465 data-nosnippet>465</a>                .filter(|coords| seen.insert(<span class="kw-2">*</span>coords))
+<a href=#466 id=466 data-nosnippet>466</a>                .collect();
+<a href=#467 id=467 data-nosnippet>467</a>            <span class="prelude-val">Some</span>(ViewRegion::from_tiles(tiles, level, max_tiles))
+<a href=#468 id=468 data-nosnippet>468</a>        }
+<a href=#469 id=469 data-nosnippet>469</a>    }
+<a href=#470 id=470 data-nosnippet>470</a>}
+<a href=#471 id=471 data-nosnippet>471</a>
+<a href=#472 id=472 data-nosnippet>472</a><span class="kw">mod </span>anchor;
+<a href=#473 id=473 data-nosnippet>473</a><span class="kw">mod </span>elevation;
+<a href=#474 id=474 data-nosnippet>474</a><span class="kw">mod </span>mercator;
+<a href=#475 id=475 data-nosnippet>475</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>mercator_tiles;
+<a href=#476 id=476 data-nosnippet>476</a><span class="attr">#[cfg(test)]
+<a href=#477 id=477 data-nosnippet>477</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>tests;
+<a href=#478 id=478 data-nosnippet>478</a>
+<a href=#479 id=479 data-nosnippet>479</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>anchor::{
+<a href=#480 id=480 data-nosnippet>480</a>    compute_globe_anchor, eligible_globe_anchor_key, needs_vector_stencil_borders,
+<a href=#481 id=481 data-nosnippet>481</a>    GlobeCoveringAnchor,
+<a href=#482 id=482 data-nosnippet>482</a>};
+<a href=#483 id=483 data-nosnippet>483</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>elevation::style_elevated_headroom_meters;
+<a href=#484 id=484 data-nosnippet>484</a><span class="kw">use </span>elevation::{nadir_ground_elevation, tile_elevation};
+<a href=#485 id=485 data-nosnippet>485</a><span class="kw">pub use </span>elevation::{ElevationBoundsView, TerrainElevationBridge, TerrainElevationSource};
+<a href=#486 id=486 data-nosnippet>486</a><span class="kw">use </span>mercator::mercator_view_region;
 </code></pre></div></section></main></body></html>

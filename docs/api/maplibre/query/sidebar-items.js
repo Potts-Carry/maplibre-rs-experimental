@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["QueriedFeatureId"],"fn":["query_rendered_features"],"struct":["QueriedFeature"]};
+window.SIDEBAR_ITEMS = {"enum":["QueriedFeatureId"],"fn":["project_lat_lon","project_lat_lons","query_rendered_features","unproject_pixel"],"struct":["QueriedFeature"]};

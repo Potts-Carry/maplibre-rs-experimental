@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["query_rendered_features","source_promote_property"],"mod":["circle","collect","extrusion","globe","ground","occlusion","order","overzoomed","surface","tiles"],"struct":["QueriedFeature"]};
+window.SIDEBAR_ITEMS = {"fn":["project_lat_lon","project_lat_lons","project_with_resolved","query_rendered_features","source_promote_property","unproject_pixel"],"mod":["circle","collect","extrusion","globe","ground","occlusion","order","overzoomed","surface","tiles"],"struct":["QueriedFeature"]};
