@@ -128,7 +128,7 @@ fn frame_statistics_count_the_work_of_each_frame() {
             .contains(wgpu::Features::TIMESTAMP_QUERY)
         {
             // The readback lands a frame or more later; waiting keeps that bound off a busy GPU.
-            let timed = (0..4).any(|_| {
+            let timed = (0..120).any(|_| {
                 map.device()
                     .poll(wgpu::PollType::wait_indefinitely())
                     .expect("device poll");

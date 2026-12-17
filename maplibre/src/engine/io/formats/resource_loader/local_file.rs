@@ -212,6 +212,6 @@ mod tests {
             MAX_CACHED_LOCAL_FILES
         );
 
-        let _ = std::fs::remove_dir_all(&dir);
+        assert!(std::fs::remove_dir_all(&dir).is_ok());
     }
 }
