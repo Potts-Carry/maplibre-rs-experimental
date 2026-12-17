@@ -364,113 +364,115 @@
 <a href=#364 id=364 data-nosnippet>364</a>        clip_antimeridian: u32::from(u8::from(coords.z) == <span class="number">0</span>),
 <a href=#365 id=365 data-nosnippet>365</a>        line_width_scale: <span class="number">1.0</span>,
 <a href=#366 id=366 data-nosnippet>366</a>        line_units_per_pixel: <span class="number">8.0 </span>* scale,
-<a href=#367 id=367 data-nosnippet>367</a>        clip_region: WHOLE_TILE,
-<a href=#368 id=368 data-nosnippet>368</a>        _pad: [<span class="number">0</span>; <span class="number">2</span>],
-<a href=#369 id=369 data-nosnippet>369</a>    }
-<a href=#370 id=370 data-nosnippet>370</a>}
-<a href=#371 id=371 data-nosnippet>371</a>
-<a href=#372 id=372 data-nosnippet>372</a><span class="doccomment">/// Calculates tile metadata for globe background tiles using a precomputed `gpu_vp`.
-<a href=#373 id=373 data-nosnippet>373</a></span><span class="kw">pub fn </span>globe_tile_metadata_with_vp(
-<a href=#374 id=374 data-nosnippet>374</a>    view_state: <span class="kw-2">&amp;</span>ViewState,
-<a href=#375 id=375 data-nosnippet>375</a>    gpu_vp: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::camera::ViewProjection,
-<a href=#376 id=376 data-nosnippet>376</a>    coords: WorldTileCoords,
-<a href=#377 id=377 data-nosnippet>377</a>) -&gt; ShaderTileMetadata {
-<a href=#378 id=378 data-nosnippet>378</a>    <span class="kw">let </span>scale = view_state.zoom().scale_to_zoom_level(coords.z) <span class="kw">as </span>f32;
-<a href=#379 id=379 data-nosnippet>379</a>    ShaderTileMetadata {
-<a href=#380 id=380 data-nosnippet>380</a>        transform: gpu_vp
-<a href=#381 id=381 data-nosnippet>381</a>            .to_model_view_projection(coords.transform_for_zoom(view_state.zoom()))
-<a href=#382 id=382 data-nosnippet>382</a>            .downcast()
-<a href=#383 id=383 data-nosnippet>383</a>            .into(),
-<a href=#384 id=384 data-nosnippet>384</a>        zoom_factor: scale,
-<a href=#385 id=385 data-nosnippet>385</a>        viewport_width: view_state.width() <span class="kw">as </span>f32,
-<a href=#386 id=386 data-nosnippet>386</a>        viewport_height: view_state.height() <span class="kw">as </span>f32,
-<a href=#387 id=387 data-nosnippet>387</a>        tile_mercator_coords: <span class="kw">crate</span>::projection::renderer_data::tile_mercator_coordinates(
-<a href=#388 id=388 data-nosnippet>388</a>            coords.into_tile(<span class="kw">crate</span>::style::source::TileAddressingScheme::XYZ),
-<a href=#389 id=389 data-nosnippet>389</a>        )
-<a href=#390 id=390 data-nosnippet>390</a>        .into(),
-<a href=#391 id=391 data-nosnippet>391</a>        clip_antimeridian: u32::from(u8::from(coords.z) == <span class="number">0</span>),
-<a href=#392 id=392 data-nosnippet>392</a>        line_width_scale: <span class="number">1.0</span>,
-<a href=#393 id=393 data-nosnippet>393</a>        line_units_per_pixel: <span class="number">8.0 </span>* scale,
-<a href=#394 id=394 data-nosnippet>394</a>        clip_region: WHOLE_TILE,
-<a href=#395 id=395 data-nosnippet>395</a>        _pad: [<span class="number">0</span>; <span class="number">2</span>],
-<a href=#396 id=396 data-nosnippet>396</a>    }
-<a href=#397 id=397 data-nosnippet>397</a>}
-<a href=#398 id=398 data-nosnippet>398</a>
-<a href=#399 id=399 data-nosnippet>399</a><span class="doccomment">/// The background colour at a zoom, with its opacity multiplied into premultiplied-free alpha.
-<a href=#400 id=400 data-nosnippet>400</a></span><span class="kw">pub fn </span>background_color(layer: <span class="kw-2">&amp;</span><span class="kw">crate</span>::style::layer::StyleLayer, zoom: f64) -&gt; [f32; <span class="number">4</span>] {
-<a href=#401 id=401 data-nosnippet>401</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(LayerPaint::Background(paint)) = <span class="kw-2">&amp;</span>layer.paint <span class="kw">else </span>{
-<a href=#402 id=402 data-nosnippet>402</a>        <span class="kw">return </span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>];
-<a href=#403 id=403 data-nosnippet>403</a>    };
-<a href=#404 id=404 data-nosnippet>404</a>    <span class="kw">let </span><span class="kw-2">mut </span>color: [f32; <span class="number">4</span>] = paint
-<a href=#405 id=405 data-nosnippet>405</a>        .background_color
-<a href=#406 id=406 data-nosnippet>406</a>        .as_ref()
-<a href=#407 id=407 data-nosnippet>407</a>        .and_then(|property| property.evaluate_at_zoom(zoom))
-<a href=#408 id=408 data-nosnippet>408</a>        .map_or([<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>], |color| {
-<a href=#409 id=409 data-nosnippet>409</a>            cint::Alpha::&lt;cint::EncodedSrgb&lt;f32&gt;&gt;::from(color).into()
-<a href=#410 id=410 data-nosnippet>410</a>        });
-<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">let </span>opacity = paint
-<a href=#412 id=412 data-nosnippet>412</a>        .background_opacity
-<a href=#413 id=413 data-nosnippet>413</a>        .as_ref()
-<a href=#414 id=414 data-nosnippet>414</a>        .and_then(|property| property.evaluate_at_zoom(zoom))
-<a href=#415 id=415 data-nosnippet>415</a>        .unwrap_or(<span class="number">1.0</span>);
-<a href=#416 id=416 data-nosnippet>416</a>    color[<span class="number">3</span>] <span class="kw-2">*</span>= opacity.clamp(<span class="number">0.0</span>, <span class="number">1.0</span>);
-<a href=#417 id=417 data-nosnippet>417</a>    color
-<a href=#418 id=418 data-nosnippet>418</a>}
-<a href=#419 id=419 data-nosnippet>419</a>
-<a href=#420 id=420 data-nosnippet>420</a><span class="attr">#[cfg(test)]
-<a href=#421 id=421 data-nosnippet>421</a></span><span class="kw">mod </span>tests;
-<a href=#422 id=422 data-nosnippet>422</a>
-<a href=#423 id=423 data-nosnippet>423</a><span class="doccomment">/// Same as [`world_rows`], reusing a precomputed camera view-projection matrix when available.
-<a href=#424 id=424 data-nosnippet>424</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>world_rows_with_vp(
-<a href=#425 id=425 data-nosnippet>425</a>    view_state: <span class="kw-2">&amp;</span>ViewState,
-<a href=#426 id=426 data-nosnippet>426</a>    view_projection: <span class="kw-2">&amp;</span>Matrix4&lt;f64&gt;,
-<a href=#427 id=427 data-nosnippet>427</a>    edges: bool,
-<a href=#428 id=428 data-nosnippet>428</a>) -&gt; [[f32; <span class="number">4</span>]; <span class="number">2</span>] {
-<a href=#429 id=429 data-nosnippet>429</a>    <span class="kw">const </span>OPEN: [[f32; <span class="number">4</span>]; <span class="number">2</span>] = [[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, -<span class="number">1e30</span>], [<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1e30</span>]];
-<a href=#430 id=430 data-nosnippet>430</a>    <span class="kw">if </span>!edges {
-<a href=#431 id=431 data-nosnippet>431</a>        <span class="kw">return </span>OPEN;
-<a href=#432 id=432 data-nosnippet>432</a>    }
-<a href=#433 id=433 data-nosnippet>433</a>    <span class="kw">let </span>center = view_state.camera().position();
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">let </span>relative =
-<a href=#435 id=435 data-nosnippet>435</a>        view_projection * Matrix4::from_translation(Vector3::new(center.x, center.y, <span class="number">0.0</span>));
-<a href=#436 id=436 data-nosnippet>436</a>    <span class="kw">let </span>plane = Matrix3::new(
-<a href=#437 id=437 data-nosnippet>437</a>        relative.x.x,
-<a href=#438 id=438 data-nosnippet>438</a>        relative.x.y,
-<a href=#439 id=439 data-nosnippet>439</a>        relative.x.w,
-<a href=#440 id=440 data-nosnippet>440</a>        relative.y.x,
-<a href=#441 id=441 data-nosnippet>441</a>        relative.y.y,
-<a href=#442 id=442 data-nosnippet>442</a>        relative.y.w,
-<a href=#443 id=443 data-nosnippet>443</a>        relative.w.x,
-<a href=#444 id=444 data-nosnippet>444</a>        relative.w.y,
-<a href=#445 id=445 data-nosnippet>445</a>        relative.w.w,
-<a href=#446 id=446 data-nosnippet>446</a>    );
-<a href=#447 id=447 data-nosnippet>447</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(inverse) = plane.invert() <span class="kw">else </span>{
-<a href=#448 id=448 data-nosnippet>448</a>        <span class="kw">return </span>OPEN;
-<a href=#449 id=449 data-nosnippet>449</a>    };
-<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">let </span>world = TILE_SIZE * <span class="number">2_f64</span>.powf(view_state.zoom().value());
-<a href=#451 id=451 data-nosnippet>451</a>    [
-<a href=#452 id=452 data-nosnippet>452</a>        [
-<a href=#453 id=453 data-nosnippet>453</a>            inverse.x.y <span class="kw">as </span>f32,
-<a href=#454 id=454 data-nosnippet>454</a>            inverse.y.y <span class="kw">as </span>f32,
-<a href=#455 id=455 data-nosnippet>455</a>            inverse.z.y <span class="kw">as </span>f32,
-<a href=#456 id=456 data-nosnippet>456</a>            (-center.y) <span class="kw">as </span>f32,
-<a href=#457 id=457 data-nosnippet>457</a>        ],
-<a href=#458 id=458 data-nosnippet>458</a>        [
-<a href=#459 id=459 data-nosnippet>459</a>            inverse.x.z <span class="kw">as </span>f32,
-<a href=#460 id=460 data-nosnippet>460</a>            inverse.y.z <span class="kw">as </span>f32,
-<a href=#461 id=461 data-nosnippet>461</a>            inverse.z.z <span class="kw">as </span>f32,
-<a href=#462 id=462 data-nosnippet>462</a>            (world - center.y) <span class="kw">as </span>f32,
-<a href=#463 id=463 data-nosnippet>463</a>        ],
-<a href=#464 id=464 data-nosnippet>464</a>    ]
-<a href=#465 id=465 data-nosnippet>465</a>}
-<a href=#466 id=466 data-nosnippet>466</a>
-<a href=#467 id=467 data-nosnippet>467</a><span class="doccomment">/// The rows that tell a pixel's map row for the northern and southern edges of the flat map,
-<a href=#468 id=468 data-nosnippet>468</a>/// or ones that cut nothing where the map has no such edges.
-<a href=#469 id=469 data-nosnippet>469</a></span><span class="kw">pub fn </span>world_rows(view_state: <span class="kw-2">&amp;</span>ViewState, edges: bool) -&gt; [[f32; <span class="number">4</span>]; <span class="number">2</span>] {
-<a href=#470 id=470 data-nosnippet>470</a>    <span class="kw">if </span>!edges {
-<a href=#471 id=471 data-nosnippet>471</a>        <span class="kw">return </span>[[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, -<span class="number">1e30</span>], [<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1e30</span>]];
-<a href=#472 id=472 data-nosnippet>472</a>    }
-<a href=#473 id=473 data-nosnippet>473</a>    <span class="kw">let </span>vp = view_state.view_projection();
-<a href=#474 id=474 data-nosnippet>474</a>    world_rows_with_vp(view_state, <span class="kw-2">&amp;</span>vp.<span class="number">0</span>, edges)
-<a href=#475 id=475 data-nosnippet>475</a>}
+<a href=#367 id=367 data-nosnippet>367</a>        globe_drape_transition: <span class="number">0.0</span>,
+<a href=#368 id=368 data-nosnippet>368</a>        clip_region: WHOLE_TILE,
+<a href=#369 id=369 data-nosnippet>369</a>        _pad: <span class="number">0</span>,
+<a href=#370 id=370 data-nosnippet>370</a>    }
+<a href=#371 id=371 data-nosnippet>371</a>}
+<a href=#372 id=372 data-nosnippet>372</a>
+<a href=#373 id=373 data-nosnippet>373</a><span class="doccomment">/// Calculates tile metadata for globe background tiles using a precomputed `gpu_vp`.
+<a href=#374 id=374 data-nosnippet>374</a></span><span class="kw">pub fn </span>globe_tile_metadata_with_vp(
+<a href=#375 id=375 data-nosnippet>375</a>    view_state: <span class="kw-2">&amp;</span>ViewState,
+<a href=#376 id=376 data-nosnippet>376</a>    gpu_vp: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::camera::ViewProjection,
+<a href=#377 id=377 data-nosnippet>377</a>    coords: WorldTileCoords,
+<a href=#378 id=378 data-nosnippet>378</a>) -&gt; ShaderTileMetadata {
+<a href=#379 id=379 data-nosnippet>379</a>    <span class="kw">let </span>scale = view_state.zoom().scale_to_zoom_level(coords.z) <span class="kw">as </span>f32;
+<a href=#380 id=380 data-nosnippet>380</a>    ShaderTileMetadata {
+<a href=#381 id=381 data-nosnippet>381</a>        transform: gpu_vp
+<a href=#382 id=382 data-nosnippet>382</a>            .to_model_view_projection(coords.transform_for_zoom(view_state.zoom()))
+<a href=#383 id=383 data-nosnippet>383</a>            .downcast()
+<a href=#384 id=384 data-nosnippet>384</a>            .into(),
+<a href=#385 id=385 data-nosnippet>385</a>        zoom_factor: scale,
+<a href=#386 id=386 data-nosnippet>386</a>        viewport_width: view_state.width() <span class="kw">as </span>f32,
+<a href=#387 id=387 data-nosnippet>387</a>        viewport_height: view_state.height() <span class="kw">as </span>f32,
+<a href=#388 id=388 data-nosnippet>388</a>        tile_mercator_coords: <span class="kw">crate</span>::projection::renderer_data::tile_mercator_coordinates(
+<a href=#389 id=389 data-nosnippet>389</a>            coords.into_tile(<span class="kw">crate</span>::style::source::TileAddressingScheme::XYZ),
+<a href=#390 id=390 data-nosnippet>390</a>        )
+<a href=#391 id=391 data-nosnippet>391</a>        .into(),
+<a href=#392 id=392 data-nosnippet>392</a>        clip_antimeridian: u32::from(u8::from(coords.z) == <span class="number">0</span>),
+<a href=#393 id=393 data-nosnippet>393</a>        line_width_scale: <span class="number">1.0</span>,
+<a href=#394 id=394 data-nosnippet>394</a>        line_units_per_pixel: <span class="number">8.0 </span>* scale,
+<a href=#395 id=395 data-nosnippet>395</a>        globe_drape_transition: <span class="number">0.0</span>,
+<a href=#396 id=396 data-nosnippet>396</a>        clip_region: WHOLE_TILE,
+<a href=#397 id=397 data-nosnippet>397</a>        _pad: <span class="number">0</span>,
+<a href=#398 id=398 data-nosnippet>398</a>    }
+<a href=#399 id=399 data-nosnippet>399</a>}
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// The background colour at a zoom, with its opacity multiplied into premultiplied-free alpha.
+<a href=#402 id=402 data-nosnippet>402</a></span><span class="kw">pub fn </span>background_color(layer: <span class="kw-2">&amp;</span><span class="kw">crate</span>::style::layer::StyleLayer, zoom: f64) -&gt; [f32; <span class="number">4</span>] {
+<a href=#403 id=403 data-nosnippet>403</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(LayerPaint::Background(paint)) = <span class="kw-2">&amp;</span>layer.paint <span class="kw">else </span>{
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">return </span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>];
+<a href=#405 id=405 data-nosnippet>405</a>    };
+<a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">let </span><span class="kw-2">mut </span>color: [f32; <span class="number">4</span>] = paint
+<a href=#407 id=407 data-nosnippet>407</a>        .background_color
+<a href=#408 id=408 data-nosnippet>408</a>        .as_ref()
+<a href=#409 id=409 data-nosnippet>409</a>        .and_then(|property| property.evaluate_at_zoom(zoom))
+<a href=#410 id=410 data-nosnippet>410</a>        .map_or([<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>], |color| {
+<a href=#411 id=411 data-nosnippet>411</a>            cint::Alpha::&lt;cint::EncodedSrgb&lt;f32&gt;&gt;::from(color).into()
+<a href=#412 id=412 data-nosnippet>412</a>        });
+<a href=#413 id=413 data-nosnippet>413</a>    <span class="kw">let </span>opacity = paint
+<a href=#414 id=414 data-nosnippet>414</a>        .background_opacity
+<a href=#415 id=415 data-nosnippet>415</a>        .as_ref()
+<a href=#416 id=416 data-nosnippet>416</a>        .and_then(|property| property.evaluate_at_zoom(zoom))
+<a href=#417 id=417 data-nosnippet>417</a>        .unwrap_or(<span class="number">1.0</span>);
+<a href=#418 id=418 data-nosnippet>418</a>    color[<span class="number">3</span>] <span class="kw-2">*</span>= opacity.clamp(<span class="number">0.0</span>, <span class="number">1.0</span>);
+<a href=#419 id=419 data-nosnippet>419</a>    color
+<a href=#420 id=420 data-nosnippet>420</a>}
+<a href=#421 id=421 data-nosnippet>421</a>
+<a href=#422 id=422 data-nosnippet>422</a><span class="attr">#[cfg(test)]
+<a href=#423 id=423 data-nosnippet>423</a></span><span class="kw">mod </span>tests;
+<a href=#424 id=424 data-nosnippet>424</a>
+<a href=#425 id=425 data-nosnippet>425</a><span class="doccomment">/// Same as [`world_rows`], reusing a precomputed camera view-projection matrix when available.
+<a href=#426 id=426 data-nosnippet>426</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>world_rows_with_vp(
+<a href=#427 id=427 data-nosnippet>427</a>    view_state: <span class="kw-2">&amp;</span>ViewState,
+<a href=#428 id=428 data-nosnippet>428</a>    view_projection: <span class="kw-2">&amp;</span>Matrix4&lt;f64&gt;,
+<a href=#429 id=429 data-nosnippet>429</a>    edges: bool,
+<a href=#430 id=430 data-nosnippet>430</a>) -&gt; [[f32; <span class="number">4</span>]; <span class="number">2</span>] {
+<a href=#431 id=431 data-nosnippet>431</a>    <span class="kw">const </span>OPEN: [[f32; <span class="number">4</span>]; <span class="number">2</span>] = [[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, -<span class="number">1e30</span>], [<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1e30</span>]];
+<a href=#432 id=432 data-nosnippet>432</a>    <span class="kw">if </span>!edges {
+<a href=#433 id=433 data-nosnippet>433</a>        <span class="kw">return </span>OPEN;
+<a href=#434 id=434 data-nosnippet>434</a>    }
+<a href=#435 id=435 data-nosnippet>435</a>    <span class="kw">let </span>center = view_state.camera().position();
+<a href=#436 id=436 data-nosnippet>436</a>    <span class="kw">let </span>relative =
+<a href=#437 id=437 data-nosnippet>437</a>        view_projection * Matrix4::from_translation(Vector3::new(center.x, center.y, <span class="number">0.0</span>));
+<a href=#438 id=438 data-nosnippet>438</a>    <span class="kw">let </span>plane = Matrix3::new(
+<a href=#439 id=439 data-nosnippet>439</a>        relative.x.x,
+<a href=#440 id=440 data-nosnippet>440</a>        relative.x.y,
+<a href=#441 id=441 data-nosnippet>441</a>        relative.x.w,
+<a href=#442 id=442 data-nosnippet>442</a>        relative.y.x,
+<a href=#443 id=443 data-nosnippet>443</a>        relative.y.y,
+<a href=#444 id=444 data-nosnippet>444</a>        relative.y.w,
+<a href=#445 id=445 data-nosnippet>445</a>        relative.w.x,
+<a href=#446 id=446 data-nosnippet>446</a>        relative.w.y,
+<a href=#447 id=447 data-nosnippet>447</a>        relative.w.w,
+<a href=#448 id=448 data-nosnippet>448</a>    );
+<a href=#449 id=449 data-nosnippet>449</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(inverse) = plane.invert() <span class="kw">else </span>{
+<a href=#450 id=450 data-nosnippet>450</a>        <span class="kw">return </span>OPEN;
+<a href=#451 id=451 data-nosnippet>451</a>    };
+<a href=#452 id=452 data-nosnippet>452</a>    <span class="kw">let </span>world = TILE_SIZE * <span class="number">2_f64</span>.powf(view_state.zoom().value());
+<a href=#453 id=453 data-nosnippet>453</a>    [
+<a href=#454 id=454 data-nosnippet>454</a>        [
+<a href=#455 id=455 data-nosnippet>455</a>            inverse.x.y <span class="kw">as </span>f32,
+<a href=#456 id=456 data-nosnippet>456</a>            inverse.y.y <span class="kw">as </span>f32,
+<a href=#457 id=457 data-nosnippet>457</a>            inverse.z.y <span class="kw">as </span>f32,
+<a href=#458 id=458 data-nosnippet>458</a>            (-center.y) <span class="kw">as </span>f32,
+<a href=#459 id=459 data-nosnippet>459</a>        ],
+<a href=#460 id=460 data-nosnippet>460</a>        [
+<a href=#461 id=461 data-nosnippet>461</a>            inverse.x.z <span class="kw">as </span>f32,
+<a href=#462 id=462 data-nosnippet>462</a>            inverse.y.z <span class="kw">as </span>f32,
+<a href=#463 id=463 data-nosnippet>463</a>            inverse.z.z <span class="kw">as </span>f32,
+<a href=#464 id=464 data-nosnippet>464</a>            (world - center.y) <span class="kw">as </span>f32,
+<a href=#465 id=465 data-nosnippet>465</a>        ],
+<a href=#466 id=466 data-nosnippet>466</a>    ]
+<a href=#467 id=467 data-nosnippet>467</a>}
+<a href=#468 id=468 data-nosnippet>468</a>
+<a href=#469 id=469 data-nosnippet>469</a><span class="doccomment">/// The rows that tell a pixel's map row for the northern and southern edges of the flat map,
+<a href=#470 id=470 data-nosnippet>470</a>/// or ones that cut nothing where the map has no such edges.
+<a href=#471 id=471 data-nosnippet>471</a></span><span class="kw">pub fn </span>world_rows(view_state: <span class="kw-2">&amp;</span>ViewState, edges: bool) -&gt; [[f32; <span class="number">4</span>]; <span class="number">2</span>] {
+<a href=#472 id=472 data-nosnippet>472</a>    <span class="kw">if </span>!edges {
+<a href=#473 id=473 data-nosnippet>473</a>        <span class="kw">return </span>[[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, -<span class="number">1e30</span>], [<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1e30</span>]];
+<a href=#474 id=474 data-nosnippet>474</a>    }
+<a href=#475 id=475 data-nosnippet>475</a>    <span class="kw">let </span>vp = view_state.view_projection();
+<a href=#476 id=476 data-nosnippet>476</a>    world_rows_with_vp(view_state, <span class="kw-2">&amp;</span>vp.<span class="number">0</span>, edges)
+<a href=#477 id=477 data-nosnippet>477</a>}
 </code></pre></div></section></main></body></html>

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["finish_surface_and_eye_frame","prepare_and_upload_tile_gpu","queue_system","queue_tiles","stabilize_drape_fingerprint_zoom"],"struct":["DrapeFingerprintZoom"]};
+window.SIDEBAR_ITEMS = {"fn":["finish_surface_and_eye_frame","prepare_and_upload_tile_gpu","queue_system","queue_tiles","stabilize_drape_fingerprint_zoom","stabilize_drape_width_zoom"],"struct":["DrapeFingerprintZoom","DrapeWidthZoom"]};

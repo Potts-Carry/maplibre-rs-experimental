@@ -430,18 +430,19 @@
 <a href=#430 id=430 data-nosnippet>430</a>            line_width_scale: <span class="number">1.0</span>,
 <a href=#431 id=431 data-nosnippet>431</a>            line_units_per_pixel: <span class="number">8.0
 <a href=#432 id=432 data-nosnippet>432</a>                </span>* <span class="self">self</span>.style_zoom.scale_to_zoom_level(shape.coords().z) <span class="kw">as </span>f32,
-<a href=#433 id=433 data-nosnippet>433</a>            clip_antimeridian: u32::from(u8::from(shape.coords().z) == <span class="number">0</span>),
-<a href=#434 id=434 data-nosnippet>434</a>            clip_region: clip_region(shape),
-<a href=#435 id=435 data-nosnippet>435</a>            _pad: [<span class="number">0</span>; <span class="number">2</span>],
-<a href=#436 id=436 data-nosnippet>436</a>        });
-<a href=#437 id=437 data-nosnippet>437</a>    }
-<a href=#438 id=438 data-nosnippet>438</a>}
-<a href=#439 id=439 data-nosnippet>439</a>
-<a href=#440 id=440 data-nosnippet>440</a><span class="kw">fn </span>hash_shape_topology(shape: <span class="kw-2">&amp;</span>TileShape, hasher: <span class="kw-2">&amp;mut </span>FxHasher) {
-<a href=#441 id=441 data-nosnippet>441</a>    shape.coords().hash(hasher);
-<a href=#442 id=442 data-nosnippet>442</a>    shape.wrap.hash(hasher);
-<a href=#443 id=443 data-nosnippet>443</a>    shape.is_drawn_within_another().hash(hasher);
-<a href=#444 id=444 data-nosnippet>444</a>    shape.stencil_reference().hash(hasher);
-<a href=#445 id=445 data-nosnippet>445</a>    shape.buffer_range().hash(hasher);
-<a href=#446 id=446 data-nosnippet>446</a>}
+<a href=#433 id=433 data-nosnippet>433</a>            globe_drape_transition: <span class="number">0.0</span>,
+<a href=#434 id=434 data-nosnippet>434</a>            clip_antimeridian: u32::from(u8::from(shape.coords().z) == <span class="number">0</span>),
+<a href=#435 id=435 data-nosnippet>435</a>            clip_region: clip_region(shape),
+<a href=#436 id=436 data-nosnippet>436</a>            _pad: <span class="number">0</span>,
+<a href=#437 id=437 data-nosnippet>437</a>        });
+<a href=#438 id=438 data-nosnippet>438</a>    }
+<a href=#439 id=439 data-nosnippet>439</a>}
+<a href=#440 id=440 data-nosnippet>440</a>
+<a href=#441 id=441 data-nosnippet>441</a><span class="kw">fn </span>hash_shape_topology(shape: <span class="kw-2">&amp;</span>TileShape, hasher: <span class="kw-2">&amp;mut </span>FxHasher) {
+<a href=#442 id=442 data-nosnippet>442</a>    shape.coords().hash(hasher);
+<a href=#443 id=443 data-nosnippet>443</a>    shape.wrap.hash(hasher);
+<a href=#444 id=444 data-nosnippet>444</a>    shape.is_drawn_within_another().hash(hasher);
+<a href=#445 id=445 data-nosnippet>445</a>    shape.stencil_reference().hash(hasher);
+<a href=#446 id=446 data-nosnippet>446</a>    shape.buffer_range().hash(hasher);
+<a href=#447 id=447 data-nosnippet>447</a>}
 </code></pre></div></section></main></body></html>
