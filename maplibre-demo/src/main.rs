@@ -1,3 +1,5 @@
+//! Interactive desktop map viewer for exploring styles and rendering settings.
+
 #![cfg_attr(
     not(test),
     deny(
