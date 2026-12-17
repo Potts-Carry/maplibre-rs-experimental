@@ -244,13 +244,18 @@ fn line_fragment(format: wgpu::TextureFormat, source: &'static str) -> FragmentS
     }
 }
 
-fn plain_tile_layout(globe: bool) -> VertexBufferLayout {
+fn plain_tile_layout(_globe: bool) -> VertexBufferLayout {
     let mut attrs = ShaderTileMetadata::transform_attributes().to_vec();
     attrs.extend([
         attribute(
             std::mem::offset_of!(ShaderTileMetadata, line_width_scale) as u64,
-            wgpu::VertexFormat::Float32x2,
+            wgpu::VertexFormat::Float32x3,
             9,
+        ),
+        attribute(
+            std::mem::offset_of!(ShaderTileMetadata, tile_mercator_coords) as u64,
+            wgpu::VertexFormat::Float32x4,
+            2,
         ),
         attribute(
             std::mem::offset_of!(ShaderTileMetadata, clip_antimeridian) as u64,
@@ -258,13 +263,6 @@ fn plain_tile_layout(globe: bool) -> VertexBufferLayout {
             14,
         ),
     ]);
-    if globe {
-        attrs.push(attribute(
-            std::mem::offset_of!(ShaderTileMetadata, tile_mercator_coords) as u64,
-            wgpu::VertexFormat::Float32x4,
-            2,
-        ));
-    }
     ShaderTileMetadata::instance_layout(attrs)
 }
 
@@ -273,7 +271,7 @@ fn tile_layout() -> VertexBufferLayout {
     attrs.extend([
         attribute(
             std::mem::offset_of!(ShaderTileMetadata, line_width_scale) as u64,
-            wgpu::VertexFormat::Float32x2,
+            wgpu::VertexFormat::Float32x3,
             9,
         ),
         // Viewport width and height, read together to leave a location for the clip region.

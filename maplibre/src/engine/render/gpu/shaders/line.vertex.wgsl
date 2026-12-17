@@ -76,7 +76,7 @@ fn main(
     @location(6) translate3: vec4<f32>,
     @location(7) translate4: vec4<f32>,
     @location(8) color: vec4<f32>,
-    @location(9) line_scale: vec2<f32>,
+    @location(9) line_scale: vec3<f32>,
     @location(10) v_meta: vec2<u32>,
     @location(11) viewport: vec2<f32>,
     // The square of the tile this draw covers, as minimum and maximum tile coordinates.
@@ -87,6 +87,13 @@ fn main(
 ) -> VertexOutput {
     let position = vec2<f32>(v_pos_q2) * 0.25 + vec2<f32>(2048.0);
     let normal = unpack2x16float(v_norm_packed);
+    let pos_2d = position + layer_translate;
+    let is_globe = projection.transition_and_padding.x > 0.0;
+    var drape_lat_scale = 1.0;
+    if !is_globe && line_scale.z > 0.0 {
+        let cos_lat = max(globe_circumference_ratio_at_tile_y(pos_2d.y, tile_mercator_coords), 0.08627);
+        drape_lat_scale = mix(1.0, 1.0 / cos_lat, line_scale.z);
+    }
     let path_dist = f32(bitcast<i32>(v_meta.x << 8u) >> 8u) * 0.125;
     let w3 = v_meta.y;
     let style_flags = u32(line_style.w + 0.5);
@@ -98,8 +105,8 @@ fn main(
     let feature_width = f32((w3 >> 18u) & 0x7ffu) / 16.0;
     let feature_offset = f32(i32((w3 >> 8u) & 0x3ffu) - 512) / 8.0;
     let base_line_width = select(line_width, feature_width, per_feature);
-    let line_width_px = base_line_width * line_scale.x;
-    let line_offset = select(line_style.x, feature_offset, per_feature);
+    let line_width_px = base_line_width * line_scale.x * drape_lat_scale;
+    let line_offset = select(line_style.x, feature_offset, per_feature) * drape_lat_scale;
     let gap_u8 = select(w3 & 0xffu, 0xffu, spatial);
     let blur_u8 = select((v_meta.x >> 24u) & 0xffu, 0xffu, spatial);
     let gap_width = select(f32(gap_u8) / 8.0, line_style.y, gap_u8 == 0xffu);
@@ -118,11 +125,9 @@ fn main(
 
     let elev_u16 = (w3 & 0xffu) | (((v_meta.x >> 24u) & 0xffu) << 8u);
     let spatial_elevation = f32(elev_u16) * 0.25 - 1000.0;
-    let pos_2d = position + layer_translate;
     let ground = line_ground(pos_2d, tile_mercator_coords);
     let elevation = select(select(0.0, spatial_elevation, spatial), ground.elevation, ground.on_terrain);
     let position_3d = vec3<f32>(pos_2d, elevation);
-    let is_globe = projection.transition_and_padding.x > 0.0;
     var sp = GlobeSurfacePoint(vec3<f32>(0.0), 0.0, 1.0, 1.0, false, false);
     var center = vec4<f32>(0.0);
     var tangent = vec4<f32>(0.0);
@@ -237,7 +242,7 @@ fn main(
     // Scale dashes by `line-floorwidth` evaluated at `zoom.floor()` (`extra.x >= 0.0`), or the
     // tile-zoom per-feature width when `line-width` is data-driven (`extra.x < 0.0`).
     let floor_width = select(dash_period.extra.x, base_line_width, dash_period.extra.x < 0.0);
-    let floor_width_px = floor_width * line_scale.x;
+    let floor_width_px = floor_width * line_scale.x * drape_lat_scale;
     var dash = vec2<f32>(
         path_dist / max(dash_scale * floor_width_px, 1e-6),
         floor_width_px,

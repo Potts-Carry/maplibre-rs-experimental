@@ -466,13 +466,9 @@ fn shader_tile_metadata_and_globe_mesh_vertex_satisfy_mobile_vulkan_alignments()
 
     assert_eq!(size_of::<ShaderTileMetadata>(), 128);
     assert_eq!(size_of::<ShaderTileMetadata>() % 16, 0);
-
-    // Every Vec4f32 / mat4x4 column in ShaderTileMetadata sits on a 16-byte boundary.
     assert_eq!(offset_of!(ShaderTileMetadata, transform) % 16, 0);
     assert_eq!(offset_of!(ShaderTileMetadata, tile_mercator_coords) % 16, 0);
     assert_eq!(offset_of!(ShaderTileMetadata, clip_region) % 16, 0);
-
-    // Paired Float32x2 scalar attributes sit contiguously on 8-byte boundaries.
     assert_eq!(offset_of!(ShaderTileMetadata, viewport_width) % 8, 0);
     assert_eq!(
         offset_of!(ShaderTileMetadata, viewport_height),
@@ -482,6 +478,10 @@ fn shader_tile_metadata_and_globe_mesh_vertex_satisfy_mobile_vulkan_alignments()
     assert_eq!(
         offset_of!(ShaderTileMetadata, line_units_per_pixel),
         offset_of!(ShaderTileMetadata, line_width_scale) + 4
+    );
+    assert_eq!(
+        offset_of!(ShaderTileMetadata, globe_drape_transition),
+        offset_of!(ShaderTileMetadata, line_units_per_pixel) + 4
     );
     assert_eq!(offset_of!(ShaderTileMetadata, zoom_factor) % 4, 0);
     assert_eq!(offset_of!(ShaderTileMetadata, clip_antimeridian) % 4, 0);

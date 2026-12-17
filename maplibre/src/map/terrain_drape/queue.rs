@@ -35,8 +35,18 @@ use crate::{
 #[derive(Default)]
 struct DrapeFingerprintZoom(Option<f64>);
 
+#[derive(Default)]
+struct DrapeWidthZoom(Option<f64>);
+
 fn stabilize_drape_fingerprint_zoom(world: &mut World, requested: f64) -> f64 {
     let state = world.resources.get_or_init_mut::<DrapeFingerprintZoom>();
+    let zoom = next_drape_fingerprint_zoom(state.0, requested);
+    state.0 = Some(zoom);
+    zoom
+}
+
+fn stabilize_drape_width_zoom(world: &mut World, requested: f64) -> f64 {
+    let state = world.resources.get_or_init_mut::<DrapeWidthZoom>();
     let zoom = next_drape_fingerprint_zoom(state.0, requested);
     state.0 = Some(zoom);
     zoom
@@ -158,12 +168,33 @@ pub(crate) fn queue_system(
         )
     } else {
         let specs = target_specs_arc(style, view_state, world)?;
-        let drape_zoom = stabilize_drape_fingerprint_zoom(world, view_state.style_zoom().value());
+        let (globe_t, equatorial_zoom) = {
+            let resolved = ResolvedFrameView::get_or_resolve(world, style, view_state)?;
+            let globe_t = f64::from(resolved.globe_transition());
+            let eq = resolved.globe_camera().map(|cam| {
+                (cam.globe_radius_pixels() * std::f64::consts::TAU / crate::coords::TILE_SIZE)
+                    .log2()
+            });
+            (globe_t, eq)
+        };
+        let style_z = view_state.style_zoom().value();
+        let width_zoom_raw =
+            equatorial_zoom.map_or(style_z, |eq| style_z * (1.0 - globe_t) + eq * globe_t);
+        let drape_zoom = stabilize_drape_fingerprint_zoom(world, style_z);
+        let width_zoom = stabilize_drape_width_zoom(world, width_zoom_raw);
+        let globe_transition = globe_t as f32;
         let PreparedDrapes {
             redraw,
             sources,
             clear_color,
-        } = prepare_drapes(&specs, style, view_state, world, device, drape_zoom)?;
+        } = prepare_drapes(
+            &specs,
+            style,
+            view_state,
+            world,
+            device,
+            (drape_zoom, width_zoom, globe_transition),
+        )?;
         if redraw.iter().any(|&r| r)
             && let Some(dashes) = world
                 .resources
@@ -181,7 +212,8 @@ pub(crate) fn queue_system(
             &redraw,
             clear_color,
             world,
-            crate::coords::Zoom::new(drape_zoom),
+            crate::coords::Zoom::new(width_zoom),
+            globe_transition,
             queue,
         )?;
         if let Some(started) = encode_started

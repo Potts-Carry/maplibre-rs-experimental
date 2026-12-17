@@ -91,6 +91,8 @@ impl TargetSpecsKey {
 pub(super) struct DrapePrepKey {
     pub(super) specs_gen: u64,
     pub(super) drape_paint_zoom_bits: u64,
+    pub(super) drape_width_zoom_bits: u64,
+    pub(super) globe_transition_q: u8,
     pub(super) clear_color_bits: [u64; 4],
     pub(super) strict: bool,
     pub(super) vector_pool_state: (u64, u64, bool),
@@ -373,4 +375,18 @@ pub(super) fn target_coords_vector_digest(
         }
     }
     h.finish()
+}
+
+pub(super) fn mix_globe_drape_print(base: u64, width_zoom: f64, globe_transition: f32) -> u64 {
+    let t_q = (globe_transition.clamp(0.0, 1.0) * 255.0).round() as u64;
+    if t_q == 0 {
+        return base;
+    }
+    let mut hasher = FxHasher::default();
+    base.hash(&mut hasher);
+    crate::tcs::paint_zoom::drape_paint_zoom(width_zoom)
+        .to_bits()
+        .hash(&mut hasher);
+    t_q.hash(&mut hasher);
+    hasher.finish()
 }

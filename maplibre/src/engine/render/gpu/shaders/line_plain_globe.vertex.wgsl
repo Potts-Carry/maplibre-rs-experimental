@@ -21,7 +21,7 @@ fn main(
     @location(6) translate3: vec4<f32>,
     @location(7) translate4: vec4<f32>,
     @location(8) color: vec4<f32>,
-    @location(9) line_scale: vec2<f32>,
+    @location(9) line_scale: vec3<f32>,
     @location(10) v_meta: vec2<u32>,
     @location(13) line_width: f32,
     @location(14) clip_antimeridian: u32,

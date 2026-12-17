@@ -34,11 +34,11 @@ pub(super) fn drape_metadata(
     specs: &[TargetSpec],
     redraw: &[bool],
     capacity: usize,
-    view_zoom: Zoom,
+    width_zoom: Zoom,
     drape_size: u32,
 ) -> (Vec<ShaderTileMetadata>, Vec<TargetSlots>) {
     let target_sizes = vec![drape_size; specs.len()];
-    drape_metadata_sized(specs, redraw, &target_sizes, capacity, view_zoom)
+    drape_metadata_sized(specs, redraw, &target_sizes, capacity, width_zoom, 0.0)
 }
 
 pub(super) fn drape_metadata_sized(
@@ -46,7 +46,8 @@ pub(super) fn drape_metadata_sized(
     redraw: &[bool],
     target_sizes: &[u32],
     capacity: usize,
-    view_zoom: Zoom,
+    width_zoom: Zoom,
+    globe_transition: f32,
 ) -> (Vec<ShaderTileMetadata>, Vec<TargetSlots>) {
     let mut metadata = Vec::new();
     let mut slots = Vec::with_capacity(specs.len());
@@ -90,14 +91,20 @@ pub(super) fn drape_metadata_sized(
                 clip_antimeridian: 0,
                 line_units_per_pixel: 8.0 * texture_zoom.scale_to_zoom_level(shape.source.z) as f32,
                 // A raster tile reaches a hair past its edges; a vector tile's lines scale with the
-                // texture's zoom.
+                // texture's zoom relative to `width_zoom` (equatorial scale on a globe so
+                // `line.vertex.wgsl` / `line_plain_flat.vertex.wgsl` can apply exact `1 / cos(lat)`).
                 line_width_scale: if shape.raster_layers.is_empty() {
-                    2.0_f64.powf(texture_zoom.value() - view_zoom.value()) as f32
+                    2.0_f64.powf(texture_zoom.value() - width_zoom.value()) as f32
                 } else {
                     (1.0 + EDGE_OVERLAP) as f32
                 },
+                globe_drape_transition: if shape.raster_layers.is_empty() {
+                    globe_transition
+                } else {
+                    0.0
+                },
                 clip_region: crate::render::shaders::WHOLE_TILE,
-                _pad: [0; 2],
+                _pad: 0,
             });
         }
         slots.push(target_slots);
@@ -345,7 +352,8 @@ pub(super) fn encode_drapes(
     redraw: &[bool],
     clear_color: wgpu::Color,
     world: &mut World,
-    zoom: Zoom,
+    width_zoom: Zoom,
+    globe_transition: f32,
     queue: &crate::render::upload_queue::UploadQueue,
 ) -> Result<DrapePhase, SystemError> {
     let capacity = match world.resources.get::<Eventually<WgpuTileViewPattern>>() {
@@ -373,7 +381,14 @@ pub(super) fn encode_drapes(
         }
         _ => return Err(SystemError::Dependencies),
     };
-    let (metadata, slots) = drape_metadata_sized(specs, redraw, &target_sizes, capacity, zoom);
+    let (metadata, slots) = drape_metadata_sized(
+        specs,
+        redraw,
+        &target_sizes,
+        capacity,
+        width_zoom,
+        globe_transition,
+    );
     let ranges = {
         let Some(Initialized(pattern)) =
             world.resources.get_mut::<Eventually<WgpuTileViewPattern>>()
@@ -392,7 +407,7 @@ pub(super) fn encode_drapes(
         redraw,
         &slots,
         &ranges,
-        zoom,
+        width_zoom,
         clear_color,
     ))
 }

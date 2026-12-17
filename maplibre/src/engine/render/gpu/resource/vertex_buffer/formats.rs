@@ -280,13 +280,16 @@ pub struct ShaderTileMetadata {
     pub line_width_scale: f32,
     /// Tile units per texture or viewport pixel for line dash lengths.
     pub line_units_per_pixel: f32,
+    /// Globe transition weight (`0.0..=1.0`) baked into offscreen terrain drapes for per-vertex
+    /// `1 / cos(lat)` line-width compensation; `0.0` for flat Mercator and non-drape passes.
+    pub globe_drape_transition: f32,
     /// Scale from view zoom to tile zoom, normally `2^(tile_zoom - view_zoom)`.
     pub zoom_factor: f32,
     /// One clips geometry outside the root tile at the antimeridian; zero disables clipping.
     pub clip_antimeridian: u32,
     /// Explicit tail padding keeping `size_of::<ShaderTileMetadata>() == 128`.
     #[doc(hidden)]
-    pub _pad: [u32; 2],
+    pub _pad: u32,
 }
 
 /// The [`ShaderTileMetadata::clip_region`] of a shape that draws its whole tile.
@@ -304,9 +307,10 @@ impl ShaderTileMetadata {
             viewport_height: 512.0,
             line_width_scale: 1.0,
             line_units_per_pixel: 8.0 * zoom_factor,
+            globe_drape_transition: 0.0,
             zoom_factor,
             clip_antimeridian: 0,
-            _pad: [0; 2],
+            _pad: 0,
         }
     }
 

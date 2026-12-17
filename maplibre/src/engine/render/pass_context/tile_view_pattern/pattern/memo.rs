@@ -430,9 +430,10 @@ impl PatternUpload<'_> {
             line_width_scale: 1.0,
             line_units_per_pixel: 8.0
                 * self.style_zoom.scale_to_zoom_level(shape.coords().z) as f32,
+            globe_drape_transition: 0.0,
             clip_antimeridian: u32::from(u8::from(shape.coords().z) == 0),
             clip_region: clip_region(shape),
-            _pad: [0; 2],
+            _pad: 0,
         });
     }
 }

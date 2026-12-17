@@ -124,7 +124,7 @@ pub(super) fn prepare_drapes(
     view_state: &ViewState,
     world: &mut World,
     device: &wgpu::Device,
-    drape_zoom: f64,
+    (drape_zoom, width_zoom, globe_transition): (f64, f64, f32),
 ) -> Result<PreparedDrapes, SystemError> {
     let memory = world
         .resources
@@ -144,7 +144,7 @@ pub(super) fn prepare_drapes(
         view_state,
         world,
         clear_color,
-        drape_zoom,
+        (drape_zoom, width_zoom, globe_transition),
         cap_to_1024,
     );
     let prints = prep.prints.as_slice();
@@ -334,7 +334,7 @@ fn build_prep_key(
     style_zoom: f64,
     world: &mut World,
     clear_color: wgpu::Color,
-    drape_zoom: f64,
+    (drape_zoom, width_zoom, globe_transition): (f64, f64, f32),
     strict: bool,
 ) -> Option<spec_cache::DrapePrepKey> {
     let host_frame = crate::render::frame_signals::host_frame_in_progress(world);
@@ -342,6 +342,8 @@ fn build_prep_key(
     Some(spec_cache::DrapePrepKey {
         specs_gen,
         drape_paint_zoom_bits: crate::tcs::paint_zoom::drape_paint_zoom(drape_zoom).to_bits(),
+        drape_width_zoom_bits: crate::tcs::paint_zoom::drape_paint_zoom(width_zoom).to_bits(),
+        globe_transition_q: (globe_transition.clamp(0.0, 1.0) * 255.0).round() as u8,
         clear_color_bits: [
             clear_color.r.to_bits(),
             clear_color.g.to_bits(),
@@ -402,7 +404,7 @@ fn compute_or_reuse_drape_prep(
     view_state: &ViewState,
     world: &mut World,
     clear_color: wgpu::Color,
-    drape_zoom: f64,
+    (drape_zoom, width_zoom, globe_transition): (f64, f64, f32),
     cap_to_1024: bool,
 ) -> std::sync::Arc<spec_cache::CachedPrep> {
     // A tile whose vector sources are finished but not yet in the buffer pool would drape
@@ -422,7 +424,7 @@ fn compute_or_reuse_drape_prep(
         style_zoom,
         world,
         clear_color,
-        drape_zoom,
+        (drape_zoom, width_zoom, globe_transition),
         strict,
     );
     if let Some(cached) = prep_key.as_ref().and_then(|key| {
@@ -437,7 +439,10 @@ fn compute_or_reuse_drape_prep(
         let content = loaded_content(world);
         specs
             .iter()
-            .map(|spec| fingerprint(spec, &content, clear_color, drape_zoom))
+            .map(|spec| {
+                let base = fingerprint(spec, &content, clear_color, drape_zoom);
+                spec_cache::mix_globe_drape_print(base, width_zoom, globe_transition)
+            })
             .collect()
     };
     let mut ready: Vec<bool> = specs
