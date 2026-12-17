@@ -166,7 +166,12 @@ fn parse_translucent_profile(
         None => Ok(None),
         Some("fade-top") => Ok(Some(super::TranslucentProfile::FadeTop)),
         Some("underside-grid") => Ok(Some(super::TranslucentProfile::UndersideGrid)),
-        _ => Err(field_err(key, "expected fade-top or underside-grid")),
+        Some("density") => Ok(Some(super::TranslucentProfile::Density)),
+        Some("open-density") => Ok(Some(super::TranslucentProfile::OpenDensity)),
+        _ => Err(field_err(
+            key,
+            "expected fade-top, underside-grid, density or open-density",
+        )),
     }
 }
 

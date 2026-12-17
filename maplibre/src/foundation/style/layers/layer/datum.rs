@@ -157,16 +157,40 @@ pub enum TranslucentProfile {
     FadeTop,
     /// Emphasize the outward facing underside with a world-anchored grid.
     UndersideGrid,
+    /// Integrate a bounded interior through a triangulated upward-facing mask.
+    Density,
+    /// Sample an open interior more densely near its base, fading out at altitude.
+    OpenDensity,
 }
 
 impl FillExtrusionPaint {
-    // Light RGB is independent of the opacity mode in its fourth component. The two
-    // profiles are exclusive to the two-sided translucent pass.
+    // The sign distinguishes an open column. The magnitude travels with the light
+    // metadata so the shader integrates exactly the number of instances we draw.
+    fn signed_density_samples(&self) -> i8 {
+        match self.fill_extrusion_translucent_profile {
+            Some(TranslucentProfile::Density) => 6,
+            Some(TranslucentProfile::OpenDensity) => -8,
+            _ => 0,
+        }
+    }
+
+    pub(crate) fn translucent_instances(&self, front: bool) -> u32 {
+        match self.signed_density_samples().unsigned_abs() {
+            0 => 1,
+            samples if front => u32::from(samples),
+            _ => 0,
+        }
+    }
+
+    // Light RGB is independent of the opacity mode in its fourth component.
     pub(crate) fn opacity_mode(&self) -> f32 {
         if self.fill_extrusion_translucent == Some(true) {
             return match self.fill_extrusion_translucent_profile {
                 Some(TranslucentProfile::FadeTop) => 2.0,
                 Some(TranslucentProfile::UndersideGrid) => 3.0,
+                Some(TranslucentProfile::Density | TranslucentProfile::OpenDensity) => {
+                    f32::from(self.signed_density_samples())
+                }
                 None => 1.0,
             };
         }

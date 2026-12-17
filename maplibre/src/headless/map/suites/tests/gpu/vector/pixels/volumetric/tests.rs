@@ -5,6 +5,15 @@ async fn render_shell(
     part: &str,
     height: f64,
 ) -> Result<HeadlessMap, serde_json::Error> {
+    render_mask(profile, part, height, false).await
+}
+
+async fn render_mask(
+    profile: &str,
+    part: &str,
+    height: f64,
+    hole: bool,
+) -> Result<HeadlessMap, serde_json::Error> {
     let style: Style = serde_json::from_value(serde_json::json!({
         "version": 8, "projection": {"type":"globe"}, "terrain":{"source":"dem"},
         "sources": {
@@ -25,19 +34,35 @@ async fn render_shell(
             }
         ]
     }))?;
-    let feature = serde_json::json!({
+    let mut feature = serde_json::json!({
         "type":"Feature","properties":{"lower_m":396.24,"class":"test"}, "geometry":{
             "type":"Polygon","coordinates":[[[0.020,0.020],[0.068,0.020],[0.068,0.068],[0.020,0.068],[0.020,0.020]]]
         }
     });
+    if hole {
+        let inner = serde_json::json!([
+            [0.036, 0.029],
+            [0.036, 0.046],
+            [0.052, 0.046],
+            [0.052, 0.029],
+            [0.036, 0.029]
+        ]);
+        if let Some(rings) = feature["geometry"]["coordinates"].as_array_mut() {
+            rings.push(inner);
+        }
+    }
     let tile = WorldTileCoords::from((512, 511, ZoomLevel::new(10)));
     Ok(build_globe_map_at(style, SEA_LEVEL_DEM, &feature, "volumes", tile).await)
 }
 
 fn view(map: &mut HeadlessMap, altitude: f64, pitch: f64) -> Vec<u8> {
+    use super::super::{render_frustum, EyeFrustum};
     let camera = Matrix4::from_translation(Vector3::new(0.0, -700.0, altitude))
         * Matrix4::from_angle_x(Rad(pitch));
-    render_at_anchor(map, camera, ANCHOR);
+    // The near plane must keep the ground in front of the globe background
+    // depth floor even from above the top of the atmosphere.
+    let lens = EyeFrustum::symmetric(Rad(1.0), 1.0, 1.5, 180_000.0);
+    render_frustum(map, camera, ANCHOR, lens);
     read_blocking(map)
 }
 
@@ -78,5 +103,60 @@ fn translucent_wall_fades_continuously_above_the_base_band() -> Result<(), serde
         flight_level > middle && middle > high && high > end && end < 4,
         "blue by height: {levels:?}"
     );
+    Ok(())
+}
+
+#[test]
+fn open_column_accumulates_color_even_inside_without_an_upper_cap() -> Result<(), serde_json::Error>
+{
+    let mut map = futures::executor::block_on(render_shell("open-density", "roof", 100_000.0))?;
+    let levels = [380.0, 505.0, 2000.0, 18_288.0, 85_000.0, 110_000.0]
+        .map(|height| center_pixel(&view(&mut map, height, 0.0))[2]);
+    let [under, near_base, inside, cruise, high, beyond] = levels;
+    assert!(
+        under < 3
+            && near_base > 4
+            && inside > near_base
+            && cruise > inside
+            && high >= cruise
+            && beyond.abs_diff(high) < 4,
+        "blue by height: {levels:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn finite_density_integrates_only_the_visible_part_of_the_column() -> Result<(), serde_json::Error>
+{
+    for height in [900.0, 4000.0] {
+        let mut map = futures::executor::block_on(render_shell("density", "roof", height))?;
+        let below = center_pixel(&view(&mut map, 350.0, std::f64::consts::PI))[2];
+        let middle = center_pixel(&view(&mut map, (height + 396.24) * 0.5, 0.0))[2];
+        let above = center_pixel(&view(&mut map, height + 300.0, 0.0))[2];
+        assert!(
+            below < 3 && middle > 3 && above > middle,
+            "height={height} below={below} middle={middle} above={above}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn density_respects_holes_and_is_suppressed_at_the_horizon() -> Result<(), serde_json::Error> {
+    let mut map =
+        futures::executor::block_on(render_mask("open-density", "roof", 100_000.0, true))?;
+    let above = view(&mut map, 6000.0, 0.0);
+    let blue_peak = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|[_, _, b, _]| *b)
+            .max()
+            .unwrap_or_default()
+    };
+    assert!(center_pixel(&above)[2] < 3 && blue_peak(&above) > 25);
+    let level = view(&mut map, 2000.0, std::f64::consts::FRAC_PI_2);
+    assert!(blue_peak(&level) < 3);
     Ok(())
 }
