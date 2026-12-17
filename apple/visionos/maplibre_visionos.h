@@ -169,6 +169,12 @@ bool maplibre_visionos_orbit_globe(MaplibreVisionOSMap *map, double delta_bearin
                                    double delta_pitch_deg, double max_pitch_deg,
                                    MaplibreVisionOSGlobePose *out_pose);
 
+// Smoothly steps the live SO(3) free-globe pose toward target bearing/pitch by step_fraction (0..=1).
+bool maplibre_visionos_snap_globe_toward(MaplibreVisionOSMap *map, bool has_bearing,
+                                         double target_bearing_deg, bool has_pitch,
+                                         double target_pitch_deg, double step_fraction,
+                                         double max_pitch_deg, MaplibreVisionOSGlobePose *out_pose);
+
 // The Metal command queue (id<MTLCommandQueue>) the map draws on, owned by the map and valid
 // while it lives. Work committed on it runs after the map's draws, so copies out of the map's
 // texture need no wait.

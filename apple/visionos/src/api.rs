@@ -23,7 +23,8 @@ pub use frame::{
     maplibre_visionos_get_globe_pose, maplibre_visionos_move_anchor_to_screen,
     maplibre_visionos_orbit_globe, maplibre_visionos_pan_globe, maplibre_visionos_render_frame,
     maplibre_visionos_render_globe_pose, maplibre_visionos_render_orbit,
-    maplibre_visionos_screen_to_ground, maplibre_visionos_zoom_globe, MaplibreVisionOSGlobePose,
+    maplibre_visionos_screen_to_ground, maplibre_visionos_snap_globe_toward,
+    maplibre_visionos_zoom_globe, MaplibreVisionOSGlobePose,
 };
 pub use geojson_async::{
     maplibre_visionos_apply_prepared_geojson, maplibre_visionos_free_geojson_snapshot,

@@ -706,5 +706,73 @@ pub unsafe extern "C" fn maplibre_visionos_orbit_globe(
     true
 }
 
+pub(super) fn shortest_signed_angle_deg(from: f64, to: f64) -> f64 {
+    let diff = (to - from) % 360.0;
+    ((diff + 540.0) % 360.0) - 180.0
+}
+
+pub(super) fn snap_globe_toward_impl(
+    map: &mut HeadlessMap,
+    target_bearing_deg: Option<f64>,
+    target_pitch_deg: Option<f64>,
+    step_fraction: f64,
+    max_pitch_deg: f64,
+) -> Option<MaplibreVisionOSGlobePose> {
+    if !step_fraction.is_finite() || !max_pitch_deg.is_finite() {
+        return None;
+    }
+    ensure_free_globe(map);
+    let alpha = step_fraction.clamp(0.0, 1.0);
+    let pv = map.view_state().pose_view()?;
+    let delta_bearing = match target_bearing_deg {
+        Some(target) if target.is_finite() => {
+            shortest_signed_angle_deg(pv.bearing_degrees, target) * alpha
+        }
+        _ => 0.0,
+    };
+    let delta_pitch = match target_pitch_deg {
+        Some(target) if target.is_finite() => {
+            let clamped = target.clamp(0.0, max_pitch_deg.max(0.0));
+            (clamped - pv.pitch_degrees) * alpha
+        }
+        _ => 0.0,
+    };
+    orbit_globe_impl(map, delta_bearing, delta_pitch, max_pitch_deg)
+}
+
+/// Smoothly steps the live `SO(3)` free-globe camera toward `target_bearing_deg` (shortest signed arc)
+/// and/or `target_pitch_deg` by `step_fraction` (`0.0..=1.0`), preserving `GlobePose` continuity.
+///
+/// # Safety
+///
+/// `map` and `out_pose` must be valid writable pointers or null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn maplibre_visionos_snap_globe_toward(
+    map: *mut MaplibreVisionOSMap,
+    has_bearing: bool,
+    target_bearing_deg: f64,
+    has_pitch: bool,
+    target_pitch_deg: f64,
+    step_fraction: f64,
+    max_pitch_deg: f64,
+    out_pose: *mut MaplibreVisionOSGlobePose,
+) -> bool {
+    let (Some(handle), Some(out)) = (unsafe { map.as_mut() }, unsafe { out_pose.as_mut() }) else {
+        return false;
+    };
+    handle.invalidate_camera_cache();
+    let Some(pose) = snap_globe_toward_impl(
+        &mut handle.map,
+        has_bearing.then_some(target_bearing_deg),
+        has_pitch.then_some(target_pitch_deg),
+        step_fraction,
+        max_pitch_deg,
+    ) else {
+        return false;
+    };
+    *out = pose;
+    true
+}
+
 #[cfg(test)]
 mod tests;

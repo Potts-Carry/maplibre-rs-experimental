@@ -12,7 +12,10 @@ use maplibre::{
     style::Style,
 };
 
-use super::{export_pose, orbit_globe_impl, pan_globe_impl, zoom_globe_impl};
+use super::{
+    export_pose, orbit_globe_impl, pan_globe_impl, shortest_signed_angle_deg,
+    snap_globe_toward_impl, zoom_globe_impl,
+};
 
 fn test_globe_map(lat: f64, lon: f64, zoom: f64) -> (tokio::runtime::Runtime, HeadlessMap) {
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -219,5 +222,28 @@ fn zoom_and_orbit_at_exact_north_pole_never_jumps() {
     assert!(
         (ratio - 2.0).abs() < 1e-3,
         "expected exact 2x distance zoom at pole, got ratio={ratio}"
+    );
+}
+
+#[test]
+fn snap_globe_toward_converges_along_shortest_arc_without_pole_jump() {
+    assert!((shortest_signed_angle_deg(350.0, 0.0) - 10.0).abs() < 1e-9);
+    assert!((shortest_signed_angle_deg(10.0, 0.0) + 10.0).abs() < 1e-9);
+
+    let (_rt, mut map) = test_globe_map(40.7, -74.0, 8.0);
+    orbit_globe_impl(&mut map, -14.0, 32.0, 62.0).expect("seed tilt and bearing");
+    for _ in 0..8 {
+        let _ = snap_globe_toward_impl(&mut map, Some(0.0), Some(0.0), 0.5, 62.0).expect("step");
+    }
+    let snapped = snap_globe_toward_impl(&mut map, Some(0.0), Some(0.0), 1.0, 62.0).expect("final");
+    assert!(
+        shortest_signed_angle_deg(0.0, snapped.bearing_deg).abs() < 1e-3,
+        "expected bearing converged to 0, got {}",
+        snapped.bearing_deg
+    );
+    assert!(
+        snapped.pitch_deg.abs() < 1e-3,
+        "expected pitch converged to 0, got {}",
+        snapped.pitch_deg
     );
 }
