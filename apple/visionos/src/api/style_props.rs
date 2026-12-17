@@ -97,5 +97,29 @@ pub unsafe extern "C" fn maplibre_visionos_set_layout_property(
     )
 }
 
+/// Updates one numeric style state value. A non-finite number restores the declared default.
+///
+/// # Safety
+///
+/// `map` must be a live, exclusively borrowed map and `key` a NUL-terminated UTF-8 string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn maplibre_visionos_set_global_state_number(
+    map: *mut MaplibreVisionOSMap,
+    key: *const c_char,
+    value: f64,
+) -> bool {
+    let (Some(handle), Some(key)) = (
+        // SAFETY: The caller provides exclusive access to the live handle.
+        unsafe { map.as_mut() },
+        // SAFETY: The key is valid for this call and is copied into the style.
+        unsafe { c_str(key) },
+    ) else {
+        return false;
+    };
+    let _runtime = handle.runtime.enter();
+    handle.map.set_global_state(key, serde_json::Value::from(value));
+    true
+}
+
 #[cfg(test)]
 mod tests;

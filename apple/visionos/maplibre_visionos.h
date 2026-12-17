@@ -255,6 +255,10 @@ bool maplibre_visionos_set_layer_opacity_ramp(MaplibreVisionOSMap *map, const ch
                                               double fade_start_zoom, double fade_end_zoom,
                                               double max_opacity);
 
+// Updates a numeric global style value. NaN restores the default.
+bool maplibre_visionos_set_global_state_number(MaplibreVisionOSMap *map, const char *key,
+                                              double value);
+
 // Updates an arbitrary paint property (JSON-encoded value or expression) on a named layer in-place.
 bool maplibre_visionos_set_paint_property(MaplibreVisionOSMap *map, const char *layer_id,
                                           const char *property_name, const char *value_json);
