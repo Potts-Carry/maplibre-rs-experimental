@@ -90,8 +90,7 @@ pub struct TerrainElevationBridge {
     pub drawn_surface_tiles: for<'a> fn(&'a World) -> &'a [WorldTileCoords],
 }
 
-/// Conservative upper ceiling (`20,000 m`, above `FL600`) added to view-tile culling boxes when a
-/// style contains 3D translucent extrusions or elevated 3D lines (`line-elevation`).
+/// Fallback for elevated features whose heights are unknown until a tile is available.
 const ELEVATED_3D_HEADROOM_METERS: f64 = 20_000.0;
 
 /// Upper ceiling (`1,000 m`) added to view-tile culling boxes for standard opaque `fill-extrusion`
@@ -105,7 +104,12 @@ pub(crate) fn style_elevated_headroom_meters(style: &Style) -> f64 {
             Some(LayerPaint::FillExtrusion(paint))
                 if paint.fill_extrusion_translucent == Some(true) =>
             {
-                return ELEVATED_3D_HEADROOM_METERS;
+                let height = paint
+                    .fill_extrusion_height
+                    .as_ref()
+                    .and_then(|value| value.evaluate_at_zoom(0.0))
+                    .map_or(0.0, f64::from);
+                headroom = headroom.max(ELEVATED_3D_HEADROOM_METERS).max(height);
             }
             Some(LayerPaint::FillExtrusion(_)) if !layer.is_hidden() => {
                 headroom = headroom.max(OPAQUE_EXTRUSION_HEADROOM_METERS);
@@ -117,7 +121,7 @@ pub(crate) fn style_elevated_headroom_meters(style: &Style) -> f64 {
                 headroom = headroom.max(OPAQUE_EXTRUSION_HEADROOM_METERS);
             }
             Some(LayerPaint::Line(paint)) if paint.line_elevation.is_some() => {
-                return ELEVATED_3D_HEADROOM_METERS;
+                headroom = headroom.max(ELEVATED_3D_HEADROOM_METERS);
             }
             _ => {}
         }

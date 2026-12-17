@@ -133,7 +133,30 @@ fn property_may_be_vertex_agl(
     }
 }
 
+/// Optional face shading for untextured translucent extrusions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TranslucentProfile {
+    /// Fade walls continuously towards an open top.
+    FadeTop,
+    /// Emphasize the outward facing underside with a world-anchored grid.
+    UndersideGrid,
+}
+
 impl FillExtrusionPaint {
+    // Light RGB is independent of the opacity mode in its fourth component. The two
+    // profiles are exclusive to the two-sided translucent pass.
+    pub(crate) fn opacity_mode(&self) -> f32 {
+        if self.fill_extrusion_translucent == Some(true) {
+            return match self.fill_extrusion_translucent_profile {
+                Some(TranslucentProfile::FadeTop) => 2.0,
+                Some(TranslucentProfile::UndersideGrid) => 3.0,
+                None => 1.0,
+            };
+        }
+        f32::from(!self.has_per_feature_opacity())
+    }
+
     /// Whether any feature in this extrusion layer may evaluate its base or height datum to
     /// [`ElevationDatum::VertexAgl`], requiring per-tile mesh subdivision over sloped terrain.
     pub fn may_use_vertex_agl(&self) -> bool {

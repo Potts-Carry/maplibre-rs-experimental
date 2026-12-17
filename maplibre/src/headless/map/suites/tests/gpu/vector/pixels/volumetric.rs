@@ -25,12 +25,21 @@ fn tile_z12() -> WorldTileCoords {
 }
 
 async fn build_globe_map(
-    mut style: Style,
+    style: Style,
     dem_pixel: image::Rgba<u8>,
     geojson: &serde_json::Value,
     source_layer: &str,
 ) -> HeadlessMap {
-    let tile = tile_z12();
+    build_globe_map_at(style, dem_pixel, geojson, source_layer, tile_z12()).await
+}
+
+async fn build_globe_map_at(
+    mut style: Style,
+    dem_pixel: image::Rgba<u8>,
+    geojson: &serde_json::Value,
+    source_layer: &str,
+    tile: WorldTileCoords,
+) -> HeadlessMap {
     style.center = Some([ANCHOR.longitude, ANCHOR.latitude]);
     style.zoom = Some(12.0);
     for (index, layer) in style.layers.iter_mut().enumerate() {
@@ -410,3 +419,5 @@ fn elevated_dashed_rim_renders_above_terrain_from_above_pitched_and_below() {
         }
     })
 }
+
+mod tests;

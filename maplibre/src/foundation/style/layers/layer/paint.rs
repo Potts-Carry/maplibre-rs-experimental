@@ -138,6 +138,13 @@ pub struct FillExtrusionPaint {
     #[serde(rename = "fill-extrusion-translucent", default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fill_extrusion_translucent: Option<bool>,
+    /// Optional wall fade or outward floor grid for translucent shells.
+    #[serde(
+        rename = "fill-extrusion-translucent-profile",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub fill_extrusion_translucent_profile: Option<super::TranslucentProfile>,
     /// Vertical datum of `fill-extrusion-base`: `"centroid-agl"` (default), `"msl"`, or `"agl"`.
     #[serde(
         rename = "fill-extrusion-base-datum",

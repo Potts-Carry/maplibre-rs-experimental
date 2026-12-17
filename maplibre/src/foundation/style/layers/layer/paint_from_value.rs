@@ -157,6 +157,18 @@ fn parse_line(
     }))
 }
 
+fn parse_translucent_profile(
+    map: &Map<String, Value>,
+) -> Result<Option<super::TranslucentProfile>, serde_json::Error> {
+    let key = "fill-extrusion-translucent-profile";
+    match crate::util::json::extract::json_opt_str(map, key)? {
+        None => Ok(None),
+        Some("fade-top") => Ok(Some(super::TranslucentProfile::FadeTop)),
+        Some("underside-grid") => Ok(Some(super::TranslucentProfile::UndersideGrid)),
+        _ => Err(field_err(key, "expected fade-top or underside-grid")),
+    }
+}
+
 fn parse_fill_extrusion(
     map: &Map<String, Value>,
     rounded_from_layout: Option<&Value>,
@@ -186,6 +198,7 @@ fn parse_fill_extrusion(
             map,
             "fill-extrusion-translucent",
         )?,
+        fill_extrusion_translucent_profile: parse_translucent_profile(map)?,
         fill_extrusion_base_datum: parse_opt_string_prop(map, "fill-extrusion-base-datum"),
         fill_extrusion_height_datum: parse_opt_string_prop(map, "fill-extrusion-height-datum"),
         fill_extrusion_part: parse_opt_string_prop(map, "fill-extrusion-part"),

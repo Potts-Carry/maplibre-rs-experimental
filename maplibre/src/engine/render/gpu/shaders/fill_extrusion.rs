@@ -138,10 +138,8 @@ fn extrusion_fragment_entry(pass: ExtrusionPass, globe: bool) -> &'static str {
                 "depth_flat"
             }
         }
-        ExtrusionPass::Color
-        | ExtrusionPass::ElevationColor
-        | ExtrusionPass::TranslucentBack
-        | ExtrusionPass::TranslucentFront => {
+        ExtrusionPass::TranslucentBack | ExtrusionPass::TranslucentFront => "translucent_main",
+        ExtrusionPass::Color | ExtrusionPass::ElevationColor => {
             if globe {
                 "main"
             } else {
