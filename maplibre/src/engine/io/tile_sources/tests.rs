@@ -345,3 +345,27 @@ fn tiles_beyond_a_sources_bounds_are_outside_them() {
         "the world tile meets any bounds"
     );
 }
+
+#[test]
+fn selective_worker_groups_keep_resolved_source_and_default_layer_names() {
+    let style = style();
+    let groups = super::matching_groups(&style, TileKind::Vector, |layer, source| {
+        matches!(source, Some("world" | "shapes") | None) && layer.id != "land"
+    });
+    let names: Vec<_> = groups.iter().map(|g| g.source_name.as_deref()).collect();
+    assert_eq!(names, [None, Some("shapes"), Some("world")]);
+    let layers: Vec<_> = groups
+        .iter()
+        .flat_map(|group| &group.layers)
+        .map(|layer| (layer.id.as_str(), layer.source_layer.as_deref()))
+        .collect();
+    assert_eq!(
+        layers,
+        [
+            ("legacy", Some("water")),
+            ("catalogued", Some("x")),
+            ("geo", Some("_geojson")),
+            ("borders", Some("countries"))
+        ]
+    );
+}

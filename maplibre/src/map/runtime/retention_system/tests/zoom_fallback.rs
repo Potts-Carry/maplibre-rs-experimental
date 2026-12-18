@@ -452,3 +452,32 @@ async fn drop_cancelled_spares_in_flight_parent_until_near_gpu_stand_in_lands() 
     super::super::drop_cancelled(&mut world, &in_use_low, None);
     assert!(!world.tiles.exists(parent_low));
 }
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn moving_budget_borrows_reported_headroom_only_during_motion() {
+    use super::super::{effective_cache_budget, policy};
+    use crate::render::memory_budget::{FrameUploads, MemoryBudget};
+    let mut world = World::default();
+    let sample = |world: &mut World, moving, available_bytes| {
+        world
+            .resources
+            .get_or_init_mut::<FrameUploads>()
+            .begin_frame(moving);
+        world.resources.insert(MemoryBudget { available_bytes });
+        effective_cache_budget(world, 20)
+    };
+    let still = sample(&mut world, false, Some(4 << 30));
+    assert_eq!(still.bytes, policy::NATIVE_CACHE_BYTES);
+    let moving = sample(&mut world, true, Some(3 << 30));
+    assert_eq!(moving.tiles, still.tiles);
+    assert_eq!(moving.bytes, 192 << 20);
+    assert_eq!(sample(&mut world, true, Some(8 << 30)).bytes, 256 << 20);
+    assert_eq!(sample(&mut world, true, None).bytes, still.bytes);
+    assert_eq!(
+        sample(&mut world, true, Some(768 << 20)).bytes,
+        policy::NATIVE_LOW_CACHE_BYTES
+    );
+    assert_eq!(sample(&mut world, true, Some(128 << 20)).bytes, 0);
+    assert_eq!(sample(&mut world, false, Some(4 << 30)).bytes, still.bytes);
+}

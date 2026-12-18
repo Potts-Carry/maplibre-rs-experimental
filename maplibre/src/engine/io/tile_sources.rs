@@ -12,7 +12,7 @@ use crate::{
     style::{
         layer::StyleLayer,
         source::{
-            Source, TileAddressingScheme, VectorSource, GEOJSON_DEFAULT_MAXZOOM, GEOJSON_LAYER,
+            Source, TileAddressingScheme, VectorSource, GEOJSON_DEFAULT_MAXZOOM,
             GEOJSON_MAX_TILED_ZOOM, VECTOR_DEFAULT_MAXZOOM,
         },
         Style,
@@ -258,37 +258,11 @@ fn resolve_layer_source<'a>(
 /// styles that predate style-driven sources keep rendering. GeoJSON layers form a group whose
 /// tiles the worker cuts from its index and whose layers read the `_geojson` source layer.
 pub fn source_layer_groups(style: &Style, kind: TileKind) -> Vec<SourceLayerGroup> {
-    let mut groups: BTreeMap<Option<String>, SourceLayerGroup> = BTreeMap::new();
-    for layer in style
-        .layers
-        .iter()
-        .filter(|layer| kind.accepts_layer(layer) && !layer.is_hidden())
-    {
-        let Some((key, source, declared)) = resolve_layer_source(style, kind, layer) else {
-            continue;
-        };
-        let mut layer = layer.clone();
-        if matches!(source, SourceType::GeoJson(_)) && layer.source_layer.is_none() {
-            layer.source_layer = Some(GEOJSON_LAYER.to_owned());
-        }
-        // Only a named source has a zoom range and bounds of its own; the default source
-        // stands in for layers whose source cannot be resolved.
-        let declared = key.as_ref().and(declared);
-        groups
-            .entry(key.clone())
-            .or_insert_with(|| SourceLayerGroup {
-                source_name: key,
-                source,
-                layers: Vec::new(),
-                min_zoom: declared.and_then(|source| kind.min_zoom_of(source)),
-                max_zoom: declared.and_then(|source| kind.max_zoom_of(source)),
-                bounds: declared.and_then(|source| kind.bounds_of(source)),
-            })
-            .layers
-            .push(layer);
-    }
-    groups.into_values().collect()
+    matching_groups(style, kind, |_, _| true)
 }
+
+mod groups;
+pub(crate) use groups::matching_groups;
 
 /// Cached non-hidden raster-like layer indices grouped by resolved source name.
 pub(crate) fn raster_source_layer_indices(

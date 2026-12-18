@@ -24,7 +24,7 @@ use crate::{
         geometry_index::{LazyMvtIndex, TileIndex},
         source_client::{HttpClient, SourceClient},
         tile_retry::{RequestDisposition, RequestKind, TileRequestOutcome},
-        tile_sources::{source_layer_groups, SourceLayerGroup, TileKind},
+        tile_sources::{matching_groups, SourceLayerGroup, TileKind},
     },
     sdf::assets::{
         fetch_symbol_asset_inputs, pack_symbol_assets, symbol_requests_from_tile,
@@ -123,33 +123,17 @@ fn collect_worker_groups(
     overscaled_zoom: u8,
     only_sources: Option<&HashSet<String>>,
 ) -> Vec<SourceLayerGroup> {
-    // A request for a change to some sources' data leaves the tile's other sources as the
-    // tile shows them.
-    let has_terrain = style.terrain.is_some();
-    let mut group_list: Vec<_> = source_layer_groups(style, TileKind::Vector)
-        .into_iter()
-        .filter_map(|mut group| {
-            let included = only_sources.is_none_or(|only| {
-                group
-                    .source_name
-                    .as_ref()
-                    .is_some_and(|name| only.contains(name))
-            });
-            if !included {
-                return None;
-            }
-            group.layers.retain(|layer| {
-                crate::style::layer::classify::needed_for_tile_with_layers(
-                    layer,
-                    &style.layers,
-                    has_terrain,
-                    coords,
-                    overscaled_zoom,
-                )
-            });
-            (!group.layers.is_empty()).then_some(group)
-        })
-        .collect();
+    // Avoid cloning expression trees for unrelated sources and zoom levels.
+    let mut group_list = matching_groups(style, TileKind::Vector, |layer, key| {
+        only_sources.is_none_or(|only| key.is_some_and(|name| only.contains(name)))
+            && crate::style::layer::classify::needed_for_tile_with_layers(
+                layer,
+                &style.layers,
+                style.terrain.is_some(),
+                coords,
+                overscaled_zoom,
+            )
+    });
     prioritize_remote_sources(&mut group_list);
     group_list
 }
