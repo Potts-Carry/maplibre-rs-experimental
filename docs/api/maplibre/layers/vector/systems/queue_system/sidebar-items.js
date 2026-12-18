@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["queue_system"],"mod":["phase_cache"]};
+window.SIDEBAR_ITEMS = {"fn":["queue_system"],"mod":["atomic_cover","phase_cache"]};

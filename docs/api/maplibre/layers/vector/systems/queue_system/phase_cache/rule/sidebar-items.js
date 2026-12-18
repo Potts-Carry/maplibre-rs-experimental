@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["layer_source_maxzoom"],"struct":["CompiledLayerRule"]};
+window.SIDEBAR_ITEMS = {"fn":["layer_pattern_prop","layer_source_maxzoom"],"struct":["CompiledLayerRule"]};

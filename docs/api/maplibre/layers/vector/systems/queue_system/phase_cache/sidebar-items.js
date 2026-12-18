@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["MAX_SHARED_OVERSCALE"],"fn":["admit_overlay_line","all_exact_2d_vector_tiles"],"mod":["rule"],"struct":["CachedVectorPhases","CompiledStyleRules","StyleSetsMut","UnmaskedCover","VectorPhaseCacheKey","VectorQueueScratch"],"type":["ShapeKey"]};
+window.SIDEBAR_ITEMS = {"fn":["all_exact_2d_vector_tiles"],"mod":["rule"],"struct":["CachedVectorPhases","CompiledStyleRules","StyleSetsMut","VectorPhaseCacheKey","VectorQueueScratch"]};

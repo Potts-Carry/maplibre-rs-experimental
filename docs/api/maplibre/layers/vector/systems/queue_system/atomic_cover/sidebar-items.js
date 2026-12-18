@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_SHARED_OVERSCALE"],"fn":["admit_overlay_line","allows_shared_overscale","collect_incomplete_from_iter","collect_incomplete_parents","populate_cover_3d","push_stencil_clear","within_shared_overscale"],"struct":["AtomicSiblingWait","UnmaskedCover"],"type":["ShapeKey"]};

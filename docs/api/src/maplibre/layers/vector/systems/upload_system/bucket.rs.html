@@ -74,297 +74,334 @@
 <a href=#74 id=74 data-nosnippet>74</a>    <span class="kw">pub </span>dyn_points: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>DynPoints,
 <a href=#75 id=75 data-nosnippet>75</a>}
 <a href=#76 id=76 data-nosnippet>76</a>
-<a href=#77 id=77 data-nosnippet>77</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>upload_bucket(
-<a href=#78 id=78 data-nosnippet>78</a>    buffer_pool: <span class="kw-2">&amp;mut </span>VectorBufferPool,
-<a href=#79 id=79 data-nosnippet>79</a>    queue: <span class="kw-2">&amp;</span>UploadQueue,
-<a href=#80 id=80 data-nosnippet>80</a>    input: BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#81 id=81 data-nosnippet>81</a>    scratch: BucketUploadScratch&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#82 id=82 data-nosnippet>82</a>) -&gt; UploadOutcome {
-<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw">let </span>zoom = input.paint.zoom;
-<a href=#84 id=84 data-nosnippet>84</a>    <span class="kw">let </span>uniform = (!input.is_dynamic_circle)
-<a href=#85 id=85 data-nosnippet>85</a>        .then(|| {
-<a href=#86 id=86 data-nosnippet>86</a>            uniform_color_with_transitions(
-<a href=#87 id=87 data-nosnippet>87</a>                input.style_layer,
-<a href=#88 id=88 data-nosnippet>88</a>                f64::from(zoom),
-<a href=#89 id=89 data-nosnippet>89</a>                input.paint_transitions,
-<a href=#90 id=90 data-nosnippet>90</a>            )
-<a href=#91 id=91 data-nosnippet>91</a>        })
-<a href=#92 id=92 data-nosnippet>92</a>        .flatten();
-<a href=#93 id=93 data-nosnippet>93</a>    <span class="kw">let </span>(evaluated_colors, dynamic_seq) = prepare_feature_metadata(
-<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw-2">&amp;</span>input,
-<a href=#95 id=95 data-nosnippet>95</a>        uniform,
-<a href=#96 id=96 data-nosnippet>96</a>        scratch.feature_metadata,
-<a href=#97 id=97 data-nosnippet>97</a>        scratch.dyn_points,
-<a href=#98 id=98 data-nosnippet>98</a>    );
-<a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">let </span>active_colors: <span class="kw-2">&amp;</span>[[f32; <span class="number">4</span>]] = evaluated_colors
-<a href=#100 id=100 data-nosnippet>100</a>        .as_deref()
-<a href=#101 id=101 data-nosnippet>101</a>        .unwrap_or(<span class="kw-2">&amp;</span>input.bucket.feature_colors);
-<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">let </span>buffer = input
-<a href=#103 id=103 data-nosnippet>103</a>        .spatial
-<a href=#104 id=104 data-nosnippet>104</a>        .iter()
-<a href=#105 id=105 data-nosnippet>105</a>        .find(|(tile, id, <span class="kw">_</span>)| <span class="kw-2">*</span>tile == input.bucket.coords &amp;&amp; <span class="kw-2">*</span>id == input.style_layer.id)
-<a href=#106 id=106 data-nosnippet>106</a>        .map_or(<span class="kw-2">&amp;</span>input.bucket.buffer, |(<span class="kw">_</span>, <span class="kw">_</span>, spatial)| spatial.as_ref());
-<a href=#107 id=107 data-nosnippet>107</a>    <span class="kw">let </span>layer_metadata = metadata_for_layer_with_transitions(
-<a href=#108 id=108 data-nosnippet>108</a>        input.style_layer,
-<a href=#109 id=109 data-nosnippet>109</a>        input.bucket.coords,
-<a href=#110 id=110 data-nosnippet>110</a>        input.paint,
-<a href=#111 id=111 data-nosnippet>111</a>        input.paint_transitions,
-<a href=#112 id=112 data-nosnippet>112</a>    );
-<a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">let </span>BucketRuns { runs, sort_runs } =
-<a href=#114 id=114 data-nosnippet>114</a>        compute_bucket_runs(<span class="kw-2">&amp;</span>input, active_colors, <span class="kw-2">&amp;</span>buffer.indices);
-<a href=#115 id=115 data-nosnippet>115</a>
-<a href=#116 id=116 data-nosnippet>116</a>    <span class="macro">tracing::debug!</span>(coords = %input.bucket.coords, <span class="string">"allocating vector geometry"</span>);
-<a href=#117 id=117 data-nosnippet>117</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = replace_bucket_in_pool(
-<a href=#118 id=118 data-nosnippet>118</a>        buffer_pool,
-<a href=#119 id=119 data-nosnippet>119</a>        queue,
-<a href=#120 id=120 data-nosnippet>120</a>        <span class="kw-2">&amp;</span>input,
-<a href=#121 id=121 data-nosnippet>121</a>        buffer,
-<a href=#122 id=122 data-nosnippet>122</a>        layer_metadata,
-<a href=#123 id=123 data-nosnippet>123</a>        uniform,
-<a href=#124 id=124 data-nosnippet>124</a>        scratch.feature_metadata,
-<a href=#125 id=125 data-nosnippet>125</a>    ) {
-<a href=#126 id=126 data-nosnippet>126</a>        <span class="kw">return </span>handle_upload_error(input.bucket.coords, error);
-<a href=#127 id=127 data-nosnippet>127</a>    }
-<a href=#128 id=128 data-nosnippet>128</a>
-<a href=#129 id=129 data-nosnippet>129</a>    finalize_uploaded_bucket(
-<a href=#130 id=130 data-nosnippet>130</a>        buffer_pool,
+<a href=#77 id=77 data-nosnippet>77</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>is_atomic_airspace_or_overlay_layer(style_layer: <span class="kw-2">&amp;</span>StyleLayer) -&gt; bool {
+<a href=#78 id=78 data-nosnippet>78</a>    <span class="macro">matches!</span>(
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="kw-2">&amp;</span>style_layer.paint,
+<a href=#80 id=80 data-nosnippet>80</a>        <span class="prelude-val">Some</span>(<span class="kw">crate</span>::style::layer::LayerPaint::FillExtrusion(p)) <span class="kw">if </span>p.fill_extrusion_translucent == <span class="prelude-val">Some</span>(<span class="bool-val">true</span>)
+<a href=#81 id=81 data-nosnippet>81</a>    ) || <span class="macro">matches!</span>(
+<a href=#82 id=82 data-nosnippet>82</a>        <span class="kw">crate</span>::vector::structures::kind(style_layer),
+<a href=#83 id=83 data-nosnippet>83</a>        <span class="prelude-val">Some</span>(
+<a href=#84 id=84 data-nosnippet>84</a>            <span class="kw">crate</span>::vector::structures::StructureKind::ElevatedLine
+<a href=#85 id=85 data-nosnippet>85</a>                | <span class="kw">crate</span>::vector::structures::StructureKind::Overlay
+<a href=#86 id=86 data-nosnippet>86</a>        )
+<a href=#87 id=87 data-nosnippet>87</a>    )
+<a href=#88 id=88 data-nosnippet>88</a>}
+<a href=#89 id=89 data-nosnippet>89</a>
+<a href=#90 id=90 data-nosnippet>90</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>find_tile_bucket&lt;<span class="lifetime">'a</span>&gt;(
+<a href=#91 id=91 data-nosnippet>91</a>    layers: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw">crate</span>::vector::VectorLayerBucketComponent,
+<a href=#92 id=92 data-nosnippet>92</a>    pending: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw">crate</span>::vector::content::LayerReplacements,
+<a href=#93 id=93 data-nosnippet>93</a>    style_layer_id: <span class="kw-2">&amp;</span>str,
+<a href=#94 id=94 data-nosnippet>94</a>) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="prelude-ty">Option</span>&lt;usize&gt;, <span class="kw-2">&amp;</span><span class="lifetime">'a </span>AvailableVectorLayerBucket)&gt; {
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">let </span>replacement = pending
+<a href=#96 id=96 data-nosnippet>96</a>        .vector
+<a href=#97 id=97 data-nosnippet>97</a>        .iter()
+<a href=#98 id=98 data-nosnippet>98</a>        .position(|layer| layer.style_layer_id == style_layer_id);
+<a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">let </span>bucket = replacement
+<a href=#100 id=100 data-nosnippet>100</a>        .and_then(|index| pending.vector.get(index))
+<a href=#101 id=101 data-nosnippet>101</a>        .or_else(|| {
+<a href=#102 id=102 data-nosnippet>102</a>            layers.layers.iter().find_map(|layer| <span class="kw">match </span>layer {
+<a href=#103 id=103 data-nosnippet>103</a>                <span class="kw">crate</span>::vector::VectorLayerBucket::AvailableLayer(layer)
+<a href=#104 id=104 data-nosnippet>104</a>                    <span class="kw">if </span>layer.style_layer_id == style_layer_id =&gt;
+<a href=#105 id=105 data-nosnippet>105</a>                {
+<a href=#106 id=106 data-nosnippet>106</a>                    <span class="prelude-val">Some</span>(layer)
+<a href=#107 id=107 data-nosnippet>107</a>                }
+<a href=#108 id=108 data-nosnippet>108</a>                <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#109 id=109 data-nosnippet>109</a>            })
+<a href=#110 id=110 data-nosnippet>110</a>        })<span class="question-mark">?</span>;
+<a href=#111 id=111 data-nosnippet>111</a>    <span class="prelude-val">Some</span>((replacement, bucket))
+<a href=#112 id=112 data-nosnippet>112</a>}
+<a href=#113 id=113 data-nosnippet>113</a>
+<a href=#114 id=114 data-nosnippet>114</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>upload_bucket(
+<a href=#115 id=115 data-nosnippet>115</a>    buffer_pool: <span class="kw-2">&amp;mut </span>VectorBufferPool,
+<a href=#116 id=116 data-nosnippet>116</a>    queue: <span class="kw-2">&amp;</span>UploadQueue,
+<a href=#117 id=117 data-nosnippet>117</a>    input: BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#118 id=118 data-nosnippet>118</a>    scratch: BucketUploadScratch&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#119 id=119 data-nosnippet>119</a>) -&gt; UploadOutcome {
+<a href=#120 id=120 data-nosnippet>120</a>    <span class="kw">let </span>zoom = input.paint.zoom;
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="kw">let </span>uniform = (!input.is_dynamic_circle)
+<a href=#122 id=122 data-nosnippet>122</a>        .then(|| {
+<a href=#123 id=123 data-nosnippet>123</a>            uniform_color_with_transitions(
+<a href=#124 id=124 data-nosnippet>124</a>                input.style_layer,
+<a href=#125 id=125 data-nosnippet>125</a>                f64::from(zoom),
+<a href=#126 id=126 data-nosnippet>126</a>                input.paint_transitions,
+<a href=#127 id=127 data-nosnippet>127</a>            )
+<a href=#128 id=128 data-nosnippet>128</a>        })
+<a href=#129 id=129 data-nosnippet>129</a>        .flatten();
+<a href=#130 id=130 data-nosnippet>130</a>    <span class="kw">let </span>(evaluated_colors, dynamic_seq) = prepare_feature_metadata(
 <a href=#131 id=131 data-nosnippet>131</a>        <span class="kw-2">&amp;</span>input,
-<a href=#132 id=132 data-nosnippet>132</a>        BucketFinalizeMeta {
-<a href=#133 id=133 data-nosnippet>133</a>            uniform,
-<a href=#134 id=134 data-nosnippet>134</a>            feature_metadata: scratch.feature_metadata,
-<a href=#135 id=135 data-nosnippet>135</a>            runs,
-<a href=#136 id=136 data-nosnippet>136</a>            sort_runs,
-<a href=#137 id=137 data-nosnippet>137</a>            layer_metadata,
-<a href=#138 id=138 data-nosnippet>138</a>            dynamic_seq,
-<a href=#139 id=139 data-nosnippet>139</a>        },
-<a href=#140 id=140 data-nosnippet>140</a>        scratch.dyn_points,
-<a href=#141 id=141 data-nosnippet>141</a>    )
-<a href=#142 id=142 data-nosnippet>142</a>}
-<a href=#143 id=143 data-nosnippet>143</a>
-<a href=#144 id=144 data-nosnippet>144</a><span class="kw">struct </span>BucketRuns {
-<a href=#145 id=145 data-nosnippet>145</a>    runs: <span class="prelude-ty">Option</span>&lt;Vec&lt;(u32, std::ops::Range&lt;u32&gt;)&gt;&gt;,
-<a href=#146 id=146 data-nosnippet>146</a>    sort_runs: <span class="prelude-ty">Option</span>&lt;Vec&lt;(f32, std::ops::Range&lt;u32&gt;)&gt;&gt;,
-<a href=#147 id=147 data-nosnippet>147</a>}
-<a href=#148 id=148 data-nosnippet>148</a>
-<a href=#149 id=149 data-nosnippet>149</a><span class="kw">fn </span>compute_bucket_runs(
-<a href=#150 id=150 data-nosnippet>150</a>    input: <span class="kw-2">&amp;</span>BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#151 id=151 data-nosnippet>151</a>    active_colors: <span class="kw-2">&amp;</span>[[f32; <span class="number">4</span>]],
-<a href=#152 id=152 data-nosnippet>152</a>    indices: <span class="kw-2">&amp;</span>[u32],
-<a href=#153 id=153 data-nosnippet>153</a>) -&gt; BucketRuns {
-<a href=#154 id=154 data-nosnippet>154</a>    <span class="kw">let </span>runs = input
-<a href=#155 id=155 data-nosnippet>155</a>        .style_layer
-<a href=#156 id=156 data-nosnippet>156</a>        .paint
-<a href=#157 id=157 data-nosnippet>157</a>        .as_ref()
-<a href=#158 id=158 data-nosnippet>158</a>        .and_then(<span class="kw">crate</span>::vector::pattern::per_feature_pattern)
-<a href=#159 id=159 data-nosnippet>159</a>        .map(|<span class="kw">_</span>| pattern_runs(<span class="kw-2">&amp;</span>input.bucket.feature_indices, active_colors, indices));
-<a href=#160 id=160 data-nosnippet>160</a>    <span class="kw">let </span>sort_runs = (input.style_layer.type_ == <span class="string">"circle"
-<a href=#161 id=161 data-nosnippet>161</a>        </span>&amp;&amp; !input.bucket.feature_sort_keys.is_empty())
-<a href=#162 id=162 data-nosnippet>162</a>    .then(|| {
-<a href=#163 id=163 data-nosnippet>163</a>        sort_runs(
-<a href=#164 id=164 data-nosnippet>164</a>            <span class="kw-2">&amp;</span>input.bucket.feature_indices,
-<a href=#165 id=165 data-nosnippet>165</a>            <span class="kw-2">&amp;</span>input.bucket.feature_sort_keys,
-<a href=#166 id=166 data-nosnippet>166</a>            indices,
-<a href=#167 id=167 data-nosnippet>167</a>        )
-<a href=#168 id=168 data-nosnippet>168</a>    });
-<a href=#169 id=169 data-nosnippet>169</a>    BucketRuns { runs, sort_runs }
-<a href=#170 id=170 data-nosnippet>170</a>}
-<a href=#171 id=171 data-nosnippet>171</a>
-<a href=#172 id=172 data-nosnippet>172</a><span class="kw">fn </span>prepare_feature_metadata(
-<a href=#173 id=173 data-nosnippet>173</a>    input: <span class="kw-2">&amp;</span>BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#174 id=174 data-nosnippet>174</a>    uniform: <span class="prelude-ty">Option</span>&lt;Vec4f32&gt;,
-<a href=#175 id=175 data-nosnippet>175</a>    feature_metadata: <span class="kw-2">&amp;mut </span>Vec&lt;FillShaderFeatureMetadata&gt;,
-<a href=#176 id=176 data-nosnippet>176</a>    dyn_points: <span class="kw-2">&amp;mut </span>DynPoints,
-<a href=#177 id=177 data-nosnippet>177</a>) -&gt; (<span class="prelude-ty">Option</span>&lt;Vec&lt;[f32; <span class="number">4</span>]&gt;&gt;, <span class="prelude-ty">Option</span>&lt;u64&gt;) {
-<a href=#178 id=178 data-nosnippet>178</a>    <span class="kw">let </span>zoom = input.paint.zoom;
-<a href=#179 id=179 data-nosnippet>179</a>    <span class="kw">let </span>color: <span class="prelude-ty">Option</span>&lt;Vec4f32&gt; = input
-<a href=#180 id=180 data-nosnippet>180</a>        .style_layer
-<a href=#181 id=181 data-nosnippet>181</a>        .paint
-<a href=#182 id=182 data-nosnippet>182</a>        .as_ref()
-<a href=#183 id=183 data-nosnippet>183</a>        .and_then(|paint| paint.color_at(f64::from(zoom)))
-<a href=#184 id=184 data-nosnippet>184</a>        .map(Into::into);
-<a href=#185 id=185 data-nosnippet>185</a>    <span class="kw">let </span>fallback_color = color.unwrap_or([<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>]);
-<a href=#186 id=186 data-nosnippet>186</a>    <span class="kw">let </span>evaluated_colors = <span class="kw">match </span>(uniform, input.paint_entries) {
-<a href=#187 id=187 data-nosnippet>187</a>        (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(entries)) =&gt; <span class="prelude-val">Some</span>(<span class="kw">crate</span>::vector::feature_paint::evaluate_bucket_colors(
-<a href=#188 id=188 data-nosnippet>188</a>            input.style_layer,
-<a href=#189 id=189 data-nosnippet>189</a>            entries,
-<a href=#190 id=190 data-nosnippet>190</a>            f64::from(zoom),
-<a href=#191 id=191 data-nosnippet>191</a>        )),
-<a href=#192 id=192 data-nosnippet>192</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#193 id=193 data-nosnippet>193</a>    };
-<a href=#194 id=194 data-nosnippet>194</a>    <span class="kw">let </span>active_colors: <span class="kw-2">&amp;</span>[[f32; <span class="number">4</span>]] = evaluated_colors
-<a href=#195 id=195 data-nosnippet>195</a>        .as_deref()
-<a href=#196 id=196 data-nosnippet>196</a>        .unwrap_or(<span class="kw-2">&amp;</span>input.bucket.feature_colors);
-<a href=#197 id=197 data-nosnippet>197</a>
-<a href=#198 id=198 data-nosnippet>198</a>    <span class="attr">#[cfg(feature = <span class="string">"geojson"</span>)]
-<a href=#199 id=199 data-nosnippet>199</a>    </span><span class="kw">let </span>dynamic_seq = <span class="kw">if </span>input.is_dynamic_circle {
-<a href=#200 id=200 data-nosnippet>200</a>        <span class="kw">super</span>::dynamic_points::populate_dynamic_circle_bucket(
-<a href=#201 id=201 data-nosnippet>201</a>            <span class="kw">super</span>::dynamic_points::DynamicCircleBucketInput {
-<a href=#202 id=202 data-nosnippet>202</a>                dyn_points: <span class="prelude-val">Some</span>(dyn_points),
-<a href=#203 id=203 data-nosnippet>203</a>                style_layer: input.style_layer,
-<a href=#204 id=204 data-nosnippet>204</a>                bucket: input.bucket,
-<a href=#205 id=205 data-nosnippet>205</a>                fallback_vertices: input.fallback_vertices,
-<a href=#206 id=206 data-nosnippet>206</a>                active_colors,
-<a href=#207 id=207 data-nosnippet>207</a>                fallback_color,
-<a href=#208 id=208 data-nosnippet>208</a>                overscaled_zoom: input.overscaled_zoom,
-<a href=#209 id=209 data-nosnippet>209</a>            },
-<a href=#210 id=210 data-nosnippet>210</a>            feature_metadata,
-<a href=#211 id=211 data-nosnippet>211</a>        )
-<a href=#212 id=212 data-nosnippet>212</a>    } <span class="kw">else </span>{
-<a href=#213 id=213 data-nosnippet>213</a>        <span class="prelude-val">None
-<a href=#214 id=214 data-nosnippet>214</a>    </span>};
-<a href=#215 id=215 data-nosnippet>215</a>    <span class="attr">#[cfg(not(feature = <span class="string">"geojson"</span>))]
-<a href=#216 id=216 data-nosnippet>216</a>    </span><span class="kw">let </span>dynamic_seq: <span class="prelude-ty">Option</span>&lt;u64&gt; = {
-<a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">let _ </span>= dyn_points;
-<a href=#218 id=218 data-nosnippet>218</a>        <span class="prelude-val">None
-<a href=#219 id=219 data-nosnippet>219</a>    </span>};
-<a href=#220 id=220 data-nosnippet>220</a>
-<a href=#221 id=221 data-nosnippet>221</a>    <span class="kw">if </span>!input.is_dynamic_circle &amp;&amp; uniform.is_none() {
-<a href=#222 id=222 data-nosnippet>222</a>        feature_metadata_into(
-<a href=#223 id=223 data-nosnippet>223</a>            feature_metadata,
-<a href=#224 id=224 data-nosnippet>224</a>            input.style_layer,
-<a href=#225 id=225 data-nosnippet>225</a>            <span class="kw-2">&amp;</span>input.bucket.feature_indices,
-<a href=#226 id=226 data-nosnippet>226</a>            active_colors,
-<a href=#227 id=227 data-nosnippet>227</a>            fallback_color,
-<a href=#228 id=228 data-nosnippet>228</a>        );
-<a href=#229 id=229 data-nosnippet>229</a>    }
-<a href=#230 id=230 data-nosnippet>230</a>    (evaluated_colors, dynamic_seq)
-<a href=#231 id=231 data-nosnippet>231</a>}
-<a href=#232 id=232 data-nosnippet>232</a>
-<a href=#233 id=233 data-nosnippet>233</a><span class="kw">fn </span>replace_bucket_in_pool(
-<a href=#234 id=234 data-nosnippet>234</a>    buffer_pool: <span class="kw-2">&amp;mut </span>VectorBufferPool,
-<a href=#235 id=235 data-nosnippet>235</a>    queue: <span class="kw-2">&amp;</span>UploadQueue,
-<a href=#236 id=236 data-nosnippet>236</a>    input: <span class="kw-2">&amp;</span>BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#237 id=237 data-nosnippet>237</a>    geometry: <span class="kw-2">&amp;</span><span class="kw">crate</span>::vector::tessellation::OverAlignedVertexBuffer&lt;
-<a href=#238 id=238 data-nosnippet>238</a>        ShaderVertex,
-<a href=#239 id=239 data-nosnippet>239</a>        <span class="kw">crate</span>::vector::tessellation::IndexDataType,
-<a href=#240 id=240 data-nosnippet>240</a>    &gt;,
-<a href=#241 id=241 data-nosnippet>241</a>    layer_metadata: ShaderLayerMetadata,
-<a href=#242 id=242 data-nosnippet>242</a>    uniform: <span class="prelude-ty">Option</span>&lt;Vec4f32&gt;,
-<a href=#243 id=243 data-nosnippet>243</a>    feature_metadata: <span class="kw-2">&amp;</span>[FillShaderFeatureMetadata],
-<a href=#244 id=244 data-nosnippet>244</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), AllocationError&gt; {
-<a href=#245 id=245 data-nosnippet>245</a>    <span class="kw">let </span>coords = input.bucket.coords;
-<a href=#246 id=246 data-nosnippet>246</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(color) = uniform {
-<a href=#247 id=247 data-nosnippet>247</a>        <span class="kw">let </span>records = input
-<a href=#248 id=248 data-nosnippet>248</a>            .bucket
-<a href=#249 id=249 data-nosnippet>249</a>            .feature_indices
-<a href=#250 id=250 data-nosnippet>250</a>            .iter()
-<a href=#251 id=251 data-nosnippet>251</a>            .map(|<span class="kw-2">&amp;</span>c| c <span class="kw">as </span>usize)
-<a href=#252 id=252 data-nosnippet>252</a>            .sum();
-<a href=#253 id=253 data-nosnippet>253</a>        <span class="kw">let </span>upload = UniformLayerUpload {
-<a href=#254 id=254 data-nosnippet>254</a>            style_layer: Arc::clone(input.style_layer),
-<a href=#255 id=255 data-nosnippet>255</a>            geometry,
-<a href=#256 id=256 data-nosnippet>256</a>            layer_metadata,
-<a href=#257 id=257 data-nosnippet>257</a>            uniform_feature: FillShaderFeatureMetadata::from_rgba(color),
-<a href=#258 id=258 data-nosnippet>258</a>            records,
-<a href=#259 id=259 data-nosnippet>259</a>        };
-<a href=#260 id=260 data-nosnippet>260</a>        <span class="kw">if </span>uses_layer_metadata_uniform_color(input.style_layer) {
-<a href=#261 id=261 data-nosnippet>261</a>            buffer_pool.replace_layer_geometry_layer_uniform_shared_unless(
-<a href=#262 id=262 data-nosnippet>262</a>                queue,
-<a href=#263 id=263 data-nosnippet>263</a>                coords,
-<a href=#264 id=264 data-nosnippet>264</a>                upload,
-<a href=#265 id=265 data-nosnippet>265</a>                input.fallback_vertices,
-<a href=#266 id=266 data-nosnippet>266</a>                |candidate| input.protected.contains(<span class="kw-2">&amp;</span>candidate),
-<a href=#267 id=267 data-nosnippet>267</a>            )
-<a href=#268 id=268 data-nosnippet>268</a>        } <span class="kw">else </span>{
-<a href=#269 id=269 data-nosnippet>269</a>            buffer_pool.replace_layer_geometry_uniform_shared_unless(
-<a href=#270 id=270 data-nosnippet>270</a>                queue,
-<a href=#271 id=271 data-nosnippet>271</a>                coords,
-<a href=#272 id=272 data-nosnippet>272</a>                upload,
-<a href=#273 id=273 data-nosnippet>273</a>                input.fallback_vertices,
-<a href=#274 id=274 data-nosnippet>274</a>                |candidate| input.protected.contains(<span class="kw-2">&amp;</span>candidate),
-<a href=#275 id=275 data-nosnippet>275</a>            )
-<a href=#276 id=276 data-nosnippet>276</a>        }
-<a href=#277 id=277 data-nosnippet>277</a>    } <span class="kw">else </span>{
-<a href=#278 id=278 data-nosnippet>278</a>        buffer_pool.replace_layer_geometry_unless(
-<a href=#279 id=279 data-nosnippet>279</a>            queue,
-<a href=#280 id=280 data-nosnippet>280</a>            coords,
-<a href=#281 id=281 data-nosnippet>281</a>            LayerGeometryUpload {
-<a href=#282 id=282 data-nosnippet>282</a>                style_layer: Arc::clone(input.style_layer),
-<a href=#283 id=283 data-nosnippet>283</a>                geometry,
-<a href=#284 id=284 data-nosnippet>284</a>                layer_metadata,
-<a href=#285 id=285 data-nosnippet>285</a>                feature_metadata,
-<a href=#286 id=286 data-nosnippet>286</a>            },
-<a href=#287 id=287 data-nosnippet>287</a>            |candidate| input.protected.contains(<span class="kw-2">&amp;</span>candidate),
-<a href=#288 id=288 data-nosnippet>288</a>        )
-<a href=#289 id=289 data-nosnippet>289</a>    }
-<a href=#290 id=290 data-nosnippet>290</a>}
-<a href=#291 id=291 data-nosnippet>291</a>
-<a href=#292 id=292 data-nosnippet>292</a><span class="kw">fn </span>handle_upload_error(coords: WorldTileCoords, error: AllocationError) -&gt; UploadOutcome {
-<a href=#293 id=293 data-nosnippet>293</a>    <span class="kw">if </span><span class="macro">matches!</span>(error, AllocationError::Capacity { .. }) {
-<a href=#294 id=294 data-nosnippet>294</a>        <span class="macro">tracing::debug!</span>(
-<a href=#295 id=295 data-nosnippet>295</a>            %coords,
-<a href=#296 id=296 data-nosnippet>296</a>            %error,
-<a href=#297 id=297 data-nosnippet>297</a>            <span class="string">"vector buffer pool saturated by higher-priority tiles; skipping peripheral upload"
-<a href=#298 id=298 data-nosnippet>298</a>        </span>);
-<a href=#299 id=299 data-nosnippet>299</a>        <span class="kw">return </span>UploadOutcome::PoolSaturated;
-<a href=#300 id=300 data-nosnippet>300</a>    }
-<a href=#301 id=301 data-nosnippet>301</a>    <span class="macro">tracing::error!</span>(%coords, %error, <span class="string">"tile geometry upload failed"</span>);
-<a href=#302 id=302 data-nosnippet>302</a>    UploadOutcome::Failed
-<a href=#303 id=303 data-nosnippet>303</a>}
-<a href=#304 id=304 data-nosnippet>304</a>
-<a href=#305 id=305 data-nosnippet>305</a><span class="kw">struct </span>BucketFinalizeMeta&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#306 id=306 data-nosnippet>306</a>    uniform: <span class="prelude-ty">Option</span>&lt;Vec4f32&gt;,
-<a href=#307 id=307 data-nosnippet>307</a>    feature_metadata: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[FillShaderFeatureMetadata],
-<a href=#308 id=308 data-nosnippet>308</a>    runs: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::vector::resource::PatternRuns&gt;,
-<a href=#309 id=309 data-nosnippet>309</a>    sort_runs: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::vector::resource::SortRuns&gt;,
-<a href=#310 id=310 data-nosnippet>310</a>    layer_metadata: ShaderLayerMetadata,
-<a href=#311 id=311 data-nosnippet>311</a>    dynamic_seq: <span class="prelude-ty">Option</span>&lt;u64&gt;,
-<a href=#312 id=312 data-nosnippet>312</a>}
-<a href=#313 id=313 data-nosnippet>313</a>
-<a href=#314 id=314 data-nosnippet>314</a><span class="kw">fn </span>finalize_uploaded_bucket(
-<a href=#315 id=315 data-nosnippet>315</a>    buffer_pool: <span class="kw-2">&amp;mut </span>VectorBufferPool,
-<a href=#316 id=316 data-nosnippet>316</a>    input: <span class="kw-2">&amp;</span>BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#317 id=317 data-nosnippet>317</a>    meta: BucketFinalizeMeta&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#318 id=318 data-nosnippet>318</a>    dyn_points: <span class="kw-2">&amp;mut </span>DynPoints,
-<a href=#319 id=319 data-nosnippet>319</a>) -&gt; UploadOutcome {
-<a href=#320 id=320 data-nosnippet>320</a>    <span class="kw">let </span>BucketFinalizeMeta {
-<a href=#321 id=321 data-nosnippet>321</a>        uniform,
-<a href=#322 id=322 data-nosnippet>322</a>        feature_metadata,
-<a href=#323 id=323 data-nosnippet>323</a>        runs,
-<a href=#324 id=324 data-nosnippet>324</a>        sort_runs,
-<a href=#325 id=325 data-nosnippet>325</a>        layer_metadata,
-<a href=#326 id=326 data-nosnippet>326</a>        dynamic_seq,
-<a href=#327 id=327 data-nosnippet>327</a>    } = meta;
-<a href=#328 id=328 data-nosnippet>328</a>    <span class="kw">let </span>coords = input.bucket.coords;
-<a href=#329 id=329 data-nosnippet>329</a>    buffer_pool.set_pattern_runs(coords, <span class="kw-2">&amp;</span>input.style_layer.id, runs);
-<a href=#330 id=330 data-nosnippet>330</a>    buffer_pool.set_sort_runs(coords, <span class="kw-2">&amp;</span>input.style_layer.id, sort_runs);
-<a href=#331 id=331 data-nosnippet>331</a>    buffer_pool.set_layer_evaluated_zoom(coords, <span class="kw-2">&amp;</span>input.style_layer.id, input.paint.zoom);
-<a href=#332 id=332 data-nosnippet>332</a>    <span class="kw">let </span>opaque_fill = input.style_layer.type_ == <span class="string">"fill"
-<a href=#333 id=333 data-nosnippet>333</a>        </span>&amp;&amp; !<span class="macro">matches!</span>(
-<a href=#334 id=334 data-nosnippet>334</a>            input.style_layer.paint.as_ref(),
-<a href=#335 id=335 data-nosnippet>335</a>            <span class="prelude-val">Some</span>(<span class="kw">crate</span>::style::layer::LayerPaint::Fill(f)) <span class="kw">if </span>f.fill_pattern.is_some()
-<a href=#336 id=336 data-nosnippet>336</a>        )
-<a href=#337 id=337 data-nosnippet>337</a>        &amp;&amp; <span class="kw">if let </span><span class="prelude-val">Some</span>(color) = uniform {
-<a href=#338 id=338 data-nosnippet>338</a>            color[<span class="number">3</span>] &gt;= <span class="number">1.0
-<a href=#339 id=339 data-nosnippet>339</a>        </span>} <span class="kw">else </span>{
-<a href=#340 id=340 data-nosnippet>340</a>            !feature_metadata.is_empty() &amp;&amp; feature_metadata.iter().all(|fm| fm.color[<span class="number">3</span>] == <span class="number">255</span>)
-<a href=#341 id=341 data-nosnippet>341</a>        };
-<a href=#342 id=342 data-nosnippet>342</a>    buffer_pool.set_layer_opaque_color(coords, <span class="kw-2">&amp;</span>input.style_layer.id, opaque_fill);
-<a href=#343 id=343 data-nosnippet>343</a>    <span class="kw">let </span>slot = buffer_pool
-<a href=#344 id=344 data-nosnippet>344</a>        .as_ref()
-<a href=#345 id=345 data-nosnippet>345</a>        .get_layers(coords)
-<a href=#346 id=346 data-nosnippet>346</a>        .and_then(|layers| {
-<a href=#347 id=347 data-nosnippet>347</a>            layers
-<a href=#348 id=348 data-nosnippet>348</a>                .iter()
-<a href=#349 id=349 data-nosnippet>349</a>                .rev()
-<a href=#350 id=350 data-nosnippet>350</a>                .find(|entry| entry.style_layer_id == input.style_layer.layer_id())
-<a href=#351 id=351 data-nosnippet>351</a>        })
-<a href=#352 id=352 data-nosnippet>352</a>        .and_then(|entry| {
-<a href=#353 id=353 data-nosnippet>353</a>            <span class="kw">let </span>range = entry.layer_metadata_buffer_range();
-<a href=#354 id=354 data-nosnippet>354</a>            (range.end &gt; range.start).then_some((entry.page(), range.start))
-<a href=#355 id=355 data-nosnippet>355</a>        });
-<a href=#356 id=356 data-nosnippet>356</a>    <span class="attr">#[cfg(feature = <span class="string">"geojson"</span>)]
-<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="kw">if </span>input.is_dynamic_circle {
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">super</span>::dynamic_points::record_uploaded_dynamic_circle(
-<a href=#359 id=359 data-nosnippet>359</a>            <span class="prelude-val">Some</span>(dyn_points),
-<a href=#360 id=360 data-nosnippet>360</a>            buffer_pool,
-<a href=#361 id=361 data-nosnippet>361</a>            coords,
-<a href=#362 id=362 data-nosnippet>362</a>            input.style_layer,
-<a href=#363 id=363 data-nosnippet>363</a>            dynamic_seq,
-<a href=#364 id=364 data-nosnippet>364</a>        );
-<a href=#365 id=365 data-nosnippet>365</a>    }
-<a href=#366 id=366 data-nosnippet>366</a>    <span class="attr">#[cfg(not(feature = <span class="string">"geojson"</span>))]
-<a href=#367 id=367 data-nosnippet>367</a>    </span><span class="kw">let _ </span>= (dyn_points, dynamic_seq);
-<a href=#368 id=368 data-nosnippet>368</a>    UploadOutcome::Uploaded(slot.map(|slot| (slot, layer_metadata)))
-<a href=#369 id=369 data-nosnippet>369</a>}
+<a href=#132 id=132 data-nosnippet>132</a>        uniform,
+<a href=#133 id=133 data-nosnippet>133</a>        scratch.feature_metadata,
+<a href=#134 id=134 data-nosnippet>134</a>        scratch.dyn_points,
+<a href=#135 id=135 data-nosnippet>135</a>    );
+<a href=#136 id=136 data-nosnippet>136</a>    <span class="kw">let </span>active_colors: <span class="kw-2">&amp;</span>[[f32; <span class="number">4</span>]] = evaluated_colors
+<a href=#137 id=137 data-nosnippet>137</a>        .as_deref()
+<a href=#138 id=138 data-nosnippet>138</a>        .unwrap_or(<span class="kw-2">&amp;</span>input.bucket.feature_colors);
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="kw">let </span>buffer = input
+<a href=#140 id=140 data-nosnippet>140</a>        .spatial
+<a href=#141 id=141 data-nosnippet>141</a>        .iter()
+<a href=#142 id=142 data-nosnippet>142</a>        .find(|(tile, id, <span class="kw">_</span>)| <span class="kw-2">*</span>tile == input.bucket.coords &amp;&amp; <span class="kw-2">*</span>id == input.style_layer.id)
+<a href=#143 id=143 data-nosnippet>143</a>        .map_or(<span class="kw-2">&amp;</span>input.bucket.buffer, |(<span class="kw">_</span>, <span class="kw">_</span>, spatial)| spatial.as_ref());
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="kw">let </span>layer_metadata = metadata_for_layer_with_transitions(
+<a href=#145 id=145 data-nosnippet>145</a>        input.style_layer,
+<a href=#146 id=146 data-nosnippet>146</a>        input.bucket.coords,
+<a href=#147 id=147 data-nosnippet>147</a>        input.paint,
+<a href=#148 id=148 data-nosnippet>148</a>        input.paint_transitions,
+<a href=#149 id=149 data-nosnippet>149</a>    );
+<a href=#150 id=150 data-nosnippet>150</a>    <span class="kw">let </span>BucketRuns { runs, sort_runs } =
+<a href=#151 id=151 data-nosnippet>151</a>        compute_bucket_runs(<span class="kw-2">&amp;</span>input, active_colors, <span class="kw-2">&amp;</span>buffer.indices);
+<a href=#152 id=152 data-nosnippet>152</a>
+<a href=#153 id=153 data-nosnippet>153</a>    <span class="macro">tracing::debug!</span>(coords = %input.bucket.coords, <span class="string">"allocating vector geometry"</span>);
+<a href=#154 id=154 data-nosnippet>154</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = replace_bucket_in_pool(
+<a href=#155 id=155 data-nosnippet>155</a>        buffer_pool,
+<a href=#156 id=156 data-nosnippet>156</a>        queue,
+<a href=#157 id=157 data-nosnippet>157</a>        <span class="kw-2">&amp;</span>input,
+<a href=#158 id=158 data-nosnippet>158</a>        buffer,
+<a href=#159 id=159 data-nosnippet>159</a>        layer_metadata,
+<a href=#160 id=160 data-nosnippet>160</a>        uniform,
+<a href=#161 id=161 data-nosnippet>161</a>        scratch.feature_metadata,
+<a href=#162 id=162 data-nosnippet>162</a>    ) {
+<a href=#163 id=163 data-nosnippet>163</a>        <span class="kw">return </span>handle_upload_error(input.bucket.coords, error);
+<a href=#164 id=164 data-nosnippet>164</a>    }
+<a href=#165 id=165 data-nosnippet>165</a>
+<a href=#166 id=166 data-nosnippet>166</a>    finalize_uploaded_bucket(
+<a href=#167 id=167 data-nosnippet>167</a>        buffer_pool,
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw-2">&amp;</span>input,
+<a href=#169 id=169 data-nosnippet>169</a>        BucketFinalizeMeta {
+<a href=#170 id=170 data-nosnippet>170</a>            uniform,
+<a href=#171 id=171 data-nosnippet>171</a>            feature_metadata: scratch.feature_metadata,
+<a href=#172 id=172 data-nosnippet>172</a>            runs,
+<a href=#173 id=173 data-nosnippet>173</a>            sort_runs,
+<a href=#174 id=174 data-nosnippet>174</a>            layer_metadata,
+<a href=#175 id=175 data-nosnippet>175</a>            dynamic_seq,
+<a href=#176 id=176 data-nosnippet>176</a>        },
+<a href=#177 id=177 data-nosnippet>177</a>        scratch.dyn_points,
+<a href=#178 id=178 data-nosnippet>178</a>    )
+<a href=#179 id=179 data-nosnippet>179</a>}
+<a href=#180 id=180 data-nosnippet>180</a>
+<a href=#181 id=181 data-nosnippet>181</a><span class="kw">struct </span>BucketRuns {
+<a href=#182 id=182 data-nosnippet>182</a>    runs: <span class="prelude-ty">Option</span>&lt;Vec&lt;(u32, std::ops::Range&lt;u32&gt;)&gt;&gt;,
+<a href=#183 id=183 data-nosnippet>183</a>    sort_runs: <span class="prelude-ty">Option</span>&lt;Vec&lt;(f32, std::ops::Range&lt;u32&gt;)&gt;&gt;,
+<a href=#184 id=184 data-nosnippet>184</a>}
+<a href=#185 id=185 data-nosnippet>185</a>
+<a href=#186 id=186 data-nosnippet>186</a><span class="kw">fn </span>compute_bucket_runs(
+<a href=#187 id=187 data-nosnippet>187</a>    input: <span class="kw-2">&amp;</span>BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#188 id=188 data-nosnippet>188</a>    active_colors: <span class="kw-2">&amp;</span>[[f32; <span class="number">4</span>]],
+<a href=#189 id=189 data-nosnippet>189</a>    indices: <span class="kw-2">&amp;</span>[u32],
+<a href=#190 id=190 data-nosnippet>190</a>) -&gt; BucketRuns {
+<a href=#191 id=191 data-nosnippet>191</a>    <span class="kw">let </span>runs = input
+<a href=#192 id=192 data-nosnippet>192</a>        .style_layer
+<a href=#193 id=193 data-nosnippet>193</a>        .paint
+<a href=#194 id=194 data-nosnippet>194</a>        .as_ref()
+<a href=#195 id=195 data-nosnippet>195</a>        .and_then(<span class="kw">crate</span>::vector::pattern::per_feature_pattern)
+<a href=#196 id=196 data-nosnippet>196</a>        .map(|<span class="kw">_</span>| pattern_runs(<span class="kw-2">&amp;</span>input.bucket.feature_indices, active_colors, indices));
+<a href=#197 id=197 data-nosnippet>197</a>    <span class="kw">let </span>sort_runs = (input.style_layer.type_ == <span class="string">"circle"
+<a href=#198 id=198 data-nosnippet>198</a>        </span>&amp;&amp; !input.bucket.feature_sort_keys.is_empty())
+<a href=#199 id=199 data-nosnippet>199</a>    .then(|| {
+<a href=#200 id=200 data-nosnippet>200</a>        sort_runs(
+<a href=#201 id=201 data-nosnippet>201</a>            <span class="kw-2">&amp;</span>input.bucket.feature_indices,
+<a href=#202 id=202 data-nosnippet>202</a>            <span class="kw-2">&amp;</span>input.bucket.feature_sort_keys,
+<a href=#203 id=203 data-nosnippet>203</a>            indices,
+<a href=#204 id=204 data-nosnippet>204</a>        )
+<a href=#205 id=205 data-nosnippet>205</a>    });
+<a href=#206 id=206 data-nosnippet>206</a>    BucketRuns { runs, sort_runs }
+<a href=#207 id=207 data-nosnippet>207</a>}
+<a href=#208 id=208 data-nosnippet>208</a>
+<a href=#209 id=209 data-nosnippet>209</a><span class="kw">fn </span>prepare_feature_metadata(
+<a href=#210 id=210 data-nosnippet>210</a>    input: <span class="kw-2">&amp;</span>BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#211 id=211 data-nosnippet>211</a>    uniform: <span class="prelude-ty">Option</span>&lt;Vec4f32&gt;,
+<a href=#212 id=212 data-nosnippet>212</a>    feature_metadata: <span class="kw-2">&amp;mut </span>Vec&lt;FillShaderFeatureMetadata&gt;,
+<a href=#213 id=213 data-nosnippet>213</a>    dyn_points: <span class="kw-2">&amp;mut </span>DynPoints,
+<a href=#214 id=214 data-nosnippet>214</a>) -&gt; (<span class="prelude-ty">Option</span>&lt;Vec&lt;[f32; <span class="number">4</span>]&gt;&gt;, <span class="prelude-ty">Option</span>&lt;u64&gt;) {
+<a href=#215 id=215 data-nosnippet>215</a>    <span class="kw">let </span>zoom = input.paint.zoom;
+<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">let </span>color: <span class="prelude-ty">Option</span>&lt;Vec4f32&gt; = input
+<a href=#217 id=217 data-nosnippet>217</a>        .style_layer
+<a href=#218 id=218 data-nosnippet>218</a>        .paint
+<a href=#219 id=219 data-nosnippet>219</a>        .as_ref()
+<a href=#220 id=220 data-nosnippet>220</a>        .and_then(|paint| paint.color_at(f64::from(zoom)))
+<a href=#221 id=221 data-nosnippet>221</a>        .map(Into::into);
+<a href=#222 id=222 data-nosnippet>222</a>    <span class="kw">let </span>fallback_color = color.unwrap_or([<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>]);
+<a href=#223 id=223 data-nosnippet>223</a>    <span class="kw">let </span>evaluated_colors = <span class="kw">match </span>(uniform, input.paint_entries) {
+<a href=#224 id=224 data-nosnippet>224</a>        (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(entries)) =&gt; <span class="prelude-val">Some</span>(<span class="kw">crate</span>::vector::feature_paint::evaluate_bucket_colors(
+<a href=#225 id=225 data-nosnippet>225</a>            input.style_layer,
+<a href=#226 id=226 data-nosnippet>226</a>            entries,
+<a href=#227 id=227 data-nosnippet>227</a>            f64::from(zoom),
+<a href=#228 id=228 data-nosnippet>228</a>        )),
+<a href=#229 id=229 data-nosnippet>229</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#230 id=230 data-nosnippet>230</a>    };
+<a href=#231 id=231 data-nosnippet>231</a>    <span class="kw">let </span>active_colors: <span class="kw-2">&amp;</span>[[f32; <span class="number">4</span>]] = evaluated_colors
+<a href=#232 id=232 data-nosnippet>232</a>        .as_deref()
+<a href=#233 id=233 data-nosnippet>233</a>        .unwrap_or(<span class="kw-2">&amp;</span>input.bucket.feature_colors);
+<a href=#234 id=234 data-nosnippet>234</a>
+<a href=#235 id=235 data-nosnippet>235</a>    <span class="attr">#[cfg(feature = <span class="string">"geojson"</span>)]
+<a href=#236 id=236 data-nosnippet>236</a>    </span><span class="kw">let </span>dynamic_seq = <span class="kw">if </span>input.is_dynamic_circle {
+<a href=#237 id=237 data-nosnippet>237</a>        <span class="kw">super</span>::dynamic_points::populate_dynamic_circle_bucket(
+<a href=#238 id=238 data-nosnippet>238</a>            <span class="kw">super</span>::dynamic_points::DynamicCircleBucketInput {
+<a href=#239 id=239 data-nosnippet>239</a>                dyn_points: <span class="prelude-val">Some</span>(dyn_points),
+<a href=#240 id=240 data-nosnippet>240</a>                style_layer: input.style_layer,
+<a href=#241 id=241 data-nosnippet>241</a>                bucket: input.bucket,
+<a href=#242 id=242 data-nosnippet>242</a>                fallback_vertices: input.fallback_vertices,
+<a href=#243 id=243 data-nosnippet>243</a>                active_colors,
+<a href=#244 id=244 data-nosnippet>244</a>                fallback_color,
+<a href=#245 id=245 data-nosnippet>245</a>                overscaled_zoom: input.overscaled_zoom,
+<a href=#246 id=246 data-nosnippet>246</a>            },
+<a href=#247 id=247 data-nosnippet>247</a>            feature_metadata,
+<a href=#248 id=248 data-nosnippet>248</a>        )
+<a href=#249 id=249 data-nosnippet>249</a>    } <span class="kw">else </span>{
+<a href=#250 id=250 data-nosnippet>250</a>        <span class="prelude-val">None
+<a href=#251 id=251 data-nosnippet>251</a>    </span>};
+<a href=#252 id=252 data-nosnippet>252</a>    <span class="attr">#[cfg(not(feature = <span class="string">"geojson"</span>))]
+<a href=#253 id=253 data-nosnippet>253</a>    </span><span class="kw">let </span>dynamic_seq: <span class="prelude-ty">Option</span>&lt;u64&gt; = {
+<a href=#254 id=254 data-nosnippet>254</a>        <span class="kw">let _ </span>= dyn_points;
+<a href=#255 id=255 data-nosnippet>255</a>        <span class="prelude-val">None
+<a href=#256 id=256 data-nosnippet>256</a>    </span>};
+<a href=#257 id=257 data-nosnippet>257</a>
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="kw">if </span>!input.is_dynamic_circle &amp;&amp; uniform.is_none() {
+<a href=#259 id=259 data-nosnippet>259</a>        feature_metadata_into(
+<a href=#260 id=260 data-nosnippet>260</a>            feature_metadata,
+<a href=#261 id=261 data-nosnippet>261</a>            input.style_layer,
+<a href=#262 id=262 data-nosnippet>262</a>            <span class="kw-2">&amp;</span>input.bucket.feature_indices,
+<a href=#263 id=263 data-nosnippet>263</a>            active_colors,
+<a href=#264 id=264 data-nosnippet>264</a>            fallback_color,
+<a href=#265 id=265 data-nosnippet>265</a>        );
+<a href=#266 id=266 data-nosnippet>266</a>    }
+<a href=#267 id=267 data-nosnippet>267</a>    (evaluated_colors, dynamic_seq)
+<a href=#268 id=268 data-nosnippet>268</a>}
+<a href=#269 id=269 data-nosnippet>269</a>
+<a href=#270 id=270 data-nosnippet>270</a><span class="kw">fn </span>replace_bucket_in_pool(
+<a href=#271 id=271 data-nosnippet>271</a>    buffer_pool: <span class="kw-2">&amp;mut </span>VectorBufferPool,
+<a href=#272 id=272 data-nosnippet>272</a>    queue: <span class="kw-2">&amp;</span>UploadQueue,
+<a href=#273 id=273 data-nosnippet>273</a>    input: <span class="kw-2">&amp;</span>BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#274 id=274 data-nosnippet>274</a>    geometry: <span class="kw-2">&amp;</span><span class="kw">crate</span>::vector::tessellation::OverAlignedVertexBuffer&lt;
+<a href=#275 id=275 data-nosnippet>275</a>        ShaderVertex,
+<a href=#276 id=276 data-nosnippet>276</a>        <span class="kw">crate</span>::vector::tessellation::IndexDataType,
+<a href=#277 id=277 data-nosnippet>277</a>    &gt;,
+<a href=#278 id=278 data-nosnippet>278</a>    layer_metadata: ShaderLayerMetadata,
+<a href=#279 id=279 data-nosnippet>279</a>    uniform: <span class="prelude-ty">Option</span>&lt;Vec4f32&gt;,
+<a href=#280 id=280 data-nosnippet>280</a>    feature_metadata: <span class="kw-2">&amp;</span>[FillShaderFeatureMetadata],
+<a href=#281 id=281 data-nosnippet>281</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), AllocationError&gt; {
+<a href=#282 id=282 data-nosnippet>282</a>    <span class="kw">let </span>coords = input.bucket.coords;
+<a href=#283 id=283 data-nosnippet>283</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(color) = uniform {
+<a href=#284 id=284 data-nosnippet>284</a>        <span class="kw">let </span>records = input
+<a href=#285 id=285 data-nosnippet>285</a>            .bucket
+<a href=#286 id=286 data-nosnippet>286</a>            .feature_indices
+<a href=#287 id=287 data-nosnippet>287</a>            .iter()
+<a href=#288 id=288 data-nosnippet>288</a>            .map(|<span class="kw-2">&amp;</span>c| c <span class="kw">as </span>usize)
+<a href=#289 id=289 data-nosnippet>289</a>            .sum();
+<a href=#290 id=290 data-nosnippet>290</a>        <span class="kw">let </span>upload = UniformLayerUpload {
+<a href=#291 id=291 data-nosnippet>291</a>            style_layer: Arc::clone(input.style_layer),
+<a href=#292 id=292 data-nosnippet>292</a>            geometry,
+<a href=#293 id=293 data-nosnippet>293</a>            layer_metadata,
+<a href=#294 id=294 data-nosnippet>294</a>            uniform_feature: FillShaderFeatureMetadata::from_rgba(color),
+<a href=#295 id=295 data-nosnippet>295</a>            records,
+<a href=#296 id=296 data-nosnippet>296</a>        };
+<a href=#297 id=297 data-nosnippet>297</a>        <span class="kw">if </span>uses_layer_metadata_uniform_color(input.style_layer) {
+<a href=#298 id=298 data-nosnippet>298</a>            buffer_pool.replace_layer_geometry_layer_uniform_shared_unless(
+<a href=#299 id=299 data-nosnippet>299</a>                queue,
+<a href=#300 id=300 data-nosnippet>300</a>                coords,
+<a href=#301 id=301 data-nosnippet>301</a>                upload,
+<a href=#302 id=302 data-nosnippet>302</a>                input.fallback_vertices,
+<a href=#303 id=303 data-nosnippet>303</a>                |candidate| input.protected.contains(<span class="kw-2">&amp;</span>candidate),
+<a href=#304 id=304 data-nosnippet>304</a>            )
+<a href=#305 id=305 data-nosnippet>305</a>        } <span class="kw">else </span>{
+<a href=#306 id=306 data-nosnippet>306</a>            buffer_pool.replace_layer_geometry_uniform_shared_unless(
+<a href=#307 id=307 data-nosnippet>307</a>                queue,
+<a href=#308 id=308 data-nosnippet>308</a>                coords,
+<a href=#309 id=309 data-nosnippet>309</a>                upload,
+<a href=#310 id=310 data-nosnippet>310</a>                input.fallback_vertices,
+<a href=#311 id=311 data-nosnippet>311</a>                |candidate| input.protected.contains(<span class="kw-2">&amp;</span>candidate),
+<a href=#312 id=312 data-nosnippet>312</a>            )
+<a href=#313 id=313 data-nosnippet>313</a>        }
+<a href=#314 id=314 data-nosnippet>314</a>    } <span class="kw">else </span>{
+<a href=#315 id=315 data-nosnippet>315</a>        buffer_pool.replace_layer_geometry_unless(
+<a href=#316 id=316 data-nosnippet>316</a>            queue,
+<a href=#317 id=317 data-nosnippet>317</a>            coords,
+<a href=#318 id=318 data-nosnippet>318</a>            LayerGeometryUpload {
+<a href=#319 id=319 data-nosnippet>319</a>                style_layer: Arc::clone(input.style_layer),
+<a href=#320 id=320 data-nosnippet>320</a>                geometry,
+<a href=#321 id=321 data-nosnippet>321</a>                layer_metadata,
+<a href=#322 id=322 data-nosnippet>322</a>                feature_metadata,
+<a href=#323 id=323 data-nosnippet>323</a>            },
+<a href=#324 id=324 data-nosnippet>324</a>            |candidate| input.protected.contains(<span class="kw-2">&amp;</span>candidate),
+<a href=#325 id=325 data-nosnippet>325</a>        )
+<a href=#326 id=326 data-nosnippet>326</a>    }
+<a href=#327 id=327 data-nosnippet>327</a>}
+<a href=#328 id=328 data-nosnippet>328</a>
+<a href=#329 id=329 data-nosnippet>329</a><span class="kw">fn </span>handle_upload_error(coords: WorldTileCoords, error: AllocationError) -&gt; UploadOutcome {
+<a href=#330 id=330 data-nosnippet>330</a>    <span class="kw">if </span><span class="macro">matches!</span>(error, AllocationError::Capacity { .. }) {
+<a href=#331 id=331 data-nosnippet>331</a>        <span class="macro">tracing::debug!</span>(
+<a href=#332 id=332 data-nosnippet>332</a>            %coords,
+<a href=#333 id=333 data-nosnippet>333</a>            %error,
+<a href=#334 id=334 data-nosnippet>334</a>            <span class="string">"vector buffer pool saturated by higher-priority tiles; skipping peripheral upload"
+<a href=#335 id=335 data-nosnippet>335</a>        </span>);
+<a href=#336 id=336 data-nosnippet>336</a>        <span class="kw">return </span>UploadOutcome::PoolSaturated;
+<a href=#337 id=337 data-nosnippet>337</a>    }
+<a href=#338 id=338 data-nosnippet>338</a>    <span class="macro">tracing::error!</span>(%coords, %error, <span class="string">"tile geometry upload failed"</span>);
+<a href=#339 id=339 data-nosnippet>339</a>    UploadOutcome::Failed
+<a href=#340 id=340 data-nosnippet>340</a>}
+<a href=#341 id=341 data-nosnippet>341</a>
+<a href=#342 id=342 data-nosnippet>342</a><span class="kw">struct </span>BucketFinalizeMeta&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#343 id=343 data-nosnippet>343</a>    uniform: <span class="prelude-ty">Option</span>&lt;Vec4f32&gt;,
+<a href=#344 id=344 data-nosnippet>344</a>    feature_metadata: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[FillShaderFeatureMetadata],
+<a href=#345 id=345 data-nosnippet>345</a>    runs: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::vector::resource::PatternRuns&gt;,
+<a href=#346 id=346 data-nosnippet>346</a>    sort_runs: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::vector::resource::SortRuns&gt;,
+<a href=#347 id=347 data-nosnippet>347</a>    layer_metadata: ShaderLayerMetadata,
+<a href=#348 id=348 data-nosnippet>348</a>    dynamic_seq: <span class="prelude-ty">Option</span>&lt;u64&gt;,
+<a href=#349 id=349 data-nosnippet>349</a>}
+<a href=#350 id=350 data-nosnippet>350</a>
+<a href=#351 id=351 data-nosnippet>351</a><span class="kw">fn </span>finalize_uploaded_bucket(
+<a href=#352 id=352 data-nosnippet>352</a>    buffer_pool: <span class="kw-2">&amp;mut </span>VectorBufferPool,
+<a href=#353 id=353 data-nosnippet>353</a>    input: <span class="kw-2">&amp;</span>BucketUploadInput&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#354 id=354 data-nosnippet>354</a>    meta: BucketFinalizeMeta&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#355 id=355 data-nosnippet>355</a>    dyn_points: <span class="kw-2">&amp;mut </span>DynPoints,
+<a href=#356 id=356 data-nosnippet>356</a>) -&gt; UploadOutcome {
+<a href=#357 id=357 data-nosnippet>357</a>    <span class="kw">let </span>BucketFinalizeMeta {
+<a href=#358 id=358 data-nosnippet>358</a>        uniform,
+<a href=#359 id=359 data-nosnippet>359</a>        feature_metadata,
+<a href=#360 id=360 data-nosnippet>360</a>        runs,
+<a href=#361 id=361 data-nosnippet>361</a>        sort_runs,
+<a href=#362 id=362 data-nosnippet>362</a>        layer_metadata,
+<a href=#363 id=363 data-nosnippet>363</a>        dynamic_seq,
+<a href=#364 id=364 data-nosnippet>364</a>    } = meta;
+<a href=#365 id=365 data-nosnippet>365</a>    <span class="kw">let </span>coords = input.bucket.coords;
+<a href=#366 id=366 data-nosnippet>366</a>    buffer_pool.set_pattern_runs(coords, <span class="kw-2">&amp;</span>input.style_layer.id, runs);
+<a href=#367 id=367 data-nosnippet>367</a>    buffer_pool.set_sort_runs(coords, <span class="kw-2">&amp;</span>input.style_layer.id, sort_runs);
+<a href=#368 id=368 data-nosnippet>368</a>    buffer_pool.set_layer_evaluated_zoom(coords, <span class="kw-2">&amp;</span>input.style_layer.id, input.paint.zoom);
+<a href=#369 id=369 data-nosnippet>369</a>    <span class="kw">let </span>opaque_fill = input.style_layer.type_ == <span class="string">"fill"
+<a href=#370 id=370 data-nosnippet>370</a>        </span>&amp;&amp; !<span class="macro">matches!</span>(
+<a href=#371 id=371 data-nosnippet>371</a>            input.style_layer.paint.as_ref(),
+<a href=#372 id=372 data-nosnippet>372</a>            <span class="prelude-val">Some</span>(<span class="kw">crate</span>::style::layer::LayerPaint::Fill(f)) <span class="kw">if </span>f.fill_pattern.is_some()
+<a href=#373 id=373 data-nosnippet>373</a>        )
+<a href=#374 id=374 data-nosnippet>374</a>        &amp;&amp; <span class="kw">if let </span><span class="prelude-val">Some</span>(color) = uniform {
+<a href=#375 id=375 data-nosnippet>375</a>            color[<span class="number">3</span>] &gt;= <span class="number">1.0
+<a href=#376 id=376 data-nosnippet>376</a>        </span>} <span class="kw">else </span>{
+<a href=#377 id=377 data-nosnippet>377</a>            !feature_metadata.is_empty() &amp;&amp; feature_metadata.iter().all(|fm| fm.color[<span class="number">3</span>] == <span class="number">255</span>)
+<a href=#378 id=378 data-nosnippet>378</a>        };
+<a href=#379 id=379 data-nosnippet>379</a>    buffer_pool.set_layer_opaque_color(coords, <span class="kw-2">&amp;</span>input.style_layer.id, opaque_fill);
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="kw">let </span>slot = buffer_pool
+<a href=#381 id=381 data-nosnippet>381</a>        .as_ref()
+<a href=#382 id=382 data-nosnippet>382</a>        .get_layers(coords)
+<a href=#383 id=383 data-nosnippet>383</a>        .and_then(|layers| {
+<a href=#384 id=384 data-nosnippet>384</a>            layers
+<a href=#385 id=385 data-nosnippet>385</a>                .iter()
+<a href=#386 id=386 data-nosnippet>386</a>                .rev()
+<a href=#387 id=387 data-nosnippet>387</a>                .find(|entry| entry.style_layer_id == input.style_layer.layer_id())
+<a href=#388 id=388 data-nosnippet>388</a>        })
+<a href=#389 id=389 data-nosnippet>389</a>        .and_then(|entry| {
+<a href=#390 id=390 data-nosnippet>390</a>            <span class="kw">let </span>range = entry.layer_metadata_buffer_range();
+<a href=#391 id=391 data-nosnippet>391</a>            (range.end &gt; range.start).then_some((entry.page(), range.start))
+<a href=#392 id=392 data-nosnippet>392</a>        });
+<a href=#393 id=393 data-nosnippet>393</a>    <span class="attr">#[cfg(feature = <span class="string">"geojson"</span>)]
+<a href=#394 id=394 data-nosnippet>394</a>    </span><span class="kw">if </span>input.is_dynamic_circle {
+<a href=#395 id=395 data-nosnippet>395</a>        <span class="kw">super</span>::dynamic_points::record_uploaded_dynamic_circle(
+<a href=#396 id=396 data-nosnippet>396</a>            <span class="prelude-val">Some</span>(dyn_points),
+<a href=#397 id=397 data-nosnippet>397</a>            buffer_pool,
+<a href=#398 id=398 data-nosnippet>398</a>            coords,
+<a href=#399 id=399 data-nosnippet>399</a>            input.style_layer,
+<a href=#400 id=400 data-nosnippet>400</a>            dynamic_seq,
+<a href=#401 id=401 data-nosnippet>401</a>        );
+<a href=#402 id=402 data-nosnippet>402</a>    }
+<a href=#403 id=403 data-nosnippet>403</a>    <span class="attr">#[cfg(not(feature = <span class="string">"geojson"</span>))]
+<a href=#404 id=404 data-nosnippet>404</a>    </span><span class="kw">let _ </span>= (dyn_points, dynamic_seq);
+<a href=#405 id=405 data-nosnippet>405</a>    UploadOutcome::Uploaded(slot.map(|slot| (slot, layer_metadata)))
+<a href=#406 id=406 data-nosnippet>406</a>}
 </code></pre></div></section></main></body></html>

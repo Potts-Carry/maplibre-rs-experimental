@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_FLOOR_CELLS","DEFAULT_FLOOR_LOD","DEFAULT_FLOOR_STYLE","DEFAULT_WALL_CELLS","DEFAULT_WALL_LOD","DEFAULT_WALL_STYLE"],"fn":["face_mode_and_metrics","finite_2","finite_4","resolved_pattern_name"],"struct":["TranslucentPatternUniforms","TranslucentPatternView"]};
