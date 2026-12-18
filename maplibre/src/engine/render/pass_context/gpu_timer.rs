@@ -18,8 +18,10 @@ const TELEMETRY_SAMPLE_STRIDE: u64 = 16;
 
 const IDLE: u8 = 0;
 const WRITTEN: u8 = 1;
-const MAPPING: u8 = 2;
-const MAPPED: u8 = 3;
+const DEFERRED: u8 = 2;
+const RESOLVED: u8 = 3;
+const MAPPING: u8 = 4;
+const MAPPED: u8 = 5;
 
 /// The timer of a renderer, absent on a device that cannot write timestamps.
 #[derive(Default)]
@@ -123,20 +125,37 @@ impl GpuTimer {
         })
     }
 
-    /// Copies this frame's timestamps out, after its main pass has been encoded.
+    /// Apple GPUs can return the previous fragment counter if a pass and its
+    /// resolve share a command buffer. Keep the queries and their tag intact
+    /// until the next submission without waiting or allocating another encoder.
+    pub(crate) fn resolve_for_frame(&self, encoder: &mut wgpu::CommandEncoder) {
+        if cfg!(target_vendor = "apple")
+            && self
+                .state
+                .compare_exchange(WRITTEN, DEFERRED, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+        {
+            return;
+        }
+        self.resolve(encoder);
+    }
+
+    /// Copies pending timestamps into the supplied encoder. On Metal use a submission
+    /// following the measured pass so the fragment counter has completed.
     pub fn resolve(&self, encoder: &mut wgpu::CommandEncoder) {
-        if self.state.load(Ordering::Acquire) != WRITTEN {
+        if !matches!(self.state.load(Ordering::Acquire), WRITTEN | DEFERRED) {
             return;
         }
         encoder.resolve_query_set(&self.queries, 0..2, &self.resolved, 0);
         encoder.copy_buffer_to_buffer(&self.resolved, 0, &self.readback, 0, RESOLVED_BYTES);
+        self.state.store(RESOLVED, Ordering::Release);
     }
 
     /// Asks for the copied timestamps once the frame has been submitted.
     pub fn after_submit(&self) {
         if self
             .state
-            .compare_exchange(WRITTEN, MAPPING, Ordering::AcqRel, Ordering::Acquire)
+            .compare_exchange(RESOLVED, MAPPING, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
             return;
@@ -248,7 +267,7 @@ pub(crate) fn resolve_before_submit(
         .get::<GpuTimerSlot>()
         .and_then(|slot| slot.0.as_ref())
     {
-        timer.resolve(encoder);
+        timer.resolve_for_frame(encoder);
     }
 }
 
