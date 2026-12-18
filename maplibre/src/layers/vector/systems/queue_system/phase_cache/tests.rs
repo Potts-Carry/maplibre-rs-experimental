@@ -166,3 +166,32 @@ fn overzoomed_source_maxzoom_caps_target_z_so_layer_maxzoom_stops_leaking() {
     assert!(!layer.is_visible_for_tile(12.5, 12, effective_target_z));
     assert!(!layer.is_visible_for_tile(16.0, 12, effective_target_z));
 }
+
+#[test]
+fn pitch_only_changes_elevated_draws_in_orbit() -> Result<(), serde_json::Error> {
+    let style: Style = serde_json::from_value(serde_json::json!({
+        "version":8, "sources":{"v":{"type":"vector","tiles":["https://example.invalid/{z}/{x}/{y}.pbf"]}},
+        "layers":[
+            {"id":"rim","type":"line","source":"v","source-layer":"v",
+             "metadata":{"maplibre-rs:min-pitch":8.0},
+             "paint":{"line-elevation":1600.0,"line-elevation-datum":"msl"}},
+            {"id":"floor","type":"line","source":"v","source-layer":"v",
+             "paint":{"line-elevation":0.0,"line-elevation-datum":"msl"}}
+        ]
+    }))?;
+    let mut scratch = VectorQueueScratch::default();
+    scratch.sync_style_sets(&style, 9.0, None);
+    let hidden = |angle: Option<f64>| {
+        scratch
+            .hidden_by_pitch(scratch.pitch_band(angle))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        hidden(Some(0.0)),
+        vec![crate::style::StyleLayerId::from("rim")]
+    );
+    assert!(hidden(Some(8_f64.to_radians())).is_empty());
+    assert!(hidden(None).is_empty());
+    assert_eq!(hidden(Some(0.1)), hidden(Some(0.0)));
+    Ok(())
+}
