@@ -44,6 +44,35 @@ fn shared_symbol_height_evaluates_features_and_overrides_component_aliases() {
 }
 
 #[test]
+fn shared_height_uses_local_terrain() -> Result<(), serde_json::Error> {
+    let properties = [(
+        "limit".into(),
+        crate::style::expression::Value::Number(2000.0),
+    )]
+    .into_iter()
+    .collect();
+    for (expression, expected) in [
+        (
+            serde_json::json!(["*", 0.5, ["+", ["elevation"], ["get", "limit"]]]),
+            1400.0,
+        ),
+        (serde_json::json!(["+", ["elevation"], 200.0]), 1000.0),
+    ] {
+        let paint: SymbolPaint = serde_json::from_value(serde_json::json!({
+            "symbol-height-offset": expression,
+            "symbol-height-anchor": "absolute"
+        }))?;
+        for component in ["text", "icon"] {
+            assert_eq!(
+                paint.height_offset_at_elevation(component, &properties, 12.0, 800.0),
+                expected
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn shared_symbol_height_interpolates_zoom_and_defaults_to_ground() {
     let paint: SymbolPaint = serde_json::from_value(serde_json::json!({
         "symbol-height-offset": ["interpolate", ["linear"], ["zoom"], 10, 0, 14, 400]

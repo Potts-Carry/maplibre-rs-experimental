@@ -445,11 +445,12 @@ impl FeatureProcessor for TextTessellator {
                 (Some(_), None) => {}
                 (None, _) => {
                     let tile = 0.0..crate::coords::EXTENT;
+                    let repeat = layout::polygon_repeat_key(&self.paint, source);
                     for anchor in layout::anchors(&geometry)
                         .into_iter()
                         .filter(|anchor| tile.contains(&anchor.x()) && tile.contains(&anchor.y()))
                     {
-                        self.collect(anchor, 0.0, source, &props, (None, None));
+                        self.collect(anchor, 0.0, source, &props, (None, repeat.as_ref()));
                     }
                     if self.stream_point_runtime_keys.is_some() {
                         if let Ok(mut recycled) = Arc::try_unwrap(props) {

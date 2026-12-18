@@ -120,24 +120,21 @@ impl<T: PropertyValue> CompiledProperty<T> {
 
     /// Evaluates the property for a feature at a given zoom level.
     pub fn evaluate_for(&self, properties: &FeatureProperties, zoom: f64) -> Option<T> {
+        self.evaluate_in(&EvaluationContext::for_feature(zoom, properties))
+    }
+
+    /// Evaluates with placement inputs, including the terrain height at a symbol anchor.
+    pub(crate) fn evaluate_in(&self, context: &EvaluationContext<'_>) -> Option<T> {
         match self {
             Self::Constant(val) => Some(val.clone()),
-            Self::CameraFunction(curve) => curve.evaluate(zoom),
-            Self::DataDriven(expr) | Self::Composite(expr) => {
-                evaluate_expr(expr, &EvaluationContext::for_feature(zoom, properties))
-            }
+            Self::CameraFunction(curve) => evaluate_expr(curve.expression(), context),
+            Self::DataDriven(expr) | Self::Composite(expr) => evaluate_expr(expr, context),
         }
     }
 
     /// Evaluates at zoom only without feature properties.
     pub fn evaluate_at_zoom(&self, zoom: f64) -> Option<T> {
-        match self {
-            Self::Constant(val) => Some(val.clone()),
-            Self::CameraFunction(curve) => curve.evaluate(zoom),
-            Self::DataDriven(expr) | Self::Composite(expr) => {
-                evaluate_expr(expr, &EvaluationContext::at_zoom(zoom))
-            }
-        }
+        self.evaluate_in(&EvaluationContext::at_zoom(zoom))
     }
 
     /// Whether the property is invariant across features.

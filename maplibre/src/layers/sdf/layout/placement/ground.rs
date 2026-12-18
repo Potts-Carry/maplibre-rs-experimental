@@ -272,7 +272,7 @@ impl<'a> LabelGround<'a> {
             } else {
                 0.0
             };
-            base + paint.height_offset("text", &feature.data.properties, zoom)
+            base + paint.height_offset_at_elevation("text", &feature.data.properties, zoom, terrain)
         };
         Self {
             world,

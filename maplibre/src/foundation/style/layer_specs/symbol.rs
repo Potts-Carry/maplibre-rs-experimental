@@ -8,7 +8,7 @@ use std::{
 use rustc_hash::FxHashMap as HashMap;
 
 use crate::style::{
-    expression::FeatureProperties,
+    expression::{EvaluationContext, FeatureProperties},
     property::{
         CompiledProperty, FormattedText, ImageName, PropertyValue, StyleProperty, TextField,
     },
@@ -254,8 +254,16 @@ impl SymbolPaint {
         zoom: f64,
         fallback: f32,
     ) -> f32 {
+        self.number_in(
+            name,
+            &EvaluationContext::for_feature(zoom, properties),
+            fallback,
+        )
+    }
+
+    fn number_in(&self, name: &str, context: &EvaluationContext<'_>, fallback: f32) -> f32 {
         self.compiled_property::<f32>(name)
-            .and_then(|prop| prop.evaluate_for(properties, zoom))
+            .and_then(|prop| prop.evaluate_in(context))
             .filter(|value| value.is_finite())
             .unwrap_or(fallback)
     }
@@ -358,8 +366,21 @@ impl SymbolPaint {
 
     /// Evaluates the shared point-symbol height, accepting component offsets as a fallback.
     pub fn height_offset(&self, component: &str, properties: &FeatureProperties, zoom: f64) -> f32 {
+        self.height_offset_at_elevation(component, properties, zoom, 0.0)
+    }
+
+    /// Evaluates a height using the ground in metres below the anchor for `["elevation"]`.
+    pub(crate) fn height_offset_at_elevation(
+        &self,
+        component: &str,
+        properties: &FeatureProperties,
+        zoom: f64,
+        terrain: f32,
+    ) -> f32 {
         let name = shaping::height_offset_property_key(self.uses_shared_height(), component);
-        self.number(&name, properties, zoom, 0.0)
+        let mut context = EvaluationContext::for_feature(zoom, properties);
+        context.elevation = f64::from(terrain);
+        self.number_in(&name, &context, 0.0)
     }
 
     /// Whether a symbol's height includes the terrain elevation below its anchor.
