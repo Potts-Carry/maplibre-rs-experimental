@@ -21,6 +21,7 @@ impl LayerValidation<'_> {
             let path = format!("{scope}.{name}");
             let map_eval = |eval| match eval {
                 SymbolEval::Feature => Feature,
+                SymbolEval::FeatureElevation => super::Evaluation::FeatureElevation,
                 SymbolEval::Zoom => Zoom,
             };
             match property(name) {

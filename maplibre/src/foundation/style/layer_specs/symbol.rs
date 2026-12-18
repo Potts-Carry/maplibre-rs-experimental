@@ -88,6 +88,7 @@ impl CompiledProperties {
 #[derive(Clone, Copy)]
 pub(crate) enum SymbolEval {
     Feature,
+    FeatureElevation,
     Zoom,
 }
 
@@ -124,7 +125,6 @@ const FEATURE_NUMBER_PROPERTIES: &[&str] = &[
     "text-rotate",
     "icon-rotate",
     "text-radial-offset",
-    "symbol-height-offset",
     "text-height-offset",
     "icon-height-offset",
 ];
@@ -136,6 +136,7 @@ pub(crate) fn property(name: &str) -> Option<SymbolPropertySpec> {
         return Some(S::Number(Feature));
     }
     Some(match name {
+        "symbol-height-offset" => S::Number(SymbolEval::FeatureElevation),
         "text-color" | "text-halo-color" | "icon-color" | "icon-halo-color" => S::Color,
         "text-padding" | "icon-padding" | "symbol-spacing" | "text-max-angle" => S::Number(Zoom),
         "text-field" | "text-anchor" | "icon-anchor" | "text-justify" => S::Text,
