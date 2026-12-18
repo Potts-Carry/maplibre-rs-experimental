@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["content","extrusion_elevation","intern","line_dash","pattern"]};
+window.SIDEBAR_ITEMS = {"mod":["content","extrusion_elevation","intern","line_dash","pattern","translucent_pattern"]};

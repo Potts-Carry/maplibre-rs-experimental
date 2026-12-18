@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["parse_fill_extrusion","parse_opt_f32_array","parse_opt_pattern","parse_translucent_profile"]};

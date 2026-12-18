@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["ExtrusionPipelineNeeds"]};
+window.SIDEBAR_ITEMS = {"fn":["sync_extrusion_elevation_resources","sync_translucent_pattern_resources"],"struct":["ExtrusionPipelineNeeds"]};

@@ -3,8 +3,8 @@
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use super</span>::{
 <a href=#4 id=4 data-nosnippet>4</a>    group_state::{valid_entry, VectorGroupResources, VectorGroupState},
 <a href=#5 id=5 data-nosnippet>5</a>    line_mode_for_entry, overlaps, resolve_circle_pipeline, resolve_extrusion_elevation,
-<a href=#6 id=6 data-nosnippet>6</a>    resolve_extrusion_pipeline, resolve_line_dashes, resolve_line_pipeline,
-<a href=#7 id=7 data-nosnippet>7</a>    resolve_pattern_resources, resolve_terrain_active, resolve_terrain_resources,
+<a href=#6 id=6 data-nosnippet>6</a>    resolve_extrusion_pipeline, resolve_line_dashes, resolve_line_pipeline, resolve_pattern_resources,
+<a href=#7 id=7 data-nosnippet>7</a>    resolve_terrain_active, resolve_terrain_resources, resolve_translucent_pattern,
 <a href=#8 id=8 data-nosnippet>8</a>    resolve_vector_pipeline, resolve_vector_pool, terrain_tile_has_finer_vector_cover, LineMode,
 <a href=#9 id=9 data-nosnippet>9</a>};
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use crate</span>::{
@@ -305,7 +305,7 @@
 <a href=#305 id=305 data-nosnippet>305</a>    state: <span class="kw-2">&amp;mut </span>VectorGroupState,
 <a href=#306 id=306 data-nosnippet>306</a>    pass: <span class="kw-2">&amp;mut </span>TrackedRenderPass&lt;<span class="lifetime">'w</span>&gt;,
 <a href=#307 id=307 data-nosnippet>307</a>) -&gt; bool {
-<a href=#308 id=308 data-nosnippet>308</a>    <span class="kw">let </span>(pipeline, patterns, elevations) = {
+<a href=#308 id=308 data-nosnippet>308</a>    <span class="kw">let </span>(pipeline, patterns, elevations, translucent_patterns) = {
 <a href=#309 id=309 data-nosnippet>309</a>        <span class="kw">let </span>refs = pass.as_ref().as_ref();
 <a href=#310 id=310 data-nosnippet>310</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(pipeline) = resolve_extrusion_pipeline(refs, res.world) <span class="kw">else </span>{
 <a href=#311 id=311 data-nosnippet>311</a>            <span class="kw">return </span><span class="bool-val">false</span>;
@@ -322,123 +322,148 @@
 <a href=#322 id=322 data-nosnippet>322</a>                .any(|i| i.draw_kind == LayerDrawKind::ExtrusionElevationColor))
 <a href=#323 id=323 data-nosnippet>323</a>        .then(|| resolve_extrusion_elevation(refs, res.world))
 <a href=#324 id=324 data-nosnippet>324</a>        .flatten();
-<a href=#325 id=325 data-nosnippet>325</a>        (pipeline, patterns, elevations)
-<a href=#326 id=326 data-nosnippet>326</a>    };
-<a href=#327 id=327 data-nosnippet>327</a>    <span class="kw">if </span>forced_kind.is_some() {
-<a href=#328 id=328 data-nosnippet>328</a>        <span class="kw">super</span>::extrusion::draw_extrusion_subchunk(
-<a href=#329 id=329 data-nosnippet>329</a>            res,
-<a href=#330 id=330 data-nosnippet>330</a>            pipeline,
-<a href=#331 id=331 data-nosnippet>331</a>            (patterns, elevations),
-<a href=#332 id=332 data-nosnippet>332</a>            group,
-<a href=#333 id=333 data-nosnippet>333</a>            forced_kind,
-<a href=#334 id=334 data-nosnippet>334</a>            state,
-<a href=#335 id=335 data-nosnippet>335</a>            pass,
-<a href=#336 id=336 data-nosnippet>336</a>        );
-<a href=#337 id=337 data-nosnippet>337</a>    } <span class="kw">else </span>{
-<a href=#338 id=338 data-nosnippet>338</a>        <span class="kw">for </span>sub <span class="kw">in </span>group.chunk_by(|a, b| a.draw_kind == b.draw_kind) {
-<a href=#339 id=339 data-nosnippet>339</a>            <span class="kw">super</span>::extrusion::draw_extrusion_subchunk(
-<a href=#340 id=340 data-nosnippet>340</a>                res,
-<a href=#341 id=341 data-nosnippet>341</a>                pipeline,
-<a href=#342 id=342 data-nosnippet>342</a>                (patterns, elevations),
-<a href=#343 id=343 data-nosnippet>343</a>                sub,
-<a href=#344 id=344 data-nosnippet>344</a>                <span class="prelude-val">None</span>,
-<a href=#345 id=345 data-nosnippet>345</a>                state,
-<a href=#346 id=346 data-nosnippet>346</a>                pass,
-<a href=#347 id=347 data-nosnippet>347</a>            );
-<a href=#348 id=348 data-nosnippet>348</a>        }
-<a href=#349 id=349 data-nosnippet>349</a>    }
-<a href=#350 id=350 data-nosnippet>350</a>    <span class="bool-val">true
-<a href=#351 id=351 data-nosnippet>351</a></span>}
-<a href=#352 id=352 data-nosnippet>352</a>
-<a href=#353 id=353 data-nosnippet>353</a><span class="kw">fn </span>try_draw_vector_group_inner&lt;<span class="lifetime">'w</span>&gt;(
-<a href=#354 id=354 data-nosnippet>354</a>    world: <span class="kw-2">&amp;</span><span class="lifetime">'w </span>World,
-<a href=#355 id=355 data-nosnippet>355</a>    group: <span class="kw-2">&amp;</span>[LayerItem],
-<a href=#356 id=356 data-nosnippet>356</a>    pass: <span class="kw-2">&amp;mut </span>TrackedRenderPass&lt;<span class="lifetime">'w</span>&gt;,
-<a href=#357 id=357 data-nosnippet>357</a>    draw_kind: LayerDrawKind,
-<a href=#358 id=358 data-nosnippet>358</a>    forced_kind: <span class="prelude-ty">Option</span>&lt;LayerDrawKind&gt;,
-<a href=#359 id=359 data-nosnippet>359</a>) -&gt; bool {
-<a href=#360 id=360 data-nosnippet>360</a>    <span class="kw">let </span>(<span class="prelude-val">Some</span>(projection_resources), <span class="prelude-val">Some</span>(buffer_pool), <span class="prelude-val">Some</span>(tile_view_pattern)) = ({
-<a href=#361 id=361 data-nosnippet>361</a>        <span class="kw">let </span>refs = pass.as_ref().as_ref();
-<a href=#362 id=362 data-nosnippet>362</a>        (
-<a href=#363 id=363 data-nosnippet>363</a>            PassFrameRefs::resolve_projection(refs, world),
-<a href=#364 id=364 data-nosnippet>364</a>            resolve_vector_pool(refs, world),
-<a href=#365 id=365 data-nosnippet>365</a>            PassFrameRefs::resolve_tile_view_pattern(refs, world),
-<a href=#366 id=366 data-nosnippet>366</a>        )
-<a href=#367 id=367 data-nosnippet>367</a>    }) <span class="kw">else </span>{
-<a href=#368 id=368 data-nosnippet>368</a>        <span class="kw">return </span>forced_kind.is_none();
-<a href=#369 id=369 data-nosnippet>369</a>    };
-<a href=#370 id=370 data-nosnippet>370</a>    <span class="kw">let </span>res = VectorGroupResources {
-<a href=#371 id=371 data-nosnippet>371</a>        world,
-<a href=#372 id=372 data-nosnippet>372</a>        projection_resources,
-<a href=#373 id=373 data-nosnippet>373</a>        buffer_pool,
-<a href=#374 id=374 data-nosnippet>374</a>        tile_view_pattern,
-<a href=#375 id=375 data-nosnippet>375</a>        whole: pass.base_vertex(world),
-<a href=#376 id=376 data-nosnippet>376</a>    };
-<a href=#377 id=377 data-nosnippet>377</a>    <span class="kw">let </span><span class="kw-2">mut </span>state = VectorGroupState::default();
-<a href=#378 id=378 data-nosnippet>378</a>    <span class="kw">let </span>ok = <span class="kw">match </span>draw_kind {
-<a href=#379 id=379 data-nosnippet>379</a>        LayerDrawKind::VectorFill =&gt; {
-<a href=#380 id=380 data-nosnippet>380</a>            <span class="kw">let </span>p = resolve_vector_pipeline(pass.as_ref().as_ref(), world);
-<a href=#381 id=381 data-nosnippet>381</a>            p.map(|p| draw_fill_group(<span class="kw-2">&amp;</span>res, p, group, <span class="kw-2">&amp;mut </span>state, pass))
-<a href=#382 id=382 data-nosnippet>382</a>                .is_some()
-<a href=#383 id=383 data-nosnippet>383</a>        }
-<a href=#384 id=384 data-nosnippet>384</a>        LayerDrawKind::VectorLine =&gt; dispatch_line_group(<span class="kw-2">&amp;</span>res, group, <span class="kw-2">&amp;mut </span>state, pass),
-<a href=#385 id=385 data-nosnippet>385</a>        LayerDrawKind::VectorCircle =&gt; {
-<a href=#386 id=386 data-nosnippet>386</a>            <span class="kw">let </span>p = resolve_circle_pipeline(pass.as_ref().as_ref(), world);
-<a href=#387 id=387 data-nosnippet>387</a>            p.map(|p| draw_circle_group(<span class="kw-2">&amp;</span>res, p, group, <span class="kw-2">&amp;mut </span>state, pass))
-<a href=#388 id=388 data-nosnippet>388</a>                .is_some()
-<a href=#389 id=389 data-nosnippet>389</a>        }
-<a href=#390 id=390 data-nosnippet>390</a>        LayerDrawKind::VectorPattern =&gt; {
-<a href=#391 id=391 data-nosnippet>391</a>            <span class="kw">let </span>p = resolve_pattern_resources(pass.as_ref().as_ref(), world);
-<a href=#392 id=392 data-nosnippet>392</a>            p.map(|p| draw_pattern_group(<span class="kw-2">&amp;</span>res, p, group, <span class="kw-2">&amp;mut </span>state, pass))
-<a href=#393 id=393 data-nosnippet>393</a>                .is_some()
-<a href=#394 id=394 data-nosnippet>394</a>        }
-<a href=#395 id=395 data-nosnippet>395</a>        LayerDrawKind::Raster =&gt; <span class="kw">return </span><span class="bool-val">false</span>,
-<a href=#396 id=396 data-nosnippet>396</a>        <span class="kw">_ </span>=&gt; dispatch_extrusion_group(<span class="kw-2">&amp;</span>res, group, (draw_kind, forced_kind), <span class="kw-2">&amp;mut </span>state, pass),
-<a href=#397 id=397 data-nosnippet>397</a>    };
-<a href=#398 id=398 data-nosnippet>398</a>    ok || forced_kind.is_none()
-<a href=#399 id=399 data-nosnippet>399</a>}
-<a href=#400 id=400 data-nosnippet>400</a>
-<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// Fused command binding the extrusion pipeline and drawing the extruded bucket in one query and
-<a href=#402 id=402 data-nosnippet>402</a>/// entry lookup.
-<a href=#403 id=403 data-nosnippet>403</a></span><span class="kw">pub struct </span>DrawExtrusion&lt;<span class="kw">const </span>PASS: u8, <span class="kw">const </span>RUNS: bool = <span class="bool-val">false</span>&gt;;
-<a href=#404 id=404 data-nosnippet>404</a><span class="kw">impl</span>&lt;<span class="kw">const </span>PASS: u8, <span class="kw">const </span>RUNS: bool&gt; <span class="kw">crate</span>::render::render_phase::RenderCommand&lt;LayerItem&gt;
-<a href=#405 id=405 data-nosnippet>405</a>    <span class="kw">for </span>DrawExtrusion&lt;PASS, RUNS&gt;
-<a href=#406 id=406 data-nosnippet>406</a>{
-<a href=#407 id=407 data-nosnippet>407</a>    <span class="kw">fn </span>render&lt;<span class="lifetime">'w</span>&gt;(
-<a href=#408 id=408 data-nosnippet>408</a>        world: <span class="kw-2">&amp;</span><span class="lifetime">'w </span>World,
-<a href=#409 id=409 data-nosnippet>409</a>        item: <span class="kw-2">&amp;</span>LayerItem,
-<a href=#410 id=410 data-nosnippet>410</a>        pass: <span class="kw-2">&amp;mut </span>TrackedRenderPass&lt;<span class="lifetime">'w</span>&gt;,
-<a href=#411 id=411 data-nosnippet>411</a>    ) -&gt; <span class="kw">crate</span>::render::render_phase::RenderCommandResult {
-<a href=#412 id=412 data-nosnippet>412</a>        <span class="kw">use </span><span class="kw">super</span>::extrusion_pass;
-<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">let </span>kind = <span class="kw">match </span>PASS {
-<a href=#414 id=414 data-nosnippet>414</a>            extrusion_pass::DEPTH =&gt; LayerDrawKind::ExtrusionDepth,
-<a href=#415 id=415 data-nosnippet>415</a>            extrusion_pass::COLOR =&gt; LayerDrawKind::ExtrusionColor,
-<a href=#416 id=416 data-nosnippet>416</a>            extrusion_pass::ELEVATION =&gt; LayerDrawKind::ExtrusionElevationColor,
-<a href=#417 id=417 data-nosnippet>417</a>            extrusion_pass::PATTERN =&gt; LayerDrawKind::ExtrusionPatternColor,
-<a href=#418 id=418 data-nosnippet>418</a>            extrusion_pass::TRANSLUCENT_BACK =&gt; LayerDrawKind::ExtrusionTranslucentBack,
-<a href=#419 id=419 data-nosnippet>419</a>            extrusion_pass::TRANSLUCENT_FRONT =&gt; LayerDrawKind::ExtrusionTranslucentFront,
-<a href=#420 id=420 data-nosnippet>420</a>            <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="kw">crate</span>::render::render_phase::RenderCommandResult::Failure,
-<a href=#421 id=421 data-nosnippet>421</a>        };
-<a href=#422 id=422 data-nosnippet>422</a>        <span class="kw">let _ </span>= RUNS;
-<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">if </span>try_draw_vector_group_with_kind(world, std::slice::from_ref(item), pass, kind) {
-<a href=#424 id=424 data-nosnippet>424</a>            <span class="kw">crate</span>::render::render_phase::RenderCommandResult::Success
-<a href=#425 id=425 data-nosnippet>425</a>        } <span class="kw">else </span>{
-<a href=#426 id=426 data-nosnippet>426</a>            <span class="kw">crate</span>::render::render_phase::RenderCommandResult::Failure
-<a href=#427 id=427 data-nosnippet>427</a>        }
-<a href=#428 id=428 data-nosnippet>428</a>    }
-<a href=#429 id=429 data-nosnippet>429</a>}
-<a href=#430 id=430 data-nosnippet>430</a>
-<a href=#431 id=431 data-nosnippet>431</a><span class="doccomment">/// Draws an extruded bucket into depth only.
-<a href=#432 id=432 data-nosnippet>432</a></span><span class="kw">pub type </span>DrawExtrusionDepth = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::DEPTH }&gt;;
-<a href=#433 id=433 data-nosnippet>433</a><span class="doccomment">/// Draws an extruded bucket where its depth pass left the nearest surface, once per pixel.
-<a href=#434 id=434 data-nosnippet>434</a></span><span class="kw">pub type </span>DrawExtrusionColor = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::COLOR }&gt;;
-<a href=#435 id=435 data-nosnippet>435</a><span class="doccomment">/// Draws an extruded bucket shaded with per-fragment `["elevation"]` stops, once per pixel.
-<a href=#436 id=436 data-nosnippet>436</a></span><span class="kw">pub type </span>DrawExtrusionElevationColor = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::ELEVATION }&gt;;
-<a href=#437 id=437 data-nosnippet>437</a><span class="doccomment">/// Draws an extruded bucket from an image, once per pixel.
-<a href=#438 id=438 data-nosnippet>438</a></span><span class="kw">pub type </span>DrawExtrusionPatternColor = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::PATTERN }, <span class="bool-val">true</span>&gt;;
-<a href=#439 id=439 data-nosnippet>439</a><span class="doccomment">/// Draws the back-facing shell of a translucent 3D volume bucket.
-<a href=#440 id=440 data-nosnippet>440</a></span><span class="kw">pub type </span>DrawExtrusionTranslucentBack = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::TRANSLUCENT_BACK }&gt;;
-<a href=#441 id=441 data-nosnippet>441</a><span class="doccomment">/// Draws the front-facing shell of a translucent 3D volume bucket.
-<a href=#442 id=442 data-nosnippet>442</a></span><span class="kw">pub type </span>DrawExtrusionTranslucentFront =
-<a href=#443 id=443 data-nosnippet>443</a>    DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::TRANSLUCENT_FRONT }&gt;;
+<a href=#325 id=325 data-nosnippet>325</a>        <span class="kw">let </span>translucent_patterns = (<span class="macro">matches!</span>(
+<a href=#326 id=326 data-nosnippet>326</a>            draw_kind,
+<a href=#327 id=327 data-nosnippet>327</a>            LayerDrawKind::ExtrusionTranslucentPatternBack
+<a href=#328 id=328 data-nosnippet>328</a>                | LayerDrawKind::ExtrusionTranslucentPatternFront
+<a href=#329 id=329 data-nosnippet>329</a>        ) || group.iter().any(|i| {
+<a href=#330 id=330 data-nosnippet>330</a>            <span class="macro">matches!</span>(
+<a href=#331 id=331 data-nosnippet>331</a>                i.draw_kind,
+<a href=#332 id=332 data-nosnippet>332</a>                LayerDrawKind::ExtrusionTranslucentPatternBack
+<a href=#333 id=333 data-nosnippet>333</a>                    | LayerDrawKind::ExtrusionTranslucentPatternFront
+<a href=#334 id=334 data-nosnippet>334</a>            )
+<a href=#335 id=335 data-nosnippet>335</a>        }))
+<a href=#336 id=336 data-nosnippet>336</a>        .then(|| resolve_translucent_pattern(refs, res.world))
+<a href=#337 id=337 data-nosnippet>337</a>        .flatten();
+<a href=#338 id=338 data-nosnippet>338</a>        (pipeline, patterns, elevations, translucent_patterns)
+<a href=#339 id=339 data-nosnippet>339</a>    };
+<a href=#340 id=340 data-nosnippet>340</a>    <span class="kw">if </span>forced_kind.is_some() {
+<a href=#341 id=341 data-nosnippet>341</a>        <span class="kw">super</span>::extrusion::draw_extrusion_subchunk(
+<a href=#342 id=342 data-nosnippet>342</a>            res,
+<a href=#343 id=343 data-nosnippet>343</a>            pipeline,
+<a href=#344 id=344 data-nosnippet>344</a>            (patterns, elevations, translucent_patterns),
+<a href=#345 id=345 data-nosnippet>345</a>            group,
+<a href=#346 id=346 data-nosnippet>346</a>            forced_kind,
+<a href=#347 id=347 data-nosnippet>347</a>            state,
+<a href=#348 id=348 data-nosnippet>348</a>            pass,
+<a href=#349 id=349 data-nosnippet>349</a>        );
+<a href=#350 id=350 data-nosnippet>350</a>    } <span class="kw">else </span>{
+<a href=#351 id=351 data-nosnippet>351</a>        <span class="kw">for </span>sub <span class="kw">in </span>group.chunk_by(|a, b| a.draw_kind == b.draw_kind) {
+<a href=#352 id=352 data-nosnippet>352</a>            <span class="kw">super</span>::extrusion::draw_extrusion_subchunk(
+<a href=#353 id=353 data-nosnippet>353</a>                res,
+<a href=#354 id=354 data-nosnippet>354</a>                pipeline,
+<a href=#355 id=355 data-nosnippet>355</a>                (patterns, elevations, translucent_patterns),
+<a href=#356 id=356 data-nosnippet>356</a>                sub,
+<a href=#357 id=357 data-nosnippet>357</a>                <span class="prelude-val">None</span>,
+<a href=#358 id=358 data-nosnippet>358</a>                state,
+<a href=#359 id=359 data-nosnippet>359</a>                pass,
+<a href=#360 id=360 data-nosnippet>360</a>            );
+<a href=#361 id=361 data-nosnippet>361</a>        }
+<a href=#362 id=362 data-nosnippet>362</a>    }
+<a href=#363 id=363 data-nosnippet>363</a>    <span class="bool-val">true
+<a href=#364 id=364 data-nosnippet>364</a></span>}
+<a href=#365 id=365 data-nosnippet>365</a>
+<a href=#366 id=366 data-nosnippet>366</a><span class="kw">fn </span>try_draw_vector_group_inner&lt;<span class="lifetime">'w</span>&gt;(
+<a href=#367 id=367 data-nosnippet>367</a>    world: <span class="kw-2">&amp;</span><span class="lifetime">'w </span>World,
+<a href=#368 id=368 data-nosnippet>368</a>    group: <span class="kw-2">&amp;</span>[LayerItem],
+<a href=#369 id=369 data-nosnippet>369</a>    pass: <span class="kw-2">&amp;mut </span>TrackedRenderPass&lt;<span class="lifetime">'w</span>&gt;,
+<a href=#370 id=370 data-nosnippet>370</a>    draw_kind: LayerDrawKind,
+<a href=#371 id=371 data-nosnippet>371</a>    forced_kind: <span class="prelude-ty">Option</span>&lt;LayerDrawKind&gt;,
+<a href=#372 id=372 data-nosnippet>372</a>) -&gt; bool {
+<a href=#373 id=373 data-nosnippet>373</a>    <span class="kw">let </span>(<span class="prelude-val">Some</span>(projection_resources), <span class="prelude-val">Some</span>(buffer_pool), <span class="prelude-val">Some</span>(tile_view_pattern)) = ({
+<a href=#374 id=374 data-nosnippet>374</a>        <span class="kw">let </span>refs = pass.as_ref().as_ref();
+<a href=#375 id=375 data-nosnippet>375</a>        (
+<a href=#376 id=376 data-nosnippet>376</a>            PassFrameRefs::resolve_projection(refs, world),
+<a href=#377 id=377 data-nosnippet>377</a>            resolve_vector_pool(refs, world),
+<a href=#378 id=378 data-nosnippet>378</a>            PassFrameRefs::resolve_tile_view_pattern(refs, world),
+<a href=#379 id=379 data-nosnippet>379</a>        )
+<a href=#380 id=380 data-nosnippet>380</a>    }) <span class="kw">else </span>{
+<a href=#381 id=381 data-nosnippet>381</a>        <span class="kw">return </span>forced_kind.is_none();
+<a href=#382 id=382 data-nosnippet>382</a>    };
+<a href=#383 id=383 data-nosnippet>383</a>    <span class="kw">let </span>res = VectorGroupResources {
+<a href=#384 id=384 data-nosnippet>384</a>        world,
+<a href=#385 id=385 data-nosnippet>385</a>        projection_resources,
+<a href=#386 id=386 data-nosnippet>386</a>        buffer_pool,
+<a href=#387 id=387 data-nosnippet>387</a>        tile_view_pattern,
+<a href=#388 id=388 data-nosnippet>388</a>        whole: pass.base_vertex(world),
+<a href=#389 id=389 data-nosnippet>389</a>    };
+<a href=#390 id=390 data-nosnippet>390</a>    <span class="kw">let </span><span class="kw-2">mut </span>state = VectorGroupState::default();
+<a href=#391 id=391 data-nosnippet>391</a>    <span class="kw">let </span>ok = <span class="kw">match </span>draw_kind {
+<a href=#392 id=392 data-nosnippet>392</a>        LayerDrawKind::VectorFill =&gt; {
+<a href=#393 id=393 data-nosnippet>393</a>            <span class="kw">let </span>p = resolve_vector_pipeline(pass.as_ref().as_ref(), world);
+<a href=#394 id=394 data-nosnippet>394</a>            p.map(|p| draw_fill_group(<span class="kw-2">&amp;</span>res, p, group, <span class="kw-2">&amp;mut </span>state, pass))
+<a href=#395 id=395 data-nosnippet>395</a>                .is_some()
+<a href=#396 id=396 data-nosnippet>396</a>        }
+<a href=#397 id=397 data-nosnippet>397</a>        LayerDrawKind::VectorLine =&gt; dispatch_line_group(<span class="kw-2">&amp;</span>res, group, <span class="kw-2">&amp;mut </span>state, pass),
+<a href=#398 id=398 data-nosnippet>398</a>        LayerDrawKind::VectorCircle =&gt; {
+<a href=#399 id=399 data-nosnippet>399</a>            <span class="kw">let </span>p = resolve_circle_pipeline(pass.as_ref().as_ref(), world);
+<a href=#400 id=400 data-nosnippet>400</a>            p.map(|p| draw_circle_group(<span class="kw-2">&amp;</span>res, p, group, <span class="kw-2">&amp;mut </span>state, pass))
+<a href=#401 id=401 data-nosnippet>401</a>                .is_some()
+<a href=#402 id=402 data-nosnippet>402</a>        }
+<a href=#403 id=403 data-nosnippet>403</a>        LayerDrawKind::VectorPattern =&gt; {
+<a href=#404 id=404 data-nosnippet>404</a>            <span class="kw">let </span>p = resolve_pattern_resources(pass.as_ref().as_ref(), world);
+<a href=#405 id=405 data-nosnippet>405</a>            p.map(|p| draw_pattern_group(<span class="kw-2">&amp;</span>res, p, group, <span class="kw-2">&amp;mut </span>state, pass))
+<a href=#406 id=406 data-nosnippet>406</a>                .is_some()
+<a href=#407 id=407 data-nosnippet>407</a>        }
+<a href=#408 id=408 data-nosnippet>408</a>        LayerDrawKind::Raster =&gt; <span class="kw">return </span><span class="bool-val">false</span>,
+<a href=#409 id=409 data-nosnippet>409</a>        <span class="kw">_ </span>=&gt; dispatch_extrusion_group(<span class="kw-2">&amp;</span>res, group, (draw_kind, forced_kind), <span class="kw-2">&amp;mut </span>state, pass),
+<a href=#410 id=410 data-nosnippet>410</a>    };
+<a href=#411 id=411 data-nosnippet>411</a>    ok || forced_kind.is_none()
+<a href=#412 id=412 data-nosnippet>412</a>}
+<a href=#413 id=413 data-nosnippet>413</a>
+<a href=#414 id=414 data-nosnippet>414</a><span class="doccomment">/// Fused command binding the extrusion pipeline and drawing the extruded bucket in one query and
+<a href=#415 id=415 data-nosnippet>415</a>/// entry lookup.
+<a href=#416 id=416 data-nosnippet>416</a></span><span class="kw">pub struct </span>DrawExtrusion&lt;<span class="kw">const </span>PASS: u8, <span class="kw">const </span>RUNS: bool = <span class="bool-val">false</span>&gt;;
+<a href=#417 id=417 data-nosnippet>417</a><span class="kw">impl</span>&lt;<span class="kw">const </span>PASS: u8, <span class="kw">const </span>RUNS: bool&gt; <span class="kw">crate</span>::render::render_phase::RenderCommand&lt;LayerItem&gt;
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="kw">for </span>DrawExtrusion&lt;PASS, RUNS&gt;
+<a href=#419 id=419 data-nosnippet>419</a>{
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">fn </span>render&lt;<span class="lifetime">'w</span>&gt;(
+<a href=#421 id=421 data-nosnippet>421</a>        world: <span class="kw-2">&amp;</span><span class="lifetime">'w </span>World,
+<a href=#422 id=422 data-nosnippet>422</a>        item: <span class="kw-2">&amp;</span>LayerItem,
+<a href=#423 id=423 data-nosnippet>423</a>        pass: <span class="kw-2">&amp;mut </span>TrackedRenderPass&lt;<span class="lifetime">'w</span>&gt;,
+<a href=#424 id=424 data-nosnippet>424</a>    ) -&gt; <span class="kw">crate</span>::render::render_phase::RenderCommandResult {
+<a href=#425 id=425 data-nosnippet>425</a>        <span class="kw">use </span><span class="kw">super</span>::extrusion_pass;
+<a href=#426 id=426 data-nosnippet>426</a>        <span class="kw">let </span>kind = <span class="kw">match </span>PASS {
+<a href=#427 id=427 data-nosnippet>427</a>            extrusion_pass::DEPTH =&gt; LayerDrawKind::ExtrusionDepth,
+<a href=#428 id=428 data-nosnippet>428</a>            extrusion_pass::COLOR =&gt; LayerDrawKind::ExtrusionColor,
+<a href=#429 id=429 data-nosnippet>429</a>            extrusion_pass::ELEVATION =&gt; LayerDrawKind::ExtrusionElevationColor,
+<a href=#430 id=430 data-nosnippet>430</a>            extrusion_pass::PATTERN =&gt; LayerDrawKind::ExtrusionPatternColor,
+<a href=#431 id=431 data-nosnippet>431</a>            extrusion_pass::TRANSLUCENT_BACK =&gt; LayerDrawKind::ExtrusionTranslucentBack,
+<a href=#432 id=432 data-nosnippet>432</a>            extrusion_pass::TRANSLUCENT_FRONT =&gt; LayerDrawKind::ExtrusionTranslucentFront,
+<a href=#433 id=433 data-nosnippet>433</a>            extrusion_pass::TRANSLUCENT_PATTERN_BACK =&gt; {
+<a href=#434 id=434 data-nosnippet>434</a>                LayerDrawKind::ExtrusionTranslucentPatternBack
+<a href=#435 id=435 data-nosnippet>435</a>            }
+<a href=#436 id=436 data-nosnippet>436</a>            extrusion_pass::TRANSLUCENT_PATTERN_FRONT =&gt; {
+<a href=#437 id=437 data-nosnippet>437</a>                LayerDrawKind::ExtrusionTranslucentPatternFront
+<a href=#438 id=438 data-nosnippet>438</a>            }
+<a href=#439 id=439 data-nosnippet>439</a>            <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="kw">crate</span>::render::render_phase::RenderCommandResult::Failure,
+<a href=#440 id=440 data-nosnippet>440</a>        };
+<a href=#441 id=441 data-nosnippet>441</a>        <span class="kw">let _ </span>= RUNS;
+<a href=#442 id=442 data-nosnippet>442</a>        <span class="kw">if </span>try_draw_vector_group_with_kind(world, std::slice::from_ref(item), pass, kind) {
+<a href=#443 id=443 data-nosnippet>443</a>            <span class="kw">crate</span>::render::render_phase::RenderCommandResult::Success
+<a href=#444 id=444 data-nosnippet>444</a>        } <span class="kw">else </span>{
+<a href=#445 id=445 data-nosnippet>445</a>            <span class="kw">crate</span>::render::render_phase::RenderCommandResult::Failure
+<a href=#446 id=446 data-nosnippet>446</a>        }
+<a href=#447 id=447 data-nosnippet>447</a>    }
+<a href=#448 id=448 data-nosnippet>448</a>}
+<a href=#449 id=449 data-nosnippet>449</a>
+<a href=#450 id=450 data-nosnippet>450</a><span class="doccomment">/// Draws an extruded bucket into depth only.
+<a href=#451 id=451 data-nosnippet>451</a></span><span class="kw">pub type </span>DrawExtrusionDepth = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::DEPTH }&gt;;
+<a href=#452 id=452 data-nosnippet>452</a><span class="doccomment">/// Draws an extruded bucket where its depth pass left the nearest surface, once per pixel.
+<a href=#453 id=453 data-nosnippet>453</a></span><span class="kw">pub type </span>DrawExtrusionColor = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::COLOR }&gt;;
+<a href=#454 id=454 data-nosnippet>454</a><span class="doccomment">/// Draws an extruded bucket shaded with per-fragment `["elevation"]` stops, once per pixel.
+<a href=#455 id=455 data-nosnippet>455</a></span><span class="kw">pub type </span>DrawExtrusionElevationColor = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::ELEVATION }&gt;;
+<a href=#456 id=456 data-nosnippet>456</a><span class="doccomment">/// Draws an extruded bucket from an image, once per pixel.
+<a href=#457 id=457 data-nosnippet>457</a></span><span class="kw">pub type </span>DrawExtrusionPatternColor = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::PATTERN }, <span class="bool-val">true</span>&gt;;
+<a href=#458 id=458 data-nosnippet>458</a><span class="doccomment">/// Draws the back-facing shell of a translucent 3D volume bucket.
+<a href=#459 id=459 data-nosnippet>459</a></span><span class="kw">pub type </span>DrawExtrusionTranslucentBack = DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::TRANSLUCENT_BACK }&gt;;
+<a href=#460 id=460 data-nosnippet>460</a><span class="doccomment">/// Draws the front-facing shell of a translucent 3D volume bucket.
+<a href=#461 id=461 data-nosnippet>461</a></span><span class="kw">pub type </span>DrawExtrusionTranslucentFront =
+<a href=#462 id=462 data-nosnippet>462</a>    DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::TRANSLUCENT_FRONT }&gt;;
+<a href=#463 id=463 data-nosnippet>463</a><span class="doccomment">/// Draws the back-facing shell of a patterned translucent 3D volume bucket.
+<a href=#464 id=464 data-nosnippet>464</a></span><span class="kw">pub type </span>DrawExtrusionTranslucentPatternBack =
+<a href=#465 id=465 data-nosnippet>465</a>    DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::TRANSLUCENT_PATTERN_BACK }&gt;;
+<a href=#466 id=466 data-nosnippet>466</a><span class="doccomment">/// Draws the front-facing shell of a patterned translucent 3D volume bucket.
+<a href=#467 id=467 data-nosnippet>467</a></span><span class="kw">pub type </span>DrawExtrusionTranslucentPatternFront =
+<a href=#468 id=468 data-nosnippet>468</a>    DrawExtrusion&lt;{ <span class="kw">super</span>::extrusion_pass::TRANSLUCENT_PATTERN_FRONT }&gt;;
 </code></pre></div></section></main></body></html>
