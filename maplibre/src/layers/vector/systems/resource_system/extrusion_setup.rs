@@ -79,23 +79,21 @@ impl PipelineSetup<'_> {
                 pass_op: wgpu::StencilOperation::Invert,
             };
             match pass {
-                Depth
-                | TranslucentBack
-                | TranslucentFront
-                | TranslucentPatternBack
-                | TranslucentPatternFront => {}
-                Color | ElevationColor | PatternColor => state.stencil.front = marked,
+                Depth | TranslucentBack | TranslucentFront | TranslucentPatternBack => {}
+                Color | ElevationColor | PatternColor | TranslucentPatternFront => {
+                    state.stencil.front = marked
+                }
             }
             state.stencil.back = state.stencil.front;
-            if matches!(pass, Color | ElevationColor | PatternColor) {
+            if matches!(
+                pass,
+                Color | ElevationColor | PatternColor | TranslucentPatternFront
+            ) {
                 state.stencil.read_mask = STENCIL_MARK;
                 state.stencil.write_mask = STENCIL_MARK;
             } else if matches!(
                 pass,
-                TranslucentBack
-                    | TranslucentFront
-                    | TranslucentPatternBack
-                    | TranslucentPatternFront
+                TranslucentBack | TranslucentFront | TranslucentPatternBack
             ) {
                 state.stencil.read_mask = 0;
                 state.stencil.write_mask = 0;

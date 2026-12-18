@@ -82,7 +82,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
         if vectors_disabled && symbols_disabled {
             return Ok(());
         }
-        let rapid_zoom = velocity::record_zoom_step(world, view_state);
+        let motion = velocity::record_motion_step(world, view_state);
         let pixel_ratio = display_pixel_ratio(world, renderer, view_state);
         let multi = world
             .resources
@@ -215,6 +215,9 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
             self.requested.clear();
             let mut budget =
                 vector_request_budget(world, draped || style.cached_has_raster_layer());
+            if motion.rapid_tilt && multi.is_none() {
+                budget = budget.min(4);
+            }
 
             let overview = draped.then_some(crate::coords::WorldTileCoords {
                 x: 0,
@@ -257,15 +260,15 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
             let mut deferred = false;
             let mut deferred_overscaled = false;
             let mut issued_any = false;
-            let defer_overscaled_motion = rapid_zoom && multi.is_none();
+            let defer_overscaled_motion = motion.any_rapid() && multi.is_none();
             let mut frame_style = FrameStyle::new(style);
             for coords in overview
                 .into_iter()
                 .chain(drapes.iter().copied())
                 .chain(coarse_fallbacks)
                 .chain(view_tiles.iter().copied().filter(|_| needs_view_tiles))
-                .chain(prefetch.iter().copied())
-                .chain(lookahead_fallbacks)
+                .chain(prefetch.iter().copied().filter(|_| !motion.rapid_tilt))
+                .chain(lookahead_fallbacks.into_iter().filter(|_| !motion.rapid_tilt))
             {
                 // Past the deepest source zoom the ancestor tile is fetched once and the view
                 // pattern scales it into every descendant in view; a source that ends sooner
@@ -357,7 +360,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 }
             }
             crate::io::tile_backpressure::set_vector_deferred(world, deferred);
-            if deferred_overscaled {
+            if deferred_overscaled || (deferred && motion.rapid_tilt) {
                 crate::render::frame_signals::keep_animating(world);
             }
             if let Some(multi) = &multi {

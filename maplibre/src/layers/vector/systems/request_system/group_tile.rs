@@ -54,7 +54,7 @@ pub(super) async fn fetch_raw_group_tile<H: HttpClient>(
 ) -> Result<RawGroupTile, SourceFetchError> {
     let source_tile = group.source_tile(coords);
     if let SourceType::GeoJson(geojson) = &group.source {
-        return fetch_geojson_group_tile(client, source_tile, geojson).await;
+        return fetch_geojson_group_tile(client, coords, source_tile, geojson).await;
     }
     let Some(url) = group.source.format(&source_tile) else {
         let bytes = client.fetch(&source_tile, &group.source).await?;
@@ -81,6 +81,7 @@ pub(super) async fn fetch_raw_group_tile<H: HttpClient>(
 
 async fn fetch_geojson_group_tile<H: HttpClient>(
     client: &SourceClient<H>,
+    coords: WorldTileCoords,
     source_tile: WorldTileCoords,
     geojson: &crate::io::source_type::GeoJsonTileSource,
 ) -> Result<RawGroupTile, SourceFetchError> {
@@ -94,17 +95,45 @@ async fn fetch_geojson_group_tile<H: HttpClient>(
         )
         .await
         .map_err(|failure| fetch_failure(failure, &geojson.name))?;
+        if index.is_empty() {
+            return Err(SourceFetchError::not_found(&geojson.name));
+        }
+        if source_tile != coords {
+            let key = format!(
+                "geojson_tile:{}:{}:{source_tile}",
+                geojson.name, geojson.source.generation
+            );
+            let cached: Arc<CachedOverscaledTile> = client
+                .assets()
+                .load(key.clone(), || async {
+                    let Some(bytes) = index.tile_if_non_empty(source_tile) else {
+                        return Err(AssetFailure::NotFound);
+                    };
+                    let (packed, compressed) = LazyMvtIndex::pack_vec(bytes);
+                    let stored_bytes = packed.len();
+                    Ok((CachedOverscaledTile { packed, compressed }, stored_bytes))
+                })
+                .await
+                .map_err(|failure| fetch_failure(failure, &key))?;
+            return Ok(RawGroupTile {
+                source_tile,
+                payload: RawPayload::Cached { cached, url: key },
+            });
+        }
+        let Some(bytes) = index.tile_if_non_empty(source_tile) else {
+            return Err(SourceFetchError::not_found(&geojson.name));
+        };
         Ok(RawGroupTile {
             source_tile,
             payload: RawPayload::Owned {
-                bytes: index.tile(source_tile),
+                bytes,
                 label: format!("geojson tile {}", geojson.name),
             },
         })
     }
     #[cfg(not(feature = "geojson"))]
     {
-        let _ = (client, source_tile);
+        let _ = (client, coords, source_tile);
         Err(fetch_failure(
             AssetFailure::Terminal(format!(
                 "geojson source {} requires the `geojson` Cargo feature",

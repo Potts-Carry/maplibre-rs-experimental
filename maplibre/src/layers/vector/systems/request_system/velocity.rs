@@ -13,20 +13,48 @@ struct FallbackMotionTracker {
     anchor_zoom: f64,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct MotionState {
+    pub(super) rapid_zoom: bool,
+    pub(super) rapid_tilt: bool,
+}
+
+impl MotionState {
+    #[inline]
+    pub(super) fn any_rapid(self) -> bool {
+        self.rapid_zoom || self.rapid_tilt
+    }
+}
+
 #[derive(Default)]
 struct ZoomMotionTracker {
     prev_zoom: Option<f64>,
+    prev_pitch_rad: Option<f64>,
+}
+
+/// Returns rapid zoom (`|Δz| > 0.08`) and rapid tilt (`|Δpitch| > ~1.4°`) flags since last frame.
+pub(super) fn record_motion_step(world: &mut World, view_state: &ViewState) -> MotionState {
+    let zoom = view_state.zoom().value();
+    let pitch = view_state.camera().get_pitch().0;
+    let tracker = world.resources.get_or_init_mut::<ZoomMotionTracker>();
+    let rapid_zoom = tracker
+        .prev_zoom
+        .is_some_and(|prev| (zoom - prev).abs() > 0.08);
+    let rapid_tilt = tracker
+        .prev_pitch_rad
+        .is_some_and(|prev| (pitch - prev).abs() > 0.025);
+    tracker.prev_zoom = Some(zoom);
+    tracker.prev_pitch_rad = Some(pitch);
+    MotionState {
+        rapid_zoom,
+        rapid_tilt,
+    }
 }
 
 /// Returns `true` when camera zoom changed rapidly (`|Δz| > 0.08`) since the previous frame.
+#[cfg(test)]
 pub(super) fn record_zoom_step(world: &mut World, view_state: &ViewState) -> bool {
-    let zoom = view_state.zoom().value();
-    let tracker = world.resources.get_or_init_mut::<ZoomMotionTracker>();
-    let rapid = tracker
-        .prev_zoom
-        .is_some_and(|prev| (zoom - prev).abs() > 0.08);
-    tracker.prev_zoom = Some(zoom);
-    rapid
+    record_motion_step(world, view_state).rapid_zoom
 }
 
 fn wrapped_norm_distance(a: [f64; 2], b: [f64; 2]) -> f64 {
@@ -124,5 +152,24 @@ mod tests {
         let stopped = view_at(139.7500, 14.0);
         let _ = should_request_coarse_fallback(&mut world, &stopped, false);
         assert!(!should_request_coarse_fallback(&mut world, &stopped, false));
+    }
+
+    #[test]
+    fn rapid_tilt_detects_fast_pitch_sweep_and_clears_on_settle() {
+        let mut world = World::default();
+        let at_pitch = |deg: f64| {
+            let zoom = Zoom::new(11.0);
+            ViewState::new(
+                PhysicalSize::new(800, 600).expect("valid"),
+                WorldCoords::from_lat_lon(LatLon::new(40.7, -74.0), zoom),
+                zoom,
+                cgmath::Deg(deg),
+                cgmath::Deg(45.0),
+            )
+        };
+        assert!(!super::record_motion_step(&mut world, &at_pitch(10.0)).rapid_tilt);
+        assert!(!super::record_motion_step(&mut world, &at_pitch(10.5)).rapid_tilt);
+        assert!(super::record_motion_step(&mut world, &at_pitch(15.0)).rapid_tilt);
+        assert!(!super::record_motion_step(&mut world, &at_pitch(15.0)).rapid_tilt);
     }
 }

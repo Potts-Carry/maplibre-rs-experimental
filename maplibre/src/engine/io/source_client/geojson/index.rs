@@ -267,9 +267,9 @@ impl GeoJsonIndex {
         self.features.len()
     }
 
-    /// Whether the document held no drawable feature.
+    /// Whether the document held no drawable or clustered feature.
     pub fn is_empty(&self) -> bool {
-        self.features.is_empty()
+        self.features.is_empty() && self.clustered.is_none()
     }
 
     /// Memory the index holds, for the shared cache's byte budget.
@@ -346,81 +346,12 @@ impl GeoJsonIndex {
 
     /// Vector tile bytes with the features that touch `coords`, in document order.
     pub fn tile(&self, coords: WorldTileCoords) -> Vec<u8> {
-        let zoom = u32::from(u8::from(coords.z));
-        let TileWindow {
-            tiles,
-            west,
-            north,
-            bounds,
-        } = TileWindow::of(coords);
-        let window = AABB::from_corners([bounds[0], bounds[1]], [bounds[2], bounds[3]]);
-        let mut hits: Vec<u32> = self
-            .tree
-            .locate_in_envelope_intersecting(&window)
-            .map(|entry| entry.feature)
-            .collect();
-        hits.sort_unstable();
-        let mut encoder = TileEncoder::default();
-        let to_tile = |point: &Point| -> (i32, i32) {
-            (
-                ((point[0] - west) * tiles * f64::from(EXTENT)).round() as i32,
-                ((point[1] - north) * tiles * f64::from(EXTENT)).round() as i32,
-            )
-        };
-        let sq_tol = simplify::squared_world_tolerance(self.tolerance, zoom);
-        for index in hits {
-            let Some(feature) = self.features.get(index as usize) else {
-                continue;
-            };
-            if self.line_metrics && feature.is_line_string {
-                for (line_idx, line) in feature.geometry.lines.iter().enumerate() {
-                    let line_weights = feature
-                        .weights
-                        .lines
-                        .get(line_idx)
-                        .map_or(&[][..], Vec::as_slice);
-                    let simplified = simplify::filter_by_importance(line, line_weights, sq_tol);
-                    for run in line_metrics::clip_line_with_metrics(&simplified, bounds) {
-                        encoder.metric_line(
-                            feature,
-                            &run.points,
-                            run.start_fraction,
-                            run.end_fraction,
-                            &to_tile,
-                        );
-                    }
-                }
-            } else {
-                let clipped = feature
-                    .geometry
-                    .simplified_within(&feature.weights, sq_tol, bounds);
-                encoder.feature(feature, &clipped, &to_tile);
+        self.tile_if_non_empty(coords).unwrap_or_else(|| {
+            Tile {
+                layers: vec![TileEncoder::default().finish()],
             }
-        }
-        if let Some((points, clusters)) = &self.clustered {
-            for item in clusters.within(zoom.min(24) as u8, bounds) {
-                let Some(feature) = (match item {
-                    Clustered::Point(index, _) => points.get(index).cloned(),
-                    Clustered::Cluster(position, id, properties) => Some(IndexedFeature {
-                        id: Some(id),
-                        geometry: Geometry {
-                            points: vec![position],
-                            ..Geometry::default()
-                        },
-                        weights: simplify::GeometryWeights::default(),
-                        is_line_string: false,
-                        properties,
-                    }),
-                }) else {
-                    continue;
-                };
-                encoder.feature(&feature, &feature.geometry, &to_tile);
-            }
-        }
-        Tile {
-            layers: vec![encoder.finish()],
-        }
-        .encode_to_vec()
+            .encode_to_vec()
+        })
     }
 }
 
@@ -476,6 +407,7 @@ mod encode;
 mod line_metrics;
 mod read;
 mod simplify;
+mod tiling;
 use coverage::TileWindow;
 use encode::TileEncoder;
 use read::{bounds_of, coordinate_count, read_geometry};

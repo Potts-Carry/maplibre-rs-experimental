@@ -12,6 +12,7 @@ use crate::{
 
 mod rule;
 
+use super::atomic_cover::{AtomicSiblingWait, UnmaskedCover};
 use self::rule::CompiledLayerRule;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -66,6 +67,7 @@ struct StyleSetsMut<'a> {
     zero_opacity_layers: &'a mut FxHashSet<StyleLayerId>,
     drapeable_layers: &'a mut FxHashSet<StyleLayerId>,
     extrusion_handoff_fill_layers: &'a mut FxHashSet<StyleLayerId>,
+    geojson_atomic_layers: &'a mut FxHashSet<StyleLayerId>,
     source_maxzoom_by_layer: &'a mut FxHashMap<StyleLayerId, u8>,
     has_visible_heatmap: &'a mut bool,
 }
@@ -151,6 +153,7 @@ impl CompiledStyleRules {
                 rule.is_translucent_pattern_extrusion,
                 rule.is_unclipped_fine_first,
                 rule.is_overlay_line,
+                rule.is_geojson,
                 rule.source_maxzoom,
             )
                 .hash(&mut hasher);
@@ -178,6 +181,7 @@ impl CompiledStyleRules {
         sets.zero_opacity_layers.clear();
         sets.drapeable_layers.clear();
         sets.extrusion_handoff_fill_layers.clear();
+        sets.geojson_atomic_layers.clear();
         sets.source_maxzoom_by_layer.clear();
         *sets.has_visible_heatmap = false;
         for (rule, has_per_feature) in &self.rules {
@@ -217,6 +221,9 @@ impl CompiledStyleRules {
             if handoff_active && rule.is_extrusion_handoff_base {
                 sets.extrusion_handoff_fill_layers.insert(rule.id);
             }
+            if rule.is_geojson && (rule.is_unclipped_3d || rule.is_overlay_line) {
+                sets.geojson_atomic_layers.insert(rule.id);
+            }
             if rule.is_heatmap && rule.is_visible_at(style_zoom) {
                 *sets.has_visible_heatmap = true;
             }
@@ -242,75 +249,6 @@ impl CompiledStyleRules {
     }
 }
 
-pub(super) fn admit_overlay_line(
-    queued: &mut FxHashSet<(
-        i32,
-        crate::coords::WorldTileCoords,
-        Option<crate::coords::WorldTileCoords>,
-        u32,
-    )>,
-    wrap: i32,
-    coords: crate::coords::WorldTileCoords,
-    within: Option<crate::coords::WorldTileCoords>,
-    layer_index: u32,
-) -> bool {
-    queued.insert((wrap, coords, within, layer_index))
-}
-
-// A 4096-unit tile on a 512-pixel grid has a half-pixel step at two
-// additional zooms. Larger gaps can turn curved walls into staircases.
-const MAX_SHARED_OVERSCALE: u8 = 2;
-
-type ShapeKey = (i32, crate::coords::WorldTileCoords, u32);
-
-/// Unmasked faces cannot blend twice over one another. Keep a local parent
-/// while its children are incomplete, but never let a distant fallback
-/// replace a detailed rim or volume across the view.
-#[derive(Default)]
-pub(super) struct UnmaskedCover {
-    active: FxHashSet<ShapeKey>,
-    coarse: FxHashSet<ShapeKey>,
-}
-
-impl UnmaskedCover {
-    pub(super) fn clear(&mut self) {
-        self.active.clear();
-        self.coarse.clear();
-    }
-
-    pub(super) fn add(&mut self, key: ShapeKey) {
-        if !self.active.insert(key) {
-            return;
-        }
-        let (wrap, mut tile, layer) = key;
-        let min = u8::from(tile.z).saturating_sub(MAX_SHARED_OVERSCALE);
-        while let Some(parent) = tile.get_parent() {
-            if u8::from(parent.z) < min && !self.coarse.insert((wrap, parent, layer)) {
-                break;
-            }
-            tile = parent;
-        }
-    }
-
-    pub(super) fn draws(&self, key: ShapeKey) -> bool {
-        if self.coarse.contains(&key) {
-            return false;
-        }
-        let (wrap, mut tile, layer) = key;
-        for _ in 0..MAX_SHARED_OVERSCALE {
-            let Some(parent) = tile.get_parent() else {
-                break;
-            };
-            let ancestor = (wrap, parent, layer);
-            if self.active.contains(&ancestor) && !self.coarse.contains(&ancestor) {
-                return false;
-            }
-            tile = parent;
-        }
-        true
-    }
-}
-
 #[derive(Default)]
 pub(super) struct VectorQueueScratch {
     compiled: CompiledStyleRules,
@@ -330,9 +268,11 @@ pub(super) struct VectorQueueScratch {
     pub(super) zero_opacity_layers: FxHashSet<StyleLayerId>,
     pub(super) drapeable_layers: FxHashSet<StyleLayerId>,
     pub(super) extrusion_handoff_fill_layers: FxHashSet<StyleLayerId>,
+    pub(super) geojson_atomic_layers: FxHashSet<StyleLayerId>,
     pub(super) source_maxzoom_by_layer: FxHashMap<StyleLayerId, u8>,
     pub(super) has_visible_heatmap: bool,
     pub(super) cover_3d: UnmaskedCover,
+    pub(super) atomic_siblings: AtomicSiblingWait,
     pub(super) queued_unclipped_3d: FxHashSet<(i32, crate::coords::WorldTileCoords, u32)>,
     pub(super) queued_overlay_lines: FxHashSet<(
         i32,
@@ -343,6 +283,7 @@ pub(super) struct VectorQueueScratch {
     pub(super) extrusion_colors: Vec<LayerItem>,
     pub(super) extrusion_clears: Vec<LayerItem>,
     pub(super) translucent_fronts: Vec<LayerItem>,
+    pub(super) translucent_clears: Vec<LayerItem>,
     cached_phases: Option<CachedVectorPhases>,
 }
 
@@ -419,6 +360,7 @@ impl VectorQueueScratch {
                 zero_opacity_layers: &mut self.zero_opacity_layers,
                 drapeable_layers: &mut self.drapeable_layers,
                 extrusion_handoff_fill_layers: &mut self.extrusion_handoff_fill_layers,
+                geojson_atomic_layers: &mut self.geojson_atomic_layers,
                 source_maxzoom_by_layer: &mut self.source_maxzoom_by_layer,
                 has_visible_heatmap: &mut self.has_visible_heatmap,
             },

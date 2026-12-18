@@ -195,3 +195,32 @@ async fn a_source_sent_to_a_worker_as_a_message_keeps_its_generation_and_shares_
         "the document is fetched once"
     );
 }
+
+#[test]
+fn geojson_tile_if_non_empty_skips_empty_sources_and_non_intersecting_tiles() {
+    use crate::{
+        coords::{WorldTileCoords, ZoomLevel},
+        io::source_client::geojson::index::GeoJsonIndex,
+    };
+    let empty_src: GeoJsonSource =
+        serde_json::from_value(json!({"data": {"type": "FeatureCollection", "features": []}}))
+            .expect("empty source");
+    let empty_idx = GeoJsonIndex::from_value(&json!({"type": "FeatureCollection", "features": []}), &empty_src)
+        .expect("index");
+    assert!(empty_idx.is_empty());
+    assert!(empty_idx
+        .tile_if_non_empty(WorldTileCoords::from((0, 0, ZoomLevel::new(0))))
+        .is_none());
+
+    let pt_doc = json!({"type": "Point", "coordinates": [-74.0, 40.7]});
+    let pt_src: GeoJsonSource = serde_json::from_value(json!({"data": pt_doc})).expect("pt source");
+    let pt_idx = GeoJsonIndex::from_value(&pt_doc, &pt_src).expect("index");
+    assert!(!pt_idx.is_empty());
+    // NYC (lat ~40.7, lon ~-74.0) at z=4 falls near (4, 6), NOT (0, 0) (Pacific/Alaska).
+    assert!(pt_idx
+        .tile_if_non_empty(WorldTileCoords::from((0, 0, ZoomLevel::new(4))))
+        .is_none());
+    assert!(pt_idx
+        .tile_if_non_empty(WorldTileCoords::from((4, 6, ZoomLevel::new(4))))
+        .is_some());
+}

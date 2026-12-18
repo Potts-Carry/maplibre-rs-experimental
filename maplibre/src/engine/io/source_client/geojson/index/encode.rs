@@ -22,6 +22,10 @@ pub(super) struct TileEncoder {
 }
 
 impl TileEncoder {
+    pub(super) fn is_empty(&self) -> bool {
+        self.features.is_empty()
+    }
+
     fn key(&mut self, name: &str) -> u32 {
         if let Some(index) = self.key_index.get(name) {
             return *index;

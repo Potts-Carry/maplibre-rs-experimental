@@ -294,6 +294,9 @@ fn translucent_pattern_shell_coords(
     if tpat.flags.y <= 0.5 {
         return vec3<f32>(0.0);
     }
+    if shell < 1.0 {
+        return vec3<f32>(0.0, 0.0, 5.0);
+    }
     let cells_u = tpat.wall_coords.x;
     let u = select(
         0.5,

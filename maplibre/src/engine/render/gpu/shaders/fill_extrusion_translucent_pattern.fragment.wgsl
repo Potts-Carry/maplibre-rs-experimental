@@ -191,8 +191,12 @@ fn main(
         out_color = shade_face_pattern(lit, true, v_shell.xy, pixel);
     } else if v_shell.z >= 1.5 && v_shell.z < 2.5 {
         out_color = shade_face_pattern(lit, false, v_shell.xy, pixel);
-    } else if v_shell.z >= 2.5 && v_shell.z < 4.5 {
-        out_color = lit * select(0.14, 0.32, v_shell.z < 3.5);
+    } else if v_shell.z >= 2.5 && v_shell.z < 3.5 {
+        out_color = lit * 0.32;
+    } else if v_shell.z >= 3.5 && v_shell.z < 4.5 {
+        out_color = lit * 0.14;
+    } else if v_shell.z >= 4.5 {
+        out_color = lit * 0.22;
     }
     if horizon_distance < 0.0 {
         discard;

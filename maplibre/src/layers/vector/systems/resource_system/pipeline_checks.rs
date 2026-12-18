@@ -87,7 +87,9 @@ fn is_extrusion_complete(world: &World, flags: &PreparedFlags, uses_globe: bool)
         && matches!(
             world.resources.get::<Eventually<ExtrusionPipeline>>(),
             Some(Initialized(ep))
-                if (!flags.needs_extrusion_opaque || ep.clear_mark.is_some())
+                if (!(flags.needs_extrusion_opaque
+                    || flags.needs_extrusion_translucent_pattern)
+                    || ep.clear_mark.is_some())
                     && ep.for_globe(uses_globe).is_some_and(|mode| {
                         (!flags.needs_extrusion_opaque
                             || (mode.depth.is_some()
@@ -162,7 +164,8 @@ pub(super) fn resolve_extrusion_needs(
         compact_translucent: flags.needs_extrusion_translucent && has_compact,
         standard_translucent_pattern: flags.needs_extrusion_translucent_pattern && has_standard,
         compact_translucent_pattern: flags.needs_extrusion_translucent_pattern && has_compact,
-        clear_mark: flags.needs_extrusion_opaque && (has_compact || has_standard),
+        clear_mark: (flags.needs_extrusion_opaque || flags.needs_extrusion_translucent_pattern)
+            && (has_compact || has_standard),
     }
 }
 

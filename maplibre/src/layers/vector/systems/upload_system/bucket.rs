@@ -74,6 +74,43 @@ pub(super) struct BucketUploadScratch<'a> {
     pub dyn_points: &'a mut DynPoints,
 }
 
+pub(super) fn is_atomic_airspace_or_overlay_layer(style_layer: &StyleLayer) -> bool {
+    matches!(
+        &style_layer.paint,
+        Some(crate::style::layer::LayerPaint::FillExtrusion(p)) if p.fill_extrusion_translucent == Some(true)
+    ) || matches!(
+        crate::vector::structures::kind(style_layer),
+        Some(
+            crate::vector::structures::StructureKind::ElevatedLine
+                | crate::vector::structures::StructureKind::Overlay
+        )
+    )
+}
+
+pub(super) fn find_tile_bucket<'a>(
+    layers: &'a crate::vector::VectorLayerBucketComponent,
+    pending: &'a crate::vector::content::LayerReplacements,
+    style_layer_id: &str,
+) -> Option<(Option<usize>, &'a AvailableVectorLayerBucket)> {
+    let replacement = pending
+        .vector
+        .iter()
+        .position(|layer| layer.style_layer_id == style_layer_id);
+    let bucket = replacement
+        .and_then(|index| pending.vector.get(index))
+        .or_else(|| {
+            layers.layers.iter().find_map(|layer| match layer {
+                crate::vector::VectorLayerBucket::AvailableLayer(layer)
+                    if layer.style_layer_id == style_layer_id =>
+                {
+                    Some(layer)
+                }
+                _ => None,
+            })
+        })?;
+    Some((replacement, bucket))
+}
+
 pub(super) fn upload_bucket(
     buffer_pool: &mut VectorBufferPool,
     queue: &UploadQueue,

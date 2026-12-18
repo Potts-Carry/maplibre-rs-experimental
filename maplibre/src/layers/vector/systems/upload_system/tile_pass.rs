@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use super::{
-    bucket::{upload_bucket, BucketUploadInput, BucketUploadScratch, UploadOutcome},
+    bucket::{
+        find_tile_bucket, is_atomic_airspace_or_overlay_layer, upload_bucket, BucketUploadInput,
+        BucketUploadScratch, UploadOutcome,
+    },
     layer_is_dynamic_circle,
     metadata::upload_size,
     paint, shared_fallback, DynPoints, VectorPaintFrame,
@@ -213,12 +216,21 @@ fn upload_tile_buckets(
     }
     let mut tile_incomplete = false;
     let mut uploaded = false;
+    let mut atomic_3d_started = false;
     let mut pending_cpu_releases: Vec<(String, Option<u64>, bool)> = Vec::new();
     for &style_idx in &candidates {
         let Some(style_layer) = plan.shared_style_layers.get(style_idx) else {
             continue;
         };
-        match process_tile_style_layer(buffer_pool, queue, tiles, plan, coords, style_layer, pass) {
+        let keep_atomic = atomic_3d_started && is_atomic_airspace_or_overlay_layer(style_layer);
+        match process_tile_style_layer(
+            buffer_pool,
+            queue,
+            tiles,
+            plan,
+            (coords, style_layer, keep_atomic),
+            pass,
+        ) {
             LayerStep::Continue => continue,
             LayerStep::Incomplete => tile_incomplete = true,
             LayerStep::Exhausted => {
@@ -238,14 +250,10 @@ fn upload_tile_buckets(
                 release_cpu,
             } => {
                 uploaded |= did_upload;
-                commit_tile_layer_step(
-                    tiles,
-                    coords,
-                    style_layer,
-                    pass,
-                    (replacement, did_upload, release_cpu),
-                    &mut pending_cpu_releases,
-                );
+                if did_upload && is_atomic_airspace_or_overlay_layer(style_layer) {
+                    atomic_3d_started = true;
+                }
+                commit_tile_layer_step(tiles, coords, style_layer, pass, (replacement, did_upload, release_cpu), &mut pending_cpu_releases);
             }
         }
     }
@@ -309,37 +317,12 @@ fn commit_tile_layer_step(
     }
 }
 
-fn find_tile_bucket<'a>(
-    layers: &'a VectorLayerBucketComponent,
-    pending: &'a LayerReplacements,
-    style_layer_id: &str,
-) -> Option<(Option<usize>, &'a crate::vector::AvailableVectorLayerBucket)> {
-    let replacement = pending
-        .vector
-        .iter()
-        .position(|layer| layer.style_layer_id == style_layer_id);
-    let bucket = replacement
-        .and_then(|index| pending.vector.get(index))
-        .or_else(|| {
-            layers.layers.iter().find_map(|layer| match layer {
-                VectorLayerBucket::AvailableLayer(layer)
-                    if layer.style_layer_id == style_layer_id =>
-                {
-                    Some(layer)
-                }
-                _ => None,
-            })
-        })?;
-    Some((replacement, bucket))
-}
-
 fn process_tile_style_layer(
     buffer_pool: &mut VectorBufferPool,
     queue: &UploadQueue,
     tiles: &Tiles,
     plan: &TessellatedUploadPlan<'_>,
-    coords: WorldTileCoords,
-    style_layer: &Arc<StyleLayer>,
+    (coords, style_layer, keep_atomic): (WorldTileCoords, &Arc<StyleLayer>, bool),
     pass: &mut TilePassScratch<'_, '_>,
 ) -> LayerStep {
     let Some((layers, pending)) =
@@ -401,6 +384,7 @@ fn process_tile_style_layer(
             fallback_vertices,
             replacement,
             layers.overscaled_zoom,
+            keep_atomic,
         ),
         pass,
     )
@@ -413,6 +397,7 @@ type BucketUploadSpec<'a> = (
     Option<&'a [crate::render::ShaderVertex]>,
     Option<usize>,
     u8,
+    bool,
 );
 
 fn execute_bucket_upload(
@@ -420,7 +405,7 @@ fn execute_bucket_upload(
     queue: &UploadQueue,
     tiles: &Tiles,
     plan: &TessellatedUploadPlan<'_>,
-    (coords, style_layer, bucket, fallback_vertices, replacement, overscaled_zoom): BucketUploadSpec<
+    (coords, style_layer, bucket, fallback_vertices, replacement, overscaled_zoom, keep_atomic): BucketUploadSpec<
         '_,
     >,
     pass: &mut TilePassScratch<'_, '_>,
@@ -431,14 +416,14 @@ fn execute_bucket_upload(
         && crate::vector::uniform_paint::uniform_color(style_layer, f64::from(plan.paint.zoom))
             .is_some();
     let bytes = upload_size(style_layer, bucket, is_uniform, is_dynamic_circle);
-    if pass.time_budget.is_some_and(|limit| {
+    let budget_hit = pass.time_budget.is_some_and(|limit| {
         pass.uploaded_any_bucket
             && pass
                 .upload_started
                 .is_some_and(|started| started.elapsed() >= limit)
     }) || pass.state.budget.geometry_tiles_exhausted_for(is_uncovered)
-        || !pass.state.budget.can_take_geometry(bytes, is_uncovered)
-    {
+        || !pass.state.budget.can_take_geometry(bytes, is_uncovered);
+    if !keep_atomic && budget_hit {
         return LayerStep::Exhausted;
     }
     let release_cpu = (plan.allow_cpu_release

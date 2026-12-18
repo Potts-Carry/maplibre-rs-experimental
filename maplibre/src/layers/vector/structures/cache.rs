@@ -279,7 +279,7 @@ fn push_cached_or_prepare(
         &StyleLayer,
         StructureKind,
     ),
-    (stamp, frame_now, pacing): (EntryStamp, u64, (bool, bool)),
+    (stamp, frame_now, pacing, tile_started): (EntryStamp, u64, (bool, bool), &mut bool),
 ) {
     let key = (coords, layer.id.clone());
     if let Some(existing) = entries.get_mut(&key)
@@ -290,7 +290,7 @@ fn push_cached_or_prepare(
             .push((coords, layer.id.clone(), Arc::clone(&existing.buffer)));
         return;
     }
-    if structure_pacing_reached(pass.rebuilt_count, pacing, &pass.started) {
+    if !*tile_started && structure_pacing_reached(pass.rebuilt_count, pacing, &pass.started) {
         pass.deferred = true;
         if let Some(existing) = entries.get_mut(&key)
             && existing.stamp.1 == stamp.1
@@ -304,6 +304,7 @@ fn push_cached_or_prepare(
         }
         return;
     }
+    *tile_started = true;
     let tiles = pass.tiles;
     let lookup = pass
         .dem_lookup
@@ -362,6 +363,7 @@ fn collect_structures(
         dem_lookup: None,
     };
     for &coords in sources {
+        let mut tile_started = false;
         let tile_dem_sig = dem_sig_near(coords, &cache.dem_sigs);
         let replacement_rev = tiles
             .query::<&content::LayerReplacements>(coords)
@@ -392,7 +394,7 @@ fn collect_structures(
                 &mut pass,
                 &mut cache.entries,
                 (coords, bucket, layer, *layer_kind),
-                (stamp, frame_now, pacing),
+                (stamp, frame_now, pacing, &mut tile_started),
             );
         }
     }

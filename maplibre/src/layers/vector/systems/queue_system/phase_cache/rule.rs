@@ -20,6 +20,7 @@ pub(super) struct CompiledLayerRule {
     pub(super) is_unclipped_3d: bool,
     pub(super) is_unclipped_fine_first: bool,
     pub(super) is_overlay_line: bool,
+    pub(super) is_geojson: bool,
     pub(super) is_drapeable: bool,
     pub(super) is_heatmap: bool,
     pub(super) is_extrusion_handoff_base: bool,
@@ -43,6 +44,17 @@ fn layer_source_maxzoom(layer: &StyleLayer, style: &Style) -> Option<u8> {
         ),
         _ => None,
     }
+}
+
+fn layer_pattern_prop(layer: &StyleLayer) -> Option<StyleProperty<PatternName>> {
+    let raw = match &layer.paint {
+        Some(LayerPaint::Fill(fill)) => fill.fill_pattern.as_ref(),
+        Some(LayerPaint::Line(line)) => line.line_pattern.as_ref(),
+        Some(LayerPaint::FillExtrusion(extrusion)) => extrusion.fill_extrusion_pattern.as_ref(),
+        Some(LayerPaint::Background(background)) => background.background_pattern.as_ref(),
+        _ => None,
+    };
+    raw.map(StyleProperty::<PatternName>::parse)
 }
 
 impl CompiledLayerRule {
@@ -71,18 +83,16 @@ impl CompiledLayerRule {
             structure_kind,
             Some(crate::vector::structures::StructureKind::Overlay)
         );
+        let is_geojson = layer
+            .source
+            .as_deref()
+            .and_then(|name| style.sources.get(name))
+            .is_some_and(|s| matches!(s, Source::GeoJson(_)));
         let is_unclipped_3d = is_translucent_extrusion || is_unclipped_fine_first;
         let is_drapeable = crate::terrain::is_drapeable(&layer.type_)
             && layer.layer_blend().is_normal()
             && structure_kind.is_none();
-        let raw_pattern = match &layer.paint {
-            Some(LayerPaint::Fill(fill)) => fill.fill_pattern.as_ref(),
-            Some(LayerPaint::Line(line)) => line.line_pattern.as_ref(),
-            Some(LayerPaint::FillExtrusion(extrusion)) => extrusion.fill_extrusion_pattern.as_ref(),
-            Some(LayerPaint::Background(background)) => background.background_pattern.as_ref(),
-            _ => None,
-        };
-        let pattern_prop = raw_pattern.map(StyleProperty::<PatternName>::parse);
+        let pattern_prop = layer_pattern_prop(layer);
         let missing_pattern_prop = pattern_prop
             .as_ref()
             .filter(|prop| prop.is_feature_constant())
@@ -110,6 +120,7 @@ impl CompiledLayerRule {
             is_unclipped_3d,
             is_unclipped_fine_first,
             is_overlay_line,
+            is_geojson,
             is_drapeable,
             is_heatmap: layer.type_ == "heatmap",
             is_extrusion_handoff_base: crate::style::layer::classify::is_extrusion_handoff_base(
