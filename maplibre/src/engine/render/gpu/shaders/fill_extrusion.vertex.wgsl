@@ -9,6 +9,15 @@ struct FlatDepthVertexOutput {
     @builtin(position) @invariant position: vec4<f32>,
 };
 
+struct TranslucentPatternVertexOutput {
+    @location(2) v_shell: vec3<f32>,
+    @location(0) v_color: vec4<f32>,
+    @location(1) v_ao: vec3<f32>,
+    @location(3) @interpolate(flat) v_lod_scale: f32,
+    @location(4) horizon_distance: f32,
+    @builtin(position) @invariant position: vec4<f32>,
+};
+
 struct ColorVertexOutput {
     @location(2) v_shell: vec3<f32>,
     @location(0) v_color: vec4<f32>,
@@ -252,6 +261,7 @@ struct TranslucentPatternUniforms {
     wall_style: vec4<f32>,
     flags: vec4<f32>,
     metrics: vec4<f32>,
+    view: vec4<f32>,
 };
 
 // Only the patterned translucent pipelines bind `@group(1)` with these uniforms.
@@ -310,6 +320,41 @@ fn translucent_pattern_shell_coords(
     let period_v = tpat.wall_coords.y;
     let v = select(elev.top, elev.z / max(period_v, 1.0), period_v > 0.0);
     return vec3<f32>(u, v, 2.0);
+}
+
+fn translucent_pattern_lod_scale(shell: f32, elev: ExtrusionElevation) -> f32 {
+    if shell < 1.0 || tpat.view.y <= 0.0 || tpat.view.w <= 0.0 {
+        return 1.0;
+    }
+    if !elev.is_wall {
+        if elev.top > 0.5 || tpat.flags.x <= 0.5 {
+            return 1.0;
+        }
+        let target_px = tpat.floor_coords.z;
+        let max_octaves = tpat.floor_coords.w;
+        if target_px <= 0.0 || max_octaves <= 0.0 {
+            return 1.0;
+        }
+        let dh = abs(tpat.view.x - elev.base);
+        let ref_dist_m = max(dh * 2.0, min(tpat.view.z * 0.45, 350.0));
+        let cell_m = tpat.view.w / max(tpat.floor_coords.x, 1.0);
+        let base_cell_px = cell_m * (tpat.view.y / max(ref_dist_m, 1.0));
+        let octave = clamp(round(log2(max(base_cell_px / target_px, 0.001))), 0.0, max_octaves);
+        return exp2(octave);
+    }
+    if tpat.flags.y <= 0.5 {
+        return 1.0;
+    }
+    let target_px = tpat.wall_coords.z;
+    let max_octaves = tpat.wall_coords.w;
+    if target_px <= 0.0 || max_octaves <= 0.0 {
+        return 1.0;
+    }
+    let ref_dist_m = max(tpat.view.z * 0.7, 150.0);
+    let cell_m = select(tpat.wall_coords.y, tpat.view.w / max(tpat.wall_coords.x, 1.0), tpat.wall_coords.x > 0.0);
+    let base_cell_px = max(cell_m, 1.0) * (tpat.view.y / ref_dist_m);
+    let octave = clamp(round(log2(max(base_cell_px / target_px, 0.001))), 0.0, max_octaves);
+    return exp2(octave);
 }
 
 // One polygon mask retains the holes and the terrain depth test. The derivative
@@ -420,7 +465,7 @@ fn shade_translucent_pattern_extrusion(
     layer_translate: vec2<f32>,
     ao_params: vec2<f32>,
     translucent_shell: f32,
-) -> ColorVertexOutput {
+) -> TranslucentPatternVertexOutput {
     let position = vec2<f32>(v_pos_q2) * 0.25 + vec2<f32>(2048.0);
     let kind = v_wall_edge & 3u;
     let is_wall = kind >= 2u;
@@ -444,10 +489,11 @@ fn shade_translucent_pattern_extrusion(
     let v_color = shade_extrusion_color(
         elev, normal, color, light_color, paint, light_position, translucent_shell,
     );
-    return ColorVertexOutput(
+    return TranslucentPatternVertexOutput(
         translucent_pattern_shell_coords(translucent_shell, elev, normal, position, tile_mercator_coords),
         v_color,
         compute_extrusion_ao(elev, ao_params),
+        translucent_pattern_lod_scale(translucent_shell, elev),
         projected.horizon_distance,
         projected.clip_position,
     );
@@ -525,7 +571,7 @@ fn shade_compact_translucent_pattern(
     layer_translate: vec2<f32>,
     ao_params: vec2<f32>,
     translucent_shell: f32,
-) -> ColorVertexOutput {
+) -> TranslucentPatternVertexOutput {
     let position = vec2<f32>(v_pos_q2) * 0.25 + vec2<f32>(2048.0);
     let kind = v_packed & 3u;
     let is_wall = kind >= 2u;
@@ -546,10 +592,11 @@ fn shade_compact_translucent_pattern(
     let v_color = shade_extrusion_color(
         elev, normal, color, light_color, paint, light_position, translucent_shell,
     );
-    return ColorVertexOutput(
+    return TranslucentPatternVertexOutput(
         translucent_pattern_shell_coords(translucent_shell, elev, normal, position, tile_mercator_coords),
         v_color,
         compute_extrusion_ao(elev, ao_params),
+        translucent_pattern_lod_scale(translucent_shell, elev),
         projected.horizon_distance,
         projected.clip_position,
     );
@@ -898,7 +945,7 @@ fn translucent_pattern_back_main(
     @location(13) paint: vec4<f32>,
     @location(14) light_position: vec4<f32>,
     @location(15) layer_translate: vec2<f32>,
-) -> ColorVertexOutput {
+) -> TranslucentPatternVertexOutput {
     return shade_translucent_pattern_extrusion(
         v_pos_q2, v_wall_edge, tile_mercator_coords,
         translate1, translate2, translate3, translate4,
@@ -925,7 +972,7 @@ fn translucent_pattern_front_main(
     @location(13) paint: vec4<f32>,
     @location(14) light_position: vec4<f32>,
     @location(15) layer_translate: vec2<f32>,
-) -> ColorVertexOutput {
+) -> TranslucentPatternVertexOutput {
     return shade_translucent_pattern_extrusion(
         v_pos_q2, v_wall_edge, tile_mercator_coords,
         translate1, translate2, translate3, translate4,
@@ -951,7 +998,7 @@ fn compact_translucent_pattern_back_main(
     @location(13) paint: vec4<f32>,
     @location(14) light_position: vec4<f32>,
     @location(15) layer_translate: vec2<f32>,
-) -> ColorVertexOutput {
+) -> TranslucentPatternVertexOutput {
     return shade_compact_translucent_pattern(
         v_pos_q2, v_packed, tile_mercator_coords,
         translate1, translate2, translate3, translate4,
@@ -977,7 +1024,7 @@ fn compact_translucent_pattern_front_main(
     @location(13) paint: vec4<f32>,
     @location(14) light_position: vec4<f32>,
     @location(15) layer_translate: vec2<f32>,
-) -> ColorVertexOutput {
+) -> TranslucentPatternVertexOutput {
     return shade_compact_translucent_pattern(
         v_pos_q2, v_packed, tile_mercator_coords,
         translate1, translate2, translate3, translate4,

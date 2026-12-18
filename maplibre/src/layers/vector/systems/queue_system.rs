@@ -255,7 +255,7 @@ pub fn queue_system(
                     let source_z = u8::from(source_shape.coords().z);
                     let layer_maxzoom = source_maxzoom_by_layer.get(&layer_id).copied();
                     let in_overscale =
-                        atomic_cover::within_shared_overscale(source_z, effective_target_z);
+                        atomic_cover::allows_shared_overscale(source_z, target_z, layer_maxzoom);
                     let sibling_blocked = geojson_atomic_layers.contains(&layer_id)
                         && atomic_siblings.waits_on_sibling(
                             layer_maxzoom,

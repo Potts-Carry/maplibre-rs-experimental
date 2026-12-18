@@ -23,6 +23,20 @@ pub(super) fn within_shared_overscale(source_z: u8, effective_target_z: u8) -> b
     effective_target_z.saturating_sub(source_z) <= MAX_SHARED_OVERSCALE
 }
 
+/// Applies [`within_shared_overscale`] when `source_maxzoom` is known; un-capped sources (such as
+/// offline/headless fixtures without an explicit ceiling) stay visible instead of vanishing.
+#[inline]
+pub(super) fn allows_shared_overscale(
+    source_z: u8,
+    target_z: u8,
+    source_maxzoom: Option<u8>,
+) -> bool {
+    let Some(max_z) = source_maxzoom else {
+        return true;
+    };
+    within_shared_overscale(source_z, target_z.min(max_z))
+}
+
 pub(super) fn admit_overlay_line(
     queued: &mut FxHashSet<(i32, WorldTileCoords, Option<WorldTileCoords>, u32)>,
     wrap: i32,
@@ -103,11 +117,12 @@ pub(super) fn populate_cover_3d(
             };
             let source_z = u8::from(shape.coords().z);
             for layer_entry in layer_entries {
-                let effective_target_z = source_maxzoom_by_layer
+                let layer_maxzoom = source_maxzoom_by_layer
                     .get(&layer_entry.style_layer_id)
-                    .copied()
-                    .map_or(target_z, |max_z| target_z.min(max_z));
-                if within_shared_overscale(source_z, effective_target_z)
+                    .copied();
+                let effective_target_z =
+                    layer_maxzoom.map_or(target_z, |max_z| target_z.min(max_z));
+                if allows_shared_overscale(source_z, target_z, layer_maxzoom)
                     && unclipped_3d_layers.contains(&layer_entry.style_layer_id)
                     && !zero_opacity_layers.contains(&layer_entry.style_layer_id)
                     && layer_entry.style_layer.is_visible_for_tile(

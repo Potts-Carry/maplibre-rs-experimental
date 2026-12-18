@@ -1,6 +1,8 @@
 use rustc_hash::FxHashSet;
 
-use super::atomic_cover::{admit_overlay_line, within_shared_overscale, UnmaskedCover};
+use super::atomic_cover::{
+    admit_overlay_line, allows_shared_overscale, within_shared_overscale, UnmaskedCover,
+};
 use crate::coords::{WorldTileCoords, ZoomLevel};
 
 #[test]
@@ -68,6 +70,9 @@ fn target_aware_overscale_guard_rejects_coarse_root_and_allows_clamped_maxzoom()
     assert!(within_shared_overscale(10, eff));
     assert!(within_shared_overscale(8, eff));
     assert!(!within_shared_overscale(0, eff));
+    assert!(allows_shared_overscale(10, 14, None));
+    assert!(allows_shared_overscale(10, 14, Some(10)));
+    assert!(!allows_shared_overscale(8, 14, Some(12)));
 }
 
 #[test]

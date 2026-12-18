@@ -154,7 +154,7 @@ pub fn resource_system(
     }
     if flags.needs_extrusion_translucent_pattern {
         extrusion_setup::sync_translucent_pattern_resources(
-            world, device, queue, style, style_zoom,
+            world, device, queue, style, style_zoom, view_state,
         );
     }
     if flags.update_patterns {

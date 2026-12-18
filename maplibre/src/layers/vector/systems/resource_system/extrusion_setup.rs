@@ -321,6 +321,7 @@ pub(super) fn sync_translucent_pattern_resources(
     queue: &crate::render::upload_queue::UploadQueue,
     style: &crate::style::Style,
     style_zoom: f64,
+    view_state: &crate::render::view_state::ViewState,
 ) {
     if world
         .resources
@@ -336,10 +337,12 @@ pub(super) fn sync_translucent_pattern_resources(
             crate::vector::translucent_pattern::TranslucentPatternResources::new(device, layout),
         );
     }
+    let pattern_view =
+        crate::vector::translucent_pattern::TranslucentPatternView::from_view_state(view_state);
     if let Some(pattern_res) = world
         .resources
         .get_mut::<crate::vector::translucent_pattern::TranslucentPatternResources>()
     {
-        pattern_res.update(device, queue, style, style_zoom);
+        pattern_res.update(device, queue, style, style_zoom, pattern_view);
     }
 }

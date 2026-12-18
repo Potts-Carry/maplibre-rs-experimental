@@ -9,6 +9,7 @@ struct TranslucentPatternUniforms {
     wall_style: vec4<f32>,
     flags: vec4<f32>,
     metrics: vec4<f32>,
+    view: vec4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> tpat: TranslucentPatternUniforms;
@@ -69,6 +70,7 @@ fn eval_sdf_pattern(
     coords: vec4<f32>,
     texel_bias: f32,
     aspect: f32,
+    lod_scale: f32,
 ) -> vec3<f32> {
     let clamp_v = !is_floor && coords.y <= 0.0;
     let px_base = select(
@@ -80,60 +82,25 @@ fn eval_sdf_pattern(
         ),
         !is_floor && (coords.x <= 0.0 || coords.y <= 0.0),
     );
-    let target_px = coords.z;
-    let max_octaves = coords.w;
-    if target_px > 0.0 && max_octaves > 0.0 {
-        let lod = clamp(log2(max(px_base * target_px, 0.001)), -max_octaves, 0.0);
-        let level = floor(lod);
-        let frac = lod - level;
-        let s0 = exp2(-level);
-        let s1 = max(s0 * 0.5, 1.0);
-        let blend = select(smoothstep(0.15, 0.85, frac), 0.0, level >= -0.5);
-        let o0 = eval_sdf_sample(is_floor, uv * s0, px_base * s0, texel_bias, clamp_v, 0.025, 0.12);
-        let o1 = eval_sdf_sample(is_floor, uv * s1, px_base * s1, texel_bias, clamp_v, 0.025, 0.12);
-        return vec3<f32>(mix(o0, o1, blend), px_base);
-    }
-    let m = eval_sdf_sample(is_floor, uv, px_base, texel_bias, clamp_v, 0.05, 0.22);
-    return vec3<f32>(m, px_base);
+    let scale = max(lod_scale, 1.0);
+    let px_s = px_base * scale;
+    let m = eval_sdf_sample(is_floor, uv * scale, px_s, texel_bias, clamp_v, 0.04, 0.18);
+    return vec3<f32>(m, px_s);
 }
 
 fn eval_rgba_pattern(
     is_floor: bool,
     uv: vec2<f32>,
-    pixel: vec2<f32>,
     coords: vec4<f32>,
     texel_bias: f32,
-    aspect: f32,
+    lod_scale: f32,
 ) -> vec4<f32> {
     let clamp_v = !is_floor && coords.y <= 0.0;
+    let uv_s = uv * max(lod_scale, 1.0);
     let wrapped = vec2<f32>(
-        fract(uv.x),
-        select(fract(uv.y), clamp(uv.y, texel_bias, 1.0 - texel_bias), clamp_v),
+        fract(uv_s.x),
+        select(fract(uv_s.y), clamp(uv_s.y, texel_bias, 1.0 - texel_bias), clamp_v),
     );
-    let target_px = coords.z;
-    let max_octaves = coords.w;
-    if target_px > 0.0 && max_octaves > 0.0 {
-        let px_base = max(length(pixel * vec2<f32>(1.0, aspect)) * 0.7071, 0.00001);
-        let lod = clamp(log2(max(px_base * target_px, 0.001)), -max_octaves, 0.0);
-        let level = floor(lod);
-        let frac = lod - level;
-        let s0 = exp2(-level);
-        let s1 = max(s0 * 0.5, 1.0);
-        let blend = select(smoothstep(0.15, 0.85, frac), 0.0, level >= -0.5);
-        let w0 = vec2<f32>(fract(uv.x * s0), select(fract(uv.y * s0), clamp(uv.y * s0, texel_bias, 1.0 - texel_bias), clamp_v));
-        let w1 = vec2<f32>(fract(uv.x * s1), select(fract(uv.y * s1), clamp(uv.y * s1, texel_bias, 1.0 - texel_bias), clamp_v));
-        let t0 = select(
-            textureSampleLevel(wall_pattern_tex, tpat_sampler, w0, 0.0),
-            textureSampleLevel(floor_pattern_tex, tpat_sampler, w0, 0.0),
-            is_floor,
-        );
-        let t1 = select(
-            textureSampleLevel(wall_pattern_tex, tpat_sampler, w1, 0.0),
-            textureSampleLevel(floor_pattern_tex, tpat_sampler, w1, 0.0),
-            is_floor,
-        );
-        return mix(t0, t1, blend);
-    }
     return select(
         textureSampleLevel(wall_pattern_tex, tpat_sampler, wrapped, 0.0),
         textureSampleLevel(floor_pattern_tex, tpat_sampler, wrapped, 0.0),
@@ -146,6 +113,7 @@ fn shade_face_pattern(
     is_floor: bool,
     uv: vec2<f32>,
     pixel: vec2<f32>,
+    lod_scale: f32,
 ) -> vec4<f32> {
     let mode = select(tpat.flags.y, tpat.flags.x, is_floor);
     if mode <= 0.5 {
@@ -158,7 +126,7 @@ fn shade_face_pattern(
     let base_rgb = color.rgb / max(color.a, 0.0001);
 
     if mode > 1.5 {
-        let res = eval_sdf_pattern(is_floor, uv, pixel, coords, texel_bias, aspect);
+        let res = eval_sdf_pattern(is_floor, uv, pixel, coords, texel_bias, aspect, lod_scale);
         let grazing = select(
             0.0,
             clamp((res.z * 2.0 - 0.02) * 3.5, 0.0, 0.35),
@@ -169,7 +137,7 @@ fn shade_face_pattern(
         return vec4<f32>(tint * alpha, alpha);
     }
 
-    let texel = eval_rgba_pattern(is_floor, uv, pixel, coords, texel_bias, aspect);
+    let texel = eval_rgba_pattern(is_floor, uv, coords, texel_bias, lod_scale);
     let tex_rgb = texel.rgb / max(texel.a, 0.0001);
     let alpha = min(style.w, color.a * (style.x + style.y * texel.a));
     let tint = mix(base_rgb, tex_rgb, clamp(style.z * texel.a, 0.0, 1.0));
@@ -181,16 +149,18 @@ fn main(
     @location(0) v_color: vec4<f32>,
     @location(1) v_ao: vec3<f32>,
     @location(2) v_shell: vec3<f32>,
+    @location(3) @interpolate(flat) v_lod_scale: f32,
     @location(4) horizon_distance: f32,
 ) -> Output {
     // Evaluate derivatives before diverging on face kind.
     let pixel = max(fwidth(v_shell.xy), vec2<f32>(0.00001));
     let lit = apply_extrusion_ao(v_color, v_ao);
+    let lod_scale = max(v_lod_scale, 1.0);
     var out_color = lit;
     if v_shell.z > 0.5 && v_shell.z < 1.5 {
-        out_color = shade_face_pattern(lit, true, v_shell.xy, pixel);
+        out_color = shade_face_pattern(lit, true, v_shell.xy, pixel, lod_scale);
     } else if v_shell.z >= 1.5 && v_shell.z < 2.5 {
-        out_color = shade_face_pattern(lit, false, v_shell.xy, pixel);
+        out_color = shade_face_pattern(lit, false, v_shell.xy, pixel, lod_scale);
     } else if v_shell.z >= 2.5 && v_shell.z < 3.5 {
         out_color = lit * 0.32;
     } else if v_shell.z >= 3.5 && v_shell.z < 4.5 {
