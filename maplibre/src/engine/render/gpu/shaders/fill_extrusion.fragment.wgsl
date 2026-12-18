@@ -16,6 +16,53 @@ fn apply_extrusion_ao(color: vec4<f32>, v_ao: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(color.rgb * factor, color.a);
 }
 
+fn shade_shell(color: vec4<f32>, shell: vec3<f32>, reciprocal_w: f32) -> vec4<f32> {
+    // Evaluate derivatives on the quad before diverging on the interpolated face.
+    let pixel = max(fwidth(shell.xy), vec2<f32>(0.00001));
+    if shell.z < 0.5 {
+        return color;
+    }
+    if shell.z < 1.5 {
+        let start = clamp(shell.y, 0.2, 0.999);
+        let fade = 1.0 - smoothstep(start, 1.0, shell.x);
+        return color * (fade * fade * fade * fade);
+    }
+    if shell.z < 2.5 {
+        let distance = abs(fract(shell.xy - 0.5) - 0.5) / pixel;
+        let grid = (1.0 - smoothstep(vec2<f32>(0.2), vec2<f32>(1.35), distance))
+            * (1.0 - smoothstep(vec2<f32>(0.06), vec2<f32>(0.22), pixel));
+        let line = max(grid.x, grid.y);
+        let alpha = min(0.75, color.a * (1.55 + 1.3 * line));
+        let tint = mix(color.rgb / max(color.a, 0.0001), vec3<f32>(1.0), 0.48 * line);
+        return vec4<f32>(tint * alpha, alpha);
+    }
+    if shell.z < 4.5 {
+        return color * select(0.14, 0.32, shell.z < 3.5);
+    }
+    // Integrate only the column between the floor and the eye or published top.
+    // An open column loses density with altitude and never draws a top surface.
+    let depth = min(shell.x, shell.y / max(reciprocal_w, 1e-12));
+    let finite = 0.9 * depth / (depth + 1600.0);
+    let open = 1.3 * sqrt(depth / (depth + 5000.0));
+    let alpha = 1.0 - exp(-color.a * select(finite, open, shell.z > 5.5));
+    return vec4<f32>(color.rgb * alpha, alpha);
+}
+
+@fragment
+fn translucent_main(
+    @builtin(position) position: vec4<f32>,
+    @location(0) v_color: vec4<f32>,
+    @location(1) v_ao: vec3<f32>,
+    @location(2) v_shell: vec3<f32>,
+    @location(4) horizon_distance: f32,
+) -> Output {
+    let color = shade_shell(apply_extrusion_ao(v_color, v_ao), v_shell, position.w);
+    if horizon_distance < 0.0 {
+        discard;
+    }
+    return Output(color);
+}
+
 @fragment
 fn main(
     @location(0) v_color: vec4<f32>,

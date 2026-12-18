@@ -123,7 +123,7 @@ pub(super) fn draw_extrusion_subchunk<'w>(
         let has_feature_slot = is_pattern || is_elevation || !entry.is_compact_extrusion();
         let feature_slot = has_feature_slot.then_some(3);
         state.bind_pipeline_and_proj(pass, selected, item.projection, res.projection_resources);
-        let _ = state.draw_entry(res, item, entry, pass, (feature_slot, is_pattern));
+        state.draw_entry(res, item, entry, pass, (feature_slot, is_pattern));
     }
 }
 

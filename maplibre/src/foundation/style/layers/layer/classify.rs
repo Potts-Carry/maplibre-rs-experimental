@@ -5,7 +5,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::style::layer::{
-    LayerPaint, PatternName, StyleLayer, StyleProperty, FLAG_READS_FEATURE_STATE,
+    FillExtrusionPaint, LayerPaint, PatternName, StyleLayer, StyleProperty,
+    FLAG_READS_FEATURE_STATE,
 };
 
 pub(crate) fn push_unique(ids: &mut Vec<String>, id: &str) {
@@ -113,6 +114,31 @@ pub(crate) fn needs_tile_redraw(before: &StyleLayer, after: &StyleLayer) -> bool
     needs_paint_retessellation(before, after)
 }
 
+fn extrusion_geometry_changed(a: &FillExtrusionPaint, b: &FillExtrusionPaint) -> bool {
+    !same_prop(&a.fill_extrusion_height, &b.fill_extrusion_height)
+        || !same_prop(&a.fill_extrusion_base, &b.fill_extrusion_base)
+        || !same_prop(&a.fill_extrusion_base_datum, &b.fill_extrusion_base_datum)
+        || !same_prop(
+            &a.fill_extrusion_height_min_agl,
+            &b.fill_extrusion_height_min_agl,
+        )
+        || !same_prop(
+            &a.fill_extrusion_base_min_agl,
+            &b.fill_extrusion_base_min_agl,
+        )
+        || !same_prop(
+            &a.fill_extrusion_height_datum,
+            &b.fill_extrusion_height_datum,
+        )
+        || !same_prop(&a.fill_extrusion_part, &b.fill_extrusion_part)
+        || !same_prop(
+            &a.fill_extrusion_rounded_corner_distance,
+            &b.fill_extrusion_rounded_corner_distance,
+        )
+        || a.fill_extrusion_translucent != b.fill_extrusion_translucent
+        || a.fill_extrusion_pattern != b.fill_extrusion_pattern
+}
+
 fn needs_paint_retessellation(before: &StyleLayer, after: &StyleLayer) -> bool {
     match (before.paint.as_ref(), after.paint.as_ref()) {
         (None, None) => false,
@@ -142,6 +168,7 @@ fn needs_paint_retessellation(before: &StyleLayer, after: &StyleLayer) -> bool {
                     && a.line_pattern != b.line_pattern)
                 || !same_prop(&a.line_elevation, &b.line_elevation)
                 || !same_prop(&a.line_elevation_datum, &b.line_elevation_datum)
+                || !same_prop(&a.line_elevation_min_agl, &b.line_elevation_min_agl)
         }
         (Some(LayerPaint::Circle(a)), Some(LayerPaint::Circle(b))) => {
             !same_prop(&a.circle_radius, &b.circle_radius)
@@ -155,20 +182,7 @@ fn needs_paint_retessellation(before: &StyleLayer, after: &StyleLayer) -> bool {
                     && !same_prop(&a.circle_stroke_opacity, &b.circle_stroke_opacity))
         }
         (Some(LayerPaint::FillExtrusion(a)), Some(LayerPaint::FillExtrusion(b))) => {
-            !same_prop(&a.fill_extrusion_height, &b.fill_extrusion_height)
-                || !same_prop(&a.fill_extrusion_base, &b.fill_extrusion_base)
-                || !same_prop(&a.fill_extrusion_base_datum, &b.fill_extrusion_base_datum)
-                || !same_prop(
-                    &a.fill_extrusion_height_datum,
-                    &b.fill_extrusion_height_datum,
-                )
-                || !same_prop(&a.fill_extrusion_part, &b.fill_extrusion_part)
-                || !same_prop(
-                    &a.fill_extrusion_rounded_corner_distance,
-                    &b.fill_extrusion_rounded_corner_distance,
-                )
-                || a.fill_extrusion_translucent != b.fill_extrusion_translucent
-                || a.fill_extrusion_pattern != b.fill_extrusion_pattern
+            extrusion_geometry_changed(a, b)
         }
         (Some(LayerPaint::Heatmap(a)), Some(LayerPaint::Heatmap(b))) => {
             !same_prop(&a.heatmap_weight, &b.heatmap_weight)

@@ -152,3 +152,22 @@ fn set_paint_and_layout_property_mutate_color_relief_in_place() {
     };
     assert!(!ok_bad, "invalid JSON must return false cleanly");
 }
+
+#[test]
+fn numeric_state_can_be_set_and_cleared_without_reloading_the_map() {
+    let mut handle = test_relief_map();
+    let key = c"altitude";
+    // SAFETY: The handle is exclusively owned here and the key is static.
+    assert!(unsafe {
+        super::maplibre_visionos_set_global_state_number(&mut handle, key.as_ptr(), 1300.0)
+    });
+    assert_eq!(
+        handle.map.global_state().get("altitude"),
+        Some(&serde_json::json!(1300.0))
+    );
+    // SAFETY: The same exclusive borrow and static key are valid for this call.
+    assert!(unsafe {
+        super::maplibre_visionos_set_global_state_number(&mut handle, key.as_ptr(), f64::NAN)
+    });
+    assert!(!handle.map.global_state().contains_key("altitude"));
+}

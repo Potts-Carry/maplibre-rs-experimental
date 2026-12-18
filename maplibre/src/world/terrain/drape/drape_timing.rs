@@ -101,7 +101,7 @@ impl DrapeTimerSlot {
 
     pub(crate) fn resolve(&self, encoder: &mut wgpu::CommandEncoder) {
         if let Some(timer) = self.timer.as_ref() {
-            timer.resolve(encoder);
+            timer.resolve_for_frame(encoder);
         }
     }
 

@@ -79,6 +79,8 @@ fn streaming_compact_extrusion_upgrades_cleanly_for_tall_skyscrapers() {
         extrusion: Some(ExtrusionOptions {
             height: None,
             base: None,
+            base_min_agl: None,
+            height_min_agl: None,
             base_datum: None,
             height_datum: None,
             part: None,

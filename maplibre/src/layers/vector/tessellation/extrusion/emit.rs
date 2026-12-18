@@ -71,8 +71,7 @@ pub(super) fn extrude_walls<I>(
 ) where
     I: From<VertexId> + std::ops::Add + MaxIndex + Copy + Into<u32>,
 {
-    let subdivide_agl_wall = heights.base_datum == ElevationDatum::VertexAgl
-        || heights.height_datum == ElevationDatum::VertexAgl;
+    let subdivide_agl_wall = heights.follows_terrain();
     for (index, ring) in active_rings.iter().enumerate() {
         let area = signed_area(ring);
         if area == 0.0 {

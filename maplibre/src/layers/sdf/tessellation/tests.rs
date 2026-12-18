@@ -112,7 +112,7 @@ fn line_center_places_one_label_and_repeat_distance_follows_the_style() {
 }
 
 #[test]
-fn only_labels_repeated_along_lines_carry_their_repeat_key() {
+fn a_line_repeat_key_distinguishes_line_placement_from_centres_and_points() {
     let line = [[0.0, 2048.0], [4000.0, 2048.0]];
     let repeated = labelled("line", serde_json::json!({}), &line);
     assert!(repeated
@@ -343,7 +343,8 @@ fn polygon_rings_are_wound_clockwise_on_screen_outside_and_counter_clockwise_for
 #[test]
 fn a_label_keeps_the_id_and_geometry_kind_of_its_source_feature() {
     let paint: SymbolPaint = serde_json::from_value(
-        serde_json::json!({"text-field": "A", "text-font": ["test"], "text-size": 24}),
+        serde_json::json!({"text-field": "A", "text-font": ["test"], "text-size": 24,
+            "symbol-height-offset": 200.0,"symbol-spacing":240}),
     )
     .expect("paint");
     let mut tessellator = TextTessellator::default();
@@ -372,6 +373,12 @@ fn a_label_keeps_the_id_and_geometry_kind_of_its_source_feature() {
     tessellator.feature_end(1).expect("feature");
     tessellator.finish();
 
+    let keys: Vec<_> = tessellator
+        .features
+        .iter()
+        .map(|f| f.repeat_key.as_deref())
+        .collect();
+    assert_eq!(keys, [None, Some("polygon:9")]);
     let sources: Vec<_> = tessellator
         .features
         .iter()

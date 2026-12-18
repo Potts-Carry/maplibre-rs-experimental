@@ -1,59 +1,35 @@
 use rustc_hash::FxHashSet;
 
-use super::{has_active_ancestor, has_active_descendant, phase_cache::admit_overlay_line};
+use super::phase_cache::{admit_overlay_line, UnmaskedCover};
 use crate::coords::{WorldTileCoords, ZoomLevel};
 
 #[test]
-fn ancestor_without_matching_3d_layer_never_blanks_descendant_airspace() {
-    let overview = WorldTileCoords {
-        x: 0,
-        y: 0,
-        z: ZoomLevel::new(0),
-    };
-    let parent_z8 = WorldTileCoords {
-        x: 75,
-        y: 96,
-        z: ZoomLevel::new(8),
-    };
-    let child_z10 = WorldTileCoords {
-        x: 300,
-        y: 384,
-        z: ZoomLevel::new(10),
-    };
-    let mut active = FxHashSet::default();
-    // Overview 0/0/0 only holds layer 1 (e.g. coastline/ice), NOT layer 9 (3D airspace).
-    active.insert((0, overview, 1));
-    assert!(!has_active_ancestor(&active, 0, child_z10, 9));
-
-    // When parent z8 actively draws the same 3D layer 9, child z10 yields to avoid double alpha.
-    active.insert((0, parent_z8, 9));
-    assert!(has_active_ancestor(&active, 0, child_z10, 9));
-}
-
-#[test]
-fn descendant_suppresses_coarse_ancestor_only_for_matching_layer() {
-    let overview = WorldTileCoords {
-        x: 0,
-        y: 0,
-        z: ZoomLevel::new(0),
-    };
-    let fine_z10 = WorldTileCoords {
-        x: 169,
-        y: 390,
-        z: ZoomLevel::new(10),
-    };
-    let mut active = FxHashSet::default();
-    // Fine z10 for another layer (e.g. index 2) must not suppress overview for layer index 7.
-    active.insert((0, fine_z10, 2));
-    assert!(!has_active_descendant(&active, 0, overview, 7));
-
-    // Once fine z10 draws for the same layer index 7, overview yields to the finer tile.
-    active.insert((0, fine_z10, 7));
-    assert!(has_active_descendant(&active, 0, overview, 7));
-
-    // And the overview itself must never suppress the fine child.
-    active.insert((0, overview, 7));
-    assert!(!has_active_descendant(&active, 0, fine_z10, 7));
+fn incoming_detail_keeps_one_complete_volume_and_rim_across_tilt() {
+    let root = WorldTileCoords::from((0, 0, ZoomLevel::new(0)));
+    let distant = WorldTileCoords::from((17, 27, ZoomLevel::new(6)));
+    let parent = WorldTileCoords::from((71, 108, ZoomLevel::new(8)));
+    let child = WorldTileCoords::from((142, 216, ZoomLevel::new(9)));
+    let neighbour = WorldTileCoords::from((70, 108, ZoomLevel::new(8)));
+    let mut cover = UnmaskedCover::default();
+    for layer in [7, 9] {
+        for tile in [root, parent, child, distant, neighbour, child] {
+            cover.add((0, tile, layer));
+        }
+        assert!(!cover.draws((0, root, layer)));
+        assert!(!cover.draws((0, distant, layer)));
+        assert!(cover.draws((0, parent, layer)));
+        assert!(!cover.draws((0, child, layer)));
+        assert!(cover.draws((0, neighbour, layer)));
+        cover.add((1, root, layer));
+        assert!(cover.draws((1, root, layer)));
+    }
+    cover.add((0, root, 3));
+    assert!(cover.draws((0, root, 3)));
+    cover.clear();
+    cover.add((0, child, 7));
+    cover.add((0, root, 7));
+    assert!(cover.draws((0, child, 7)));
+    assert!(!cover.draws((0, root, 7)));
 }
 
 #[test]

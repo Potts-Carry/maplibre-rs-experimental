@@ -221,6 +221,20 @@ fn supported_symbol_expressions_and_literals_still_validate() {
 }
 
 #[test]
+fn symbol_anchor_height_alone_accepts_a_terrain_and_feature_midpoint() {
+    let midpoint = serde_json::json!(["*", 0.5, ["+", ["elevation"], ["get", "ceiling"]]]);
+    let layer = |property: &str| {
+        style_with_layer(serde_json::json!({
+            "id": "shelf", "type": "symbol",
+            "layout": {"text-field": "{name}", "symbol-height-anchor": "absolute", (property): midpoint}
+        }))
+    };
+    assert_eq!(layer("symbol-height-offset").validate(), Ok(()));
+    assert!(layer("text-size").validate().is_err());
+    assert!(layer("icon-size").validate().is_err());
+}
+
+#[test]
 fn symbol_values_that_are_not_evaluated_are_reported() {
     let style = style_with_layer(serde_json::json!({
         "id": "labels", "type": "symbol",
@@ -330,7 +344,7 @@ fn symbol_font_expressions_are_not_mistaken_for_literal_font_stacks() {
 }
 
 #[test]
-fn elevation_is_only_available_to_color_relief() {
+fn color_relief_reads_elevation_and_fill_opacity_cannot() {
     let relief = style_with_layer(serde_json::json!({
         "id": "relief", "type": "color-relief", "paint": {
             "color-relief-color": ["interpolate", ["linear"], ["elevation"], 0, "black", 1000, "white"]

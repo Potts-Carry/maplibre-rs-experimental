@@ -253,9 +253,9 @@ where
             max_normal,
         );
         if let Some(options) = &self.line_elevation {
-            let (metres, datum) = options.evaluate(self.props());
+            let (metres, datum, min_agl) = options.evaluate(self.props());
             if let Some(verts) = self.buffer.vertices.get_mut(vertex_start..) {
-                line_elevation::apply_elevation(verts, metres, datum);
+                line_elevation::apply_elevation(verts, metres, datum, min_agl);
             }
         }
         self.flush_streaming_prepack(stroke_index_start);

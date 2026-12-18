@@ -19,6 +19,7 @@ use crate::{
 pub struct LineElevationOptions {
     elevation: StyleProperty<f32>,
     datum: Option<StyleProperty<String>>,
+    min_agl: Option<StyleProperty<f32>>,
     zoom: f64,
 }
 
@@ -28,12 +29,13 @@ impl LineElevationOptions {
         Some(Self {
             elevation: paint.line_elevation.clone()?,
             datum: paint.line_elevation_datum.clone(),
+            min_agl: paint.line_elevation_min_agl.clone(),
             zoom,
         })
     }
 
-    /// Evaluates the feature's altitude in metres and its vertical datum (defaulting to MSL).
-    pub fn evaluate(&self, properties: &FeatureProperties) -> (f32, ElevationDatum) {
+    /// Evaluates the altitude, vertical datum and optional minimum terrain clearance in metres.
+    pub fn evaluate(&self, properties: &FeatureProperties) -> (f32, ElevationDatum, Option<f32>) {
         let metres = self
             .elevation
             .evaluate_for(properties, self.zoom)
@@ -46,7 +48,16 @@ impl LineElevationOptions {
             .map_or(ElevationDatum::Msl, |value| {
                 ElevationDatum::from_line_str(&value)
             });
-        (metres, datum)
+        (
+            metres,
+            datum,
+            datum.min_agl(self.min_agl.as_ref(), properties, self.zoom),
+        )
+    }
+
+    /// Reads a local clearance from an MSL stroke. Codes 0 through 2 denote plain datums.
+    pub(crate) fn clearance(corner_code: f32) -> Option<f32> {
+        (corner_code >= 3.0).then(|| (corner_code.floor() - 3.0) / 16.0)
     }
 
     /// Unpacks the [`ElevationDatum`] stored in an elevated stroke vertex's `corner_code`.
@@ -61,8 +72,9 @@ pub(in crate::layers::vector::tessellation) fn apply_elevation(
     vertices: &mut [ShaderVertex],
     elevation_m: f32,
     datum: ElevationDatum,
+    min_agl: Option<f32>,
 ) {
-    let base_code = f32::from(datum.code());
+    let base_code = min_agl.map_or(f32::from(datum.code()), |m| 3.0 + m * 16.0);
     for vertex in vertices {
         let bits = vertex.elevation.to_bits();
         let negative_side = vertex.elevation <= -1e20 && ((bits >> 22) & 1) == 1;
@@ -263,7 +275,7 @@ mod tests {
         let mut neg = ShaderVertex::new([10.0, 20.0], [0.0, -1.0]);
         neg.elevation = crate::vector::tessellation::PackedLine::LAYER.stroke_elevation(true);
         let mut vertices = [pos, neg];
-        apply_elevation(&mut vertices, 1524.0, ElevationDatum::VertexAgl);
+        apply_elevation(&mut vertices, 1524.0, ElevationDatum::VertexAgl, None);
         assert_eq!(vertices[0].elevation, 1524.0);
         assert_eq!(vertices[1].elevation, 1524.0);
         assert_eq!(

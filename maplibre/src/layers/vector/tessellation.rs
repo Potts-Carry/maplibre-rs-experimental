@@ -30,6 +30,7 @@ mod earcut_fill;
 mod extrusion;
 pub(crate) mod feature_paint;
 mod geometry;
+mod globe;
 pub(crate) mod line;
 mod outline;
 mod prepack;
@@ -37,6 +38,7 @@ mod sort_key;
 pub(crate) use config::{
     ZeroTessellatorFinishOptions, ZeroTessellatorPaintConfig, ZeroTessellatorTileInput,
 };
+pub(crate) use extrusion::extrusion_clearance;
 pub use extrusion::{pack_extrusion_code, unpack_datum_pair, ExtrusionOptions};
 pub use line::{
     line_elevation::LineElevationOptions,

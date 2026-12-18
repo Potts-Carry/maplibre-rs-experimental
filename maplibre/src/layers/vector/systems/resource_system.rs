@@ -47,7 +47,9 @@ pub fn resource_system(
         .resources
         .get::<crate::terrain::TerrainFrame>()
         .is_some_and(|frame| frame.active);
-    let uses_globe = style.uses_globe_at(style_zoom);
+    // A low external eye looking up can have a far gaze center. Pipelines must
+    // match the view projection even when eye-local styling is above the globe cutoff.
+    let uses_globe = style.uses_globe_at(view_state.zoom().value());
     let terrain_needed = style.terrain.is_some() || terrain_active;
     let flags = collect_prepared_flags(world, style, style_zoom, uses_globe, terrain_active);
     let extrusion_needs = resolve_extrusion_needs(

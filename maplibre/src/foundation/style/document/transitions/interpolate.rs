@@ -18,6 +18,7 @@ pub fn is_transitionable_property(property: &str) -> bool {
             "fill-antialias"
                 | "fill-extrusion-vertical-gradient"
                 | "fill-extrusion-translucent"
+                | "fill-extrusion-translucent-profile"
                 | "fill-extrusion-part"
                 | "line-dasharray"
                 | "line-gradient"

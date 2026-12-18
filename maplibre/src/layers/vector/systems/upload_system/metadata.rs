@@ -171,7 +171,7 @@ fn apply_extrusion_metadata(
             })
             .clamp(0.0, 1.0)
     };
-    let light_color_a = if per_feature_opacity { 0.0 } else { 1.0 };
+    let light_color_a = paint.opacity_mode();
     let gradient = paint.fill_extrusion_vertical_gradient.unwrap_or(true);
     let height_blend = paint
         .fill_extrusion_height

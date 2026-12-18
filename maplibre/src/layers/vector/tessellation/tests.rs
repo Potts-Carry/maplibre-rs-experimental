@@ -181,6 +181,8 @@ fn later_extrusion_polygons_leave_both_poles_exact() {
             .with_extrusion(super::ExtrusionOptions {
                 height: None,
                 base: None,
+                base_min_agl: None,
+                height_min_agl: None,
                 base_datum: None,
                 height_datum: None,
                 part: None,
@@ -200,6 +202,8 @@ fn extrusion_skips_linestring_and_multilinestring_geometries() {
         ZeroTessellator::<IndexDataType>::default().with_extrusion(super::ExtrusionOptions {
             height: Some(crate::style::layer::StyleProperty::Constant(100.0)),
             base: None,
+            base_min_agl: None,
+            height_min_agl: None,
             base_datum: None,
             height_datum: None,
             part: None,

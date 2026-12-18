@@ -16,7 +16,14 @@ use rustc_hash::FxHashMap as HashMap;
 use crate::io::source_client::SourceFetchError;
 
 /// Decoded assets are evicted least recently used once they exceed this many bytes.
-pub(crate) const DEFAULT_BUDGET_BYTES: usize = 1024 * 1024;
+pub(crate) const DEFAULT_BUDGET_BYTES: usize =
+    if cfg!(any(target_os = "ios", target_os = "visionos")) {
+        // Multiple inline navigation sources share this LRU with glyphs. A budget
+        // smaller than their combined indexes rebuilds spatial trees for each tile.
+        16 * 1024 * 1024
+    } else {
+        1024 * 1024
+    };
 
 /// A missing or undecodable asset is not requested again for this long.
 const NEGATIVE_TTL: Duration = Duration::from_secs(30);

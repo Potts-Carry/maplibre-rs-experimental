@@ -22,7 +22,7 @@ use crate::{
         tile_sources::{source_max_zoom, TileKind},
     },
     render::{
-        memory_budget::{MemoryBudget, MemoryPressure},
+        memory_budget::MemoryBudget,
         tile_view_pattern::DEFAULT_TILE_SIZE,
         view_state::{ViewState, ViewStatePadding},
     },
@@ -338,11 +338,12 @@ fn effective_cache_budget(world: &World, view_tiles: usize) -> CacheBudget {
             bytes: usize::MAX,
         };
     }
-    let pressure = world
+    let memory = world
         .resources
         .get::<MemoryBudget>()
-        .map_or(MemoryPressure::Comfortable, MemoryBudget::pressure);
-    policy::cache_budget_for_platform(pressure, view_tiles, cfg!(target_arch = "wasm32"))
+        .copied()
+        .unwrap_or_default();
+    policy::view_cache_budget(world, memory, view_tiles)
 }
 
 /// Removes the least recently used settled tiles beyond the cache budget and returns them;

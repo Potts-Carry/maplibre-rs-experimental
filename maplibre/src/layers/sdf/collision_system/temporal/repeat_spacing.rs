@@ -1,4 +1,4 @@
-//! Keeps the repeats of a label along its lines apart on screen, across tiles.
+//! Keeps repeated line and polygon labels apart on screen across tiles.
 //!
 //! `symbol-spacing` spaces a label's repeats along a line in the tile's own pixels, so a tilted
 //! or narrow view that shows a tile magnified near its far edge, or many tiles of one road,
@@ -30,7 +30,7 @@ pub(super) struct RepeatSpacing {
     yielded_to_previous: std::cell::Cell<bool>,
 }
 
-/// A label that repeats along lines, and the centre of its box on screen.
+/// A repeated label and the centre of its box on screen.
 pub(in crate::layers::sdf::collision_system) struct Repeat<'a> {
     layer: &'a str,
     key: &'a Arc<str>,

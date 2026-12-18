@@ -1,6 +1,30 @@
 #![allow(clippy::expect_used, clippy::panic)]
 use super::*;
 
+#[test]
+fn absolute_text_and_icon_share_the_midpoint_above_terrain() -> Result<(), serde_json::Error> {
+    // The fixture's DEM is 1200 m. The midpoint of a surface-to-1800 m
+    // volume must project at the same pixels as a 1500 m absolute anchor.
+    let expected = style(1500., "absolute");
+    let mut value = serde_json::to_value(&expected)?;
+    value["layers"][2]["layout"]["symbol-height-offset"] =
+        serde_json::json!(["*", 0.5, ["+", ["elevation"], 1800]]);
+    let midpoint: Style = serde_json::from_value(value)?;
+    let draw = |style: Style| {
+        let layers = layers(&style);
+        let map = futures::executor::block_on(fixture_map(style, layers, 1));
+        read_blocking(&map)
+    };
+    let reference = draw(expected);
+    let actual = draw(midpoint);
+    for channel in [0, 1] {
+        let bounds = colored_bounds(&actual, channel);
+        assert!(bounds.0 > 70, "channel {channel} invisible");
+        assert_eq!(bounds, colored_bounds(&reference, channel));
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn shared_height_uses_display_zoom_even_for_parent_symbol_geometry() {
     let mut expected = style(100., "ground");

@@ -81,6 +81,12 @@ def build_default_gates(root: Path, base_ref: str, include_actions: bool):
             "env": {},
         },
         {
+            "name": "immersive-stability",
+            "cmd": f'"{sys.executable}" scripts/check-immersive-stability.py --self-test',
+            "cwd": str(root),
+            "env": {},
+        },
+        {
             "name": "web-lib",
             "cmd": "cd web/lib && npx tsc --noEmit && node --test test/*.test.mjs",
             "cwd": str(root),

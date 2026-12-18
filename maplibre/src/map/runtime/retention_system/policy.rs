@@ -119,6 +119,25 @@ pub(super) fn tighten_bytes_for_gpu_cap(
     budget_bytes.min(kept_bytes.saturating_sub(excess))
 }
 
+pub(super) fn view_cache_budget(world: &World, memory: MemoryBudget, drawn: usize) -> CacheBudget {
+    use crate::render::memory_budget::FrameUploads;
+    let is_web = cfg!(target_arch = "wasm32");
+    let mut budget = cache_budget_for_platform(memory.pressure(), drawn, is_web);
+    // A tilted viewport repeatedly exposes and hides large geometry buffers.
+    // Reserve extra space only during motion with reported memory to spare.
+    if !is_web
+        && !memory.is_tight()
+        && world
+            .resources
+            .get::<FrameUploads>()
+            .is_some_and(FrameUploads::is_moving)
+    {
+        let share = memory.available_bytes.unwrap_or_default() / 16;
+        budget.bytes = budget.bytes.max(share.min(256 << 20) as usize);
+    }
+    budget
+}
+
 pub(super) const fn clamp_usize(value: usize, min: usize, max: usize) -> usize {
     if value < min {
         min

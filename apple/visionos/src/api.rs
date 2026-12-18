@@ -46,7 +46,8 @@ use maplibre::{
     RenderPlugin,
 };
 pub use style_props::{
-    maplibre_visionos_set_layout_property, maplibre_visionos_set_paint_property,
+    maplibre_visionos_set_global_state_number, maplibre_visionos_set_layout_property,
+    maplibre_visionos_set_paint_property,
 };
 pub use terrain::{maplibre_visionos_set_pole_elevations, maplibre_visionos_terrain_elevation};
 

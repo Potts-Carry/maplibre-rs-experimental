@@ -11,29 +11,6 @@ use crate::{
     },
 };
 
-fn with_optional_globe_subdivision(
-    tessellator: ZeroTessellator<IndexDataType>,
-    use_globe_geometry: bool,
-    granularity: u32,
-    coords: WorldTileCoords,
-) -> ZeroTessellator<IndexDataType> {
-    if !use_globe_geometry {
-        return tessellator;
-    }
-    let zoom = u8::from(coords.z);
-    let bound = crate::coords::ZOOM_BOUNDS
-        .get(usize::from(zoom))
-        .copied()
-        .unwrap_or_else(|| 1_u32 << zoom);
-    let last_tile = i64::from(bound) - 1;
-    tessellator.with_globe_subdivision(
-        granularity,
-        zoom == 0,
-        coords.y == 0,
-        i64::from(coords.y) == last_tile,
-    )
-}
-
 fn build_base_tessellator(
     paint: &LayerPaint,
     coords: WorldTileCoords,
@@ -72,29 +49,12 @@ fn build_base_tessellator(
                     clip_buffer,
                     ..defaults
                 });
-            let min_grid = if extrusion.may_use_vertex_agl() {
-                32
-            } else {
-                2
-            };
-            if use_globe_geometry {
-                with_optional_globe_subdivision(
-                    tessellator,
-                    true,
-                    granularity_for_zoom(128, min_grid, zoom),
-                    coords,
-                )
-            } else if extrusion.may_use_vertex_agl() {
-                tessellator.with_globe_subdivision(32, false, false, false)
-            } else {
-                tessellator
-            }
+            tessellator.with_extrusion_grid(coords, use_globe_geometry, extrusion)
         }
-        _ => with_optional_globe_subdivision(
-            ZeroTessellator::<IndexDataType>::default(),
+        _ => ZeroTessellator::<IndexDataType>::default().with_projection_grid(
+            coords,
             use_globe_geometry,
             granularity,
-            coords,
         ),
     }
     .with_feature_opacity(paint.opacity(), style_zoom)

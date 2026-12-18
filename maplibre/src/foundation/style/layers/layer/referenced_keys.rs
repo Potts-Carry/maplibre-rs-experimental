@@ -185,7 +185,9 @@ fn collect_vector_paint_keys(paint: &LayerPaint, keys: &mut FxHashSet<String>) -
                 && collect_prop(&p.fill_extrusion_height, keys)
                 && collect_prop(&p.fill_extrusion_base, keys)
                 && collect_prop(&p.fill_extrusion_base_datum, keys)
+                && collect_prop(&p.fill_extrusion_base_min_agl, keys)
                 && collect_prop(&p.fill_extrusion_height_datum, keys)
+                && collect_prop(&p.fill_extrusion_height_min_agl, keys)
                 && collect_prop(&p.fill_extrusion_part, keys)
                 && collect_prop(&p.fill_extrusion_rounded_corner_distance, keys)
                 && collect_translation(&p.fill_extrusion_translate, keys)
@@ -203,6 +205,7 @@ fn collect_vector_paint_keys(paint: &LayerPaint, keys: &mut FxHashSet<String>) -
                 && collect_opt_json(&p.line_dasharray, false, keys)
                 && collect_prop(&p.line_elevation, keys)
                 && collect_prop(&p.line_elevation_datum, keys)
+                && collect_prop(&p.line_elevation_min_agl, keys)
         }
         LayerPaint::Circle(p) => {
             collect_prop(&p.circle_radius, keys)

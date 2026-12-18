@@ -20,6 +20,7 @@ pub(super) struct VectorPhaseCacheKey {
     pub(super) buffer_pool_rev: u64,
     pub(super) style_rev: u64,
     pub(super) layer_state_digest: u64,
+    pub(super) pitch_band: usize,
     pub(super) paint_transition_rev: u64,
     pub(super) needs_mask_borders: bool,
     pub(super) skip_draped: bool,
@@ -73,6 +74,7 @@ pub(super) struct CompiledStyleRules {
     style_rev: Option<u64>,
     has_zoom_dependent_props: bool,
     zoom_breakpoints: Vec<f64>,
+    rim_pitches: Vec<(f64, StyleLayerId)>,
     rules: Vec<(CompiledLayerRule, bool)>,
 }
 
@@ -85,6 +87,7 @@ impl CompiledStyleRules {
         self.style_rev = Some(rev);
         self.has_zoom_dependent_props = false;
         self.zoom_breakpoints.clear();
+        self.rim_pitches.clear();
         self.rules.clear();
         self.rules.reserve(style.layers.len());
         for layer in &style.layers {
@@ -94,6 +97,16 @@ impl CompiledStyleRules {
                 .and_then(crate::vector::pattern::per_feature_pattern)
                 .is_some();
             let rule = CompiledLayerRule::from_layer(layer, style);
+            if rule.is_unclipped_fine_first
+                && let Some(pitch) = layer
+                    .metadata
+                    .as_ref()
+                    .and_then(|m| m.get("maplibre-rs:min-pitch"))
+                    .and_then(serde_json::Value::as_f64)
+                    .filter(|v| (0.0..=90.0).contains(v))
+            {
+                self.rim_pitches.push((pitch.to_radians(), rule.id));
+            }
             if rule.has_zoom_dependent_prop() {
                 self.has_zoom_dependent_props = true;
             }
@@ -102,6 +115,8 @@ impl CompiledStyleRules {
         }
         self.zoom_breakpoints.sort_unstable_by(f64::total_cmp);
         self.zoom_breakpoints.dedup();
+        self.rim_pitches
+            .sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
         true
     }
 
@@ -236,35 +251,58 @@ pub(super) fn admit_overlay_line(
     queued.insert((wrap, coords, within, layer_index))
 }
 
-pub(super) fn has_active_ancestor(
-    active: &FxHashSet<(i32, crate::coords::WorldTileCoords, u32)>,
-    wrap: i32,
-    coords: crate::coords::WorldTileCoords,
-    layer_index: u32,
-) -> bool {
-    let mut current = coords.get_parent();
-    while let Some(ancestor) = current {
-        if active.contains(&(wrap, ancestor, layer_index)) {
-            return true;
-        }
-        current = ancestor.get_parent();
-    }
-    false
+// A 4096-unit tile on a 512-pixel grid has a half-pixel step at two
+// additional zooms. Larger gaps can turn curved walls into staircases.
+const MAX_SHARED_OVERSCALE: u8 = 2;
+
+type ShapeKey = (i32, crate::coords::WorldTileCoords, u32);
+
+/// Unmasked faces cannot blend twice over one another. Keep a local parent
+/// while its children are incomplete, but never let a distant fallback
+/// replace a detailed rim or volume across the view.
+#[derive(Default)]
+pub(super) struct UnmaskedCover {
+    active: FxHashSet<ShapeKey>,
+    coarse: FxHashSet<ShapeKey>,
 }
 
-pub(super) fn has_active_descendant(
-    active: &FxHashSet<(i32, crate::coords::WorldTileCoords, u32)>,
-    wrap: i32,
-    coords: crate::coords::WorldTileCoords,
-    layer_index: u32,
-) -> bool {
-    let parent_z = u8::from(coords.z);
-    active.iter().any(|&(w, cand, idx)| {
-        w == wrap && idx == layer_index && u8::from(cand.z) > parent_z && {
-            let dz = u8::from(cand.z) - parent_z;
-            (cand.x >> dz) == coords.x && (cand.y >> dz) == coords.y
+impl UnmaskedCover {
+    pub(super) fn clear(&mut self) {
+        self.active.clear();
+        self.coarse.clear();
+    }
+
+    pub(super) fn add(&mut self, key: ShapeKey) {
+        if !self.active.insert(key) {
+            return;
         }
-    })
+        let (wrap, mut tile, layer) = key;
+        let min = u8::from(tile.z).saturating_sub(MAX_SHARED_OVERSCALE);
+        while let Some(parent) = tile.get_parent() {
+            if u8::from(parent.z) < min && !self.coarse.insert((wrap, parent, layer)) {
+                break;
+            }
+            tile = parent;
+        }
+    }
+
+    pub(super) fn draws(&self, key: ShapeKey) -> bool {
+        if self.coarse.contains(&key) {
+            return false;
+        }
+        let (wrap, mut tile, layer) = key;
+        for _ in 0..MAX_SHARED_OVERSCALE {
+            let Some(parent) = tile.get_parent() else {
+                break;
+            };
+            let ancestor = (wrap, parent, layer);
+            if self.active.contains(&ancestor) && !self.coarse.contains(&ancestor) {
+                return false;
+            }
+            tile = parent;
+        }
+        true
+    }
 }
 
 #[derive(Default)]
@@ -287,7 +325,7 @@ pub(super) struct VectorQueueScratch {
     pub(super) extrusion_handoff_fill_layers: FxHashSet<StyleLayerId>,
     pub(super) source_maxzoom_by_layer: FxHashMap<StyleLayerId, u8>,
     pub(super) has_visible_heatmap: bool,
-    pub(super) active_unclipped_3d_shapes: FxHashSet<(i32, crate::coords::WorldTileCoords, u32)>,
+    pub(super) cover_3d: UnmaskedCover,
     pub(super) queued_unclipped_3d: FxHashSet<(i32, crate::coords::WorldTileCoords, u32)>,
     pub(super) queued_overlay_lines: FxHashSet<(
         i32,
@@ -302,6 +340,22 @@ pub(super) struct VectorQueueScratch {
 }
 
 impl VectorQueueScratch {
+    // A view change only affects the draw list. Mutating layout here would
+    // invalidate worker geometry every time the camera crossed a threshold.
+    pub(super) fn pitch_band(&self, orbit_pitch: Option<f64>) -> usize {
+        self.compiled
+            .rim_pitches
+            .partition_point(|&(min, _)| orbit_pitch.is_none_or(|p| p >= min))
+    }
+
+    pub(super) fn hidden_by_pitch(&self, band: usize) -> impl Iterator<Item = StyleLayerId> + '_ {
+        self.compiled
+            .rim_pitches
+            .iter()
+            .skip(band)
+            .map(|&(_, id)| id)
+    }
+
     /// Evaluates zoom-dependent layer flags without reallocating or reparsing expressions; returns
     /// cleanly with the exact `layer_state_digest` and only rebuilds hash sets when flags change.
     pub(super) fn sync_style_sets(

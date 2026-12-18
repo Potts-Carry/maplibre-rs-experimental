@@ -42,6 +42,10 @@ pub const DATUM_CODE_SPAN: f32 = 16.0 * NEXT_ZOOM_CODE_SPAN;
 /// The paint properties that shape an extrusion.
 #[derive(Clone)]
 pub struct ExtrusionOptions {
+    /// Local minimum terrain clearance for a fixed MSL floor, in metres.
+    pub base_min_agl: Option<StyleProperty<f32>>,
+    /// Local minimum terrain clearance for a fixed MSL roof, in metres.
+    pub height_min_agl: Option<StyleProperty<f32>>,
     /// Roof height in metres.
     pub height: Option<StyleProperty<f32>>,
     /// Wall base in metres.
@@ -73,6 +77,8 @@ impl ExtrusionOptions {
     pub fn for_paint(paint: &FillExtrusionPaint, overscaling: f64) -> Self {
         let translucent = paint.fill_extrusion_translucent.unwrap_or(false);
         Self {
+            base_min_agl: paint.fill_extrusion_base_min_agl.clone(),
+            height_min_agl: paint.fill_extrusion_height_min_agl.clone(),
             height: paint.fill_extrusion_height.clone(),
             base: paint.fill_extrusion_base.clone(),
             base_datum: paint.fill_extrusion_base_datum.clone(),
@@ -90,6 +96,10 @@ impl ExtrusionOptions {
 /// Base, roof height and vertical datums of a feature at the tile's zoom and one zoom above.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ExtrusionHeights {
+    /// Local minimum terrain clearance for a fixed MSL floor, in metres.
+    pub base_min_agl: Option<f32>,
+    /// Local minimum terrain clearance for a fixed MSL roof, in metres.
+    pub height_min_agl: Option<f32>,
     /// Base at the tile's zoom.
     pub base: f32,
     /// Roof height at the tile's zoom.
@@ -156,14 +166,18 @@ impl ExtrusionHeights {
             .as_ref()
             .and_then(|p| p.zoom_interpolation_bounds())
             .unwrap_or((zoom, zoom + 1.0));
+        let base_datum = evaluate_datum(&options.base_datum);
+        let height_datum = evaluate_datum(&options.height_datum);
         Self {
             height: evaluate(&options.height, hz0),
             base: evaluate(&options.base, bz0),
             height_next: evaluate(&options.height, hz1),
             base_next: evaluate(&options.base, bz1),
             overscale: options.overscale,
-            base_datum: evaluate_datum(&options.base_datum),
-            height_datum: evaluate_datum(&options.height_datum),
+            base_datum,
+            height_datum,
+            base_min_agl: base_datum.min_agl(options.base_min_agl.as_ref(), properties, zoom),
+            height_min_agl: height_datum.min_agl(options.height_min_agl.as_ref(), properties, zoom),
             part,
             rounded_corner_distance: evaluate(&options.rounded_corner_distance, zoom),
             translucent: options.translucent,
@@ -181,6 +195,8 @@ impl ExtrusionHeights {
             base_next: base,
             height_next: height,
             overscale: 0,
+            base_min_agl: None,
+            height_min_agl: None,
             base_datum: ElevationDatum::CentroidAgl,
             height_datum: ElevationDatum::CentroidAgl,
             part: ExtrusionPart::Full,
@@ -192,7 +208,14 @@ impl ExtrusionHeights {
     }
 
     fn has_floor(self) -> bool {
-        self.translucent && (self.base > 0.0 || self.base_next > 0.0)
+        self.translucent && (self.base > 0.0 || self.base_next > 0.0 || self.base_min_agl.is_some())
+    }
+
+    fn follows_terrain(self) -> bool {
+        self.base_datum == ElevationDatum::VertexAgl
+            || self.height_datum == ElevationDatum::VertexAgl
+            || self.base_min_agl.is_some()
+            || self.height_min_agl.is_some()
     }
 
     fn apply(&self, vertex: &mut ShaderVertex, top: bool) {
@@ -204,7 +227,20 @@ impl ExtrusionHeights {
             self.base_next - self.base
         };
         let pair = ElevationDatum::pack_pair(self.base_datum, self.height_datum);
-        vertex.corner_code = pack_extrusion_code(rise, self.overscale, pair);
+        let clearance = match (self.base_min_agl, self.height_min_agl) {
+            (Some(base), Some(height)) => Some((top, if top { height } else { base })),
+            (Some(base), None) => Some((false, base)),
+            (None, Some(height)) => Some((true, height)),
+            _ => None,
+        };
+        vertex.corner_code = match clearance {
+            Some((roof, metres)) if rise == 0.0 => {
+                // Static planes have no zoom rise. A negative tag retains the datum pair,
+                // target plane and clearance until the DEM is available for this tile.
+                -((metres * 16.0 + 1.0) * 32.0 + f32::from(roof) * 16.0 + f32::from(pair))
+            }
+            _ => pack_extrusion_code(rise, self.overscale, pair),
+        };
     }
 }
 
@@ -223,8 +259,20 @@ pub fn pack_extrusion_code(rise: f32, overscale: u8, datum_pair: u8) -> f32 {
 
 /// Unpacks `(base_datum, height_datum)` from an extrusion vertex's `corner_code`.
 pub fn unpack_datum_pair(corner_code: f32) -> (ElevationDatum, ElevationDatum) {
-    let pair = (corner_code / DATUM_CODE_SPAN).floor().clamp(0.0, 8.0) as u8;
+    let pair = if corner_code < 0.0 {
+        ((-corner_code) as u32 & 15) as u8
+    } else {
+        (corner_code / DATUM_CODE_SPAN).floor().clamp(0.0, 8.0) as u8
+    };
     ElevationDatum::unpack_pair(pair)
+}
+
+/// The target plane (true for roof) and its minimum clearance when terrain is available.
+pub(crate) fn extrusion_clearance(corner_code: f32) -> Option<(bool, f32)> {
+    (corner_code < 0.0).then(|| {
+        let code = (-corner_code) as u32;
+        (code & 16 != 0, ((code >> 5) as f32 - 1.0) / 16.0)
+    })
 }
 
 struct RoofVertex {

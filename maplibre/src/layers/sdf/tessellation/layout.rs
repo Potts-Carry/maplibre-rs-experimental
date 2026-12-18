@@ -17,6 +17,22 @@ pub(super) use super::text_offset::{
     anchor_fractions, offset, quad, CollectedSymbol, LineContext, SourceFeature,
 };
 
+/// A polygon crossing tile edges has several candidate poles. Layers requesting
+/// explicit spacing for elevated symbols share the line repeat filter, keyed on
+/// the polygon ID so two nearby regions with identical text stay distinct.
+pub(super) fn polygon_repeat_key(
+    paint: &SymbolPaint,
+    source: SourceFeature,
+) -> Option<std::sync::Arc<str>> {
+    if source.kind != crate::style::filter::GeometryType::Polygon
+        || !paint.uses_shared_height()
+        || !paint.properties.contains_key("symbol-spacing")
+    {
+        return None;
+    }
+    Some(format!("polygon:{}", source.id?).into())
+}
+
 /// What makes two line labels repeats of each other: their text and the images they show,
 /// both those standing in the text as one placeholder each and the icon behind it, so the
 /// same number on an Interstate shield and on a US-route shield are different routes. A

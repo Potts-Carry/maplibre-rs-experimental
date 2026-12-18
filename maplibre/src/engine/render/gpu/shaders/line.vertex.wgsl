@@ -217,7 +217,7 @@ fn main(
         center = vec4<f32>(center.xy + direction * moved / half_viewport * center.w, center.zw);
         // The centre lies on the mesh, but the ground under a pixel-wide edge may rise toward
         // the eye; a bias of a fraction of the distance keeps the line above it.
-        center.z += max(abs(center.z), 1e-8) * TERRAIN_LINE_DEPTH_BIAS;
+        center = terrain_overlay_depth(center);
     } else {
         // The extrusion lies on the map, so it shrinks with distance as the ground does.
         var line_units = line_scale.y;
@@ -288,7 +288,3 @@ fn main(
         ),
     );
 }
-
-// The fraction of its distance by which a line on the terrain is drawn nearer than the
-// surface beneath it.
-const TERRAIN_LINE_DEPTH_BIAS: f32 = 2e-3;
