@@ -112,7 +112,7 @@ fn line_center_places_one_label_and_repeat_distance_follows_the_style() {
 }
 
 #[test]
-fn only_labels_repeated_along_lines_carry_their_repeat_key() {
+fn a_line_repeat_key_distinguishes_line_placement_from_centres_and_points() {
     let line = [[0.0, 2048.0], [4000.0, 2048.0]];
     let repeated = labelled("line", serde_json::json!({}), &line);
     assert!(repeated

@@ -30,7 +30,7 @@ pub(super) struct CollectedSymbol {
     pub vertical: Option<bool>,
     /// Whether the label is the second way of writing a text that has two.
     pub fallback: bool,
-    /// What makes the label a repeat of the others along lines, see `layout::repeat_key`.
+    /// Groups line repeats and polygon fragments across tile boundaries.
     pub repeat_key: Option<std::sync::Arc<str>>,
 }
 
