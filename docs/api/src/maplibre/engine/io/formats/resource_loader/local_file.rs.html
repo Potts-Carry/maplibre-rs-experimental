@@ -212,7 +212,7 @@
 <a href=#212 id=212 data-nosnippet>212</a>            MAX_CACHED_LOCAL_FILES
 <a href=#213 id=213 data-nosnippet>213</a>        );
 <a href=#214 id=214 data-nosnippet>214</a>
-<a href=#215 id=215 data-nosnippet>215</a>        <span class="kw">let _ </span>= std::fs::remove_dir_all(<span class="kw-2">&amp;</span>dir);
+<a href=#215 id=215 data-nosnippet>215</a>        <span class="macro">assert!</span>(std::fs::remove_dir_all(<span class="kw-2">&amp;</span>dir).is_ok());
 <a href=#216 id=216 data-nosnippet>216</a>    }
 <a href=#217 id=217 data-nosnippet>217</a>}
 </code></pre></div></section></main></body></html>

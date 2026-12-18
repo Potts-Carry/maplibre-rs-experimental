@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["ElevationDatum","ExtrusionPart"],"fn":["property_may_be_vertex_agl"]};
+window.SIDEBAR_ITEMS = {"enum":["ElevationDatum","ExtrusionPart","TranslucentProfile"],"fn":["property_may_be_vertex_agl"]};

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["build_base_tessellator","build_tessellator","with_optional_globe_subdivision"]};
+window.SIDEBAR_ITEMS = {"fn":["build_base_tessellator","build_tessellator"]};

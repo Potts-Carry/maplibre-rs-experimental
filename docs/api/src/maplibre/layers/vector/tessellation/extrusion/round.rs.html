@@ -12,7 +12,7 @@
 <a href=#12 id=12 data-nosnippet>12</a>    clip::{is_hole, normalized_rings, on_clipped_edge, rings, signed_area},
 <a href=#13 id=13 data-nosnippet>13</a>    ExtrusionHeights, MAX_EDGE_DISTANCE,
 <a href=#14 id=14 data-nosnippet>14</a>};
-<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use crate</span>::{render::ShaderVertex, style::layer::ElevationDatum};
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span><span class="kw">crate</span>::render::ShaderVertex;
 <a href=#16 id=16 data-nosnippet>16</a>
 <a href=#17 id=17 data-nosnippet>17</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">struct </span>RoundedRing {
 <a href=#18 id=18 data-nosnippet>18</a>    <span class="kw">pub </span>points: Vec&lt;[f32; <span class="number">2</span>]&gt;,
@@ -259,187 +259,186 @@
 <a href=#259 id=259 data-nosnippet>259</a>    rings: <span class="kw-2">&amp;</span>[(RoundedRing, f32)],
 <a href=#260 id=260 data-nosnippet>260</a>    heights: ExtrusionHeights,
 <a href=#261 id=261 data-nosnippet>261</a>) {
-<a href=#262 id=262 data-nosnippet>262</a>    <span class="kw">let </span>subdivide_agl_wall = heights.base_datum == ElevationDatum::VertexAgl
-<a href=#263 id=263 data-nosnippet>263</a>        || heights.height_datum == ElevationDatum::VertexAgl;
-<a href=#264 id=264 data-nosnippet>264</a>    <span class="kw">for </span>(rounded, facing) <span class="kw">in </span>rings {
-<a href=#265 id=265 data-nosnippet>265</a>        <span class="kw">let </span>n = rounded.points.len();
-<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">if </span>n &lt; <span class="number">3 </span>{
-<a href=#267 id=267 data-nosnippet>267</a>            <span class="kw">continue</span>;
-<a href=#268 id=268 data-nosnippet>268</a>        }
-<a href=#269 id=269 data-nosnippet>269</a>        <span class="kw">let </span><span class="kw-2">mut </span>travelled = <span class="number">0.0_f32</span>;
-<a href=#270 id=270 data-nosnippet>270</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..n {
-<a href=#271 id=271 data-nosnippet>271</a>            <span class="kw">let </span>j = (i + <span class="number">1</span>) % n;
-<a href=#272 id=272 data-nosnippet>272</a>            <span class="kw">let </span>(<span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>a), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>b)) = (rounded.points.get(i), rounded.points.get(j)) <span class="kw">else </span>{
-<a href=#273 id=273 data-nosnippet>273</a>                <span class="kw">continue</span>;
-<a href=#274 id=274 data-nosnippet>274</a>            };
-<a href=#275 id=275 data-nosnippet>275</a>            <span class="kw">let </span>(dx, dy) = (b[<span class="number">0</span>] - a[<span class="number">0</span>], b[<span class="number">1</span>] - a[<span class="number">1</span>]);
-<a href=#276 id=276 data-nosnippet>276</a>            <span class="kw">let </span>length = dx.hypot(dy);
-<a href=#277 id=277 data-nosnippet>277</a>            <span class="kw">if </span>on_clipped_edge(a, b, heights.suppress_tile_boundary_walls) || length &lt;= <span class="number">1e-5 </span>{
-<a href=#278 id=278 data-nosnippet>278</a>                <span class="kw">continue</span>;
-<a href=#279 id=279 data-nosnippet>279</a>            }
-<a href=#280 id=280 data-nosnippet>280</a>            <span class="kw">if </span>travelled + length &gt; MAX_EDGE_DISTANCE {
-<a href=#281 id=281 data-nosnippet>281</a>                travelled = <span class="number">0.0</span>;
-<a href=#282 id=282 data-nosnippet>282</a>            }
-<a href=#283 id=283 data-nosnippet>283</a>            <span class="kw">let </span>start = travelled;
-<a href=#284 id=284 data-nosnippet>284</a>            travelled += length;
-<a href=#285 id=285 data-nosnippet>285</a>            <span class="kw">let </span>flat_normal = [<span class="kw-2">*</span>facing * dy / length, -<span class="kw-2">*</span>facing * dx / length];
-<a href=#286 id=286 data-nosnippet>286</a>            <span class="kw">let </span>arc_a = rounded.arc_normals.get(i).copied().flatten();
-<a href=#287 id=287 data-nosnippet>287</a>            <span class="kw">let </span>arc_b = rounded.arc_normals.get(j).copied().flatten();
-<a href=#288 id=288 data-nosnippet>288</a>            <span class="kw">let </span>(na, nb) = <span class="kw">match </span>(arc_a, arc_b) {
-<a href=#289 id=289 data-nosnippet>289</a>                (<span class="prelude-val">Some</span>(na), <span class="prelude-val">Some</span>(nb))
-<a href=#290 id=290 data-nosnippet>290</a>                    <span class="kw">if </span>na[<span class="number">0</span>] * flat_normal[<span class="number">0</span>] + na[<span class="number">1</span>] * flat_normal[<span class="number">1</span>] &gt; <span class="number">0.25
-<a href=#291 id=291 data-nosnippet>291</a>                        </span>&amp;&amp; nb[<span class="number">0</span>] * flat_normal[<span class="number">0</span>] + nb[<span class="number">1</span>] * flat_normal[<span class="number">1</span>] &gt; <span class="number">0.25 </span>=&gt;
-<a href=#292 id=292 data-nosnippet>292</a>                {
-<a href=#293 id=293 data-nosnippet>293</a>                    (na, nb)
-<a href=#294 id=294 data-nosnippet>294</a>                }
-<a href=#295 id=295 data-nosnippet>295</a>                <span class="kw">_ </span>=&gt; (flat_normal, flat_normal),
-<a href=#296 id=296 data-nosnippet>296</a>            };
-<a href=#297 id=297 data-nosnippet>297</a>            <span class="kw">let </span>steps = <span class="kw">if </span>subdivide_agl_wall {
-<a href=#298 id=298 data-nosnippet>298</a>                (length / <span class="number">128.0</span>).ceil().max(<span class="number">1.0</span>) <span class="kw">as </span>u32
-<a href=#299 id=299 data-nosnippet>299</a>            } <span class="kw">else </span>{
-<a href=#300 id=300 data-nosnippet>300</a>                <span class="number">1
-<a href=#301 id=301 data-nosnippet>301</a>            </span>};
-<a href=#302 id=302 data-nosnippet>302</a>            <span class="kw">for </span>step <span class="kw">in </span><span class="number">0</span>..steps {
-<a href=#303 id=303 data-nosnippet>303</a>                <span class="kw">let </span>t0 = step <span class="kw">as </span>f32 / steps <span class="kw">as </span>f32;
-<a href=#304 id=304 data-nosnippet>304</a>                <span class="kw">let </span>t1 = (step + <span class="number">1</span>) <span class="kw">as </span>f32 / steps <span class="kw">as </span>f32;
-<a href=#305 id=305 data-nosnippet>305</a>                <span class="kw">let </span>p0 = [a[<span class="number">0</span>] + dx * t0, a[<span class="number">1</span>] + dy * t0];
-<a href=#306 id=306 data-nosnippet>306</a>                <span class="kw">let </span>p1 = <span class="kw">if </span>step + <span class="number">1 </span>== steps {
-<a href=#307 id=307 data-nosnippet>307</a>                    b
-<a href=#308 id=308 data-nosnippet>308</a>                } <span class="kw">else </span>{
-<a href=#309 id=309 data-nosnippet>309</a>                    [a[<span class="number">0</span>] + dx * t1, a[<span class="number">1</span>] + dy * t1]
-<a href=#310 id=310 data-nosnippet>310</a>                };
-<a href=#311 id=311 data-nosnippet>311</a>                <span class="kw">let </span>lerp_norm = |t: f32| {
-<a href=#312 id=312 data-nosnippet>312</a>                    <span class="kw">let </span>rx = na[<span class="number">0</span>] + (nb[<span class="number">0</span>] - na[<span class="number">0</span>]) * t;
-<a href=#313 id=313 data-nosnippet>313</a>                    <span class="kw">let </span>ry = na[<span class="number">1</span>] + (nb[<span class="number">1</span>] - na[<span class="number">1</span>]) * t;
-<a href=#314 id=314 data-nosnippet>314</a>                    <span class="kw">let </span>len = rx.hypot(ry).max(<span class="number">1e-6</span>);
-<a href=#315 id=315 data-nosnippet>315</a>                    [rx / len, ry / len]
-<a href=#316 id=316 data-nosnippet>316</a>                };
-<a href=#317 id=317 data-nosnippet>317</a>                <span class="kw">let </span>d0 = start + length * (<span class="number">1.0 </span>- t0);
-<a href=#318 id=318 data-nosnippet>318</a>                <span class="kw">let </span>d1 = <span class="kw">if </span>step + <span class="number">1 </span>== steps {
-<a href=#319 id=319 data-nosnippet>319</a>                    start
-<a href=#320 id=320 data-nosnippet>320</a>                } <span class="kw">else </span>{
-<a href=#321 id=321 data-nosnippet>321</a>                    start + length * (<span class="number">1.0 </span>- t1)
-<a href=#322 id=322 data-nosnippet>322</a>                };
-<a href=#323 id=323 data-nosnippet>323</a>                push_smooth_wall(
-<a href=#324 id=324 data-nosnippet>324</a>                    buffer,
-<a href=#325 id=325 data-nosnippet>325</a>                    [p0, p1],
-<a href=#326 id=326 data-nosnippet>326</a>                    [lerp_norm(t0), lerp_norm(t1)],
-<a href=#327 id=327 data-nosnippet>327</a>                    heights,
-<a href=#328 id=328 data-nosnippet>328</a>                    [d0, d1],
-<a href=#329 id=329 data-nosnippet>329</a>                );
-<a href=#330 id=330 data-nosnippet>330</a>            }
-<a href=#331 id=331 data-nosnippet>331</a>        }
-<a href=#332 id=332 data-nosnippet>332</a>    }
-<a href=#333 id=333 data-nosnippet>333</a>}
-<a href=#334 id=334 data-nosnippet>334</a>
-<a href=#335 id=335 data-nosnippet>335</a><span class="attr">#[cfg(test)]
-<a href=#336 id=336 data-nosnippet>336</a></span><span class="kw">mod </span>tests {
-<a href=#337 id=337 data-nosnippet>337</a>    <span class="attr">#![cfg_attr(test, allow(clippy::expect_used))]
-<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="kw">use </span>lyon::{math::point, path::Path, tessellation::VertexBuffers};
-<a href=#339 id=339 data-nosnippet>339</a>
-<a href=#340 id=340 data-nosnippet>340</a>    <span class="kw">use crate</span>::{
-<a href=#341 id=341 data-nosnippet>341</a>        render::ShaderVertex,
-<a href=#342 id=342 data-nosnippet>342</a>        style::layer::StyleLayer,
-<a href=#343 id=343 data-nosnippet>343</a>        vector::tessellation::extrusion::{extrude, ExtrusionHeights},
-<a href=#344 id=344 data-nosnippet>344</a>    };
-<a href=#345 id=345 data-nosnippet>345</a>
-<a href=#346 id=346 data-nosnippet>346</a>    <span class="kw">fn </span>square_path([x0, y0, x1, y1]: [f32; <span class="number">4</span>]) -&gt; Path {
-<a href=#347 id=347 data-nosnippet>347</a>        <span class="kw">let </span><span class="kw-2">mut </span>builder = Path::builder();
-<a href=#348 id=348 data-nosnippet>348</a>        builder.begin(point(x0, y0));
-<a href=#349 id=349 data-nosnippet>349</a>        builder.line_to(point(x1, y0));
-<a href=#350 id=350 data-nosnippet>350</a>        builder.line_to(point(x1, y1));
-<a href=#351 id=351 data-nosnippet>351</a>        builder.line_to(point(x0, y1));
-<a href=#352 id=352 data-nosnippet>352</a>        builder.end(<span class="bool-val">true</span>);
-<a href=#353 id=353 data-nosnippet>353</a>        builder.build()
-<a href=#354 id=354 data-nosnippet>354</a>    }
-<a href=#355 id=355 data-nosnippet>355</a>
-<a href=#356 id=356 data-nosnippet>356</a>    <span class="attr">#[test]
-<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="kw">fn </span>rounded_corner_distance_generates_smooth_fillet_walls_and_clamps_to_half_segment() {
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">let </span>sharp_heights = ExtrusionHeights::constant(<span class="number">0.0</span>, <span class="number">20.0</span>);
-<a href=#359 id=359 data-nosnippet>359</a>        <span class="kw">let </span><span class="kw-2">mut </span>sharp_buf = VertexBuffers::&lt;ShaderVertex, u32&gt;::new();
-<a href=#360 id=360 data-nosnippet>360</a>        extrude(
-<a href=#361 id=361 data-nosnippet>361</a>            <span class="kw-2">&amp;</span>square_path([<span class="number">100.0</span>, <span class="number">100.0</span>, <span class="number">300.0</span>, <span class="number">300.0</span>]),
-<a href=#362 id=362 data-nosnippet>362</a>            sharp_heights,
-<a href=#363 id=363 data-nosnippet>363</a>            <span class="kw-2">&amp;mut </span>sharp_buf,
-<a href=#364 id=364 data-nosnippet>364</a>            (<span class="number">0.02</span>, |<span class="kw">_</span>, <span class="kw">_</span>| <span class="prelude-val">Ok</span>(())),
-<a href=#365 id=365 data-nosnippet>365</a>        )
-<a href=#366 id=366 data-nosnippet>366</a>        .expect(<span class="string">"sharp extrudes"</span>);
-<a href=#367 id=367 data-nosnippet>367</a>
-<a href=#368 id=368 data-nosnippet>368</a>        <span class="kw">let </span><span class="kw-2">mut </span>rounded_heights = ExtrusionHeights::constant(<span class="number">0.0</span>, <span class="number">20.0</span>);
-<a href=#369 id=369 data-nosnippet>369</a>        rounded_heights.rounded_corner_distance = <span class="number">40.0</span>;
-<a href=#370 id=370 data-nosnippet>370</a>        <span class="kw">let </span><span class="kw-2">mut </span>rounded_buf = VertexBuffers::&lt;ShaderVertex, u32&gt;::new();
-<a href=#371 id=371 data-nosnippet>371</a>        extrude(
-<a href=#372 id=372 data-nosnippet>372</a>            <span class="kw-2">&amp;</span>square_path([<span class="number">100.0</span>, <span class="number">100.0</span>, <span class="number">300.0</span>, <span class="number">300.0</span>]),
-<a href=#373 id=373 data-nosnippet>373</a>            rounded_heights,
-<a href=#374 id=374 data-nosnippet>374</a>            <span class="kw-2">&amp;mut </span>rounded_buf,
-<a href=#375 id=375 data-nosnippet>375</a>            (<span class="number">0.02</span>, |<span class="kw">_</span>, <span class="kw">_</span>| <span class="prelude-val">Ok</span>(())),
-<a href=#376 id=376 data-nosnippet>376</a>        )
-<a href=#377 id=377 data-nosnippet>377</a>        .expect(<span class="string">"rounded extrudes"</span>);
-<a href=#378 id=378 data-nosnippet>378</a>
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">let </span>sharp_walls = sharp_buf
-<a href=#380 id=380 data-nosnippet>380</a>            .vertices
-<a href=#381 id=381 data-nosnippet>381</a>            .iter()
-<a href=#382 id=382 data-nosnippet>382</a>            .filter(|v| v.normal != [<span class="number">0.0</span>, <span class="number">0.0</span>])
-<a href=#383 id=383 data-nosnippet>383</a>            .count();
-<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw">let </span>rounded_walls: Vec&lt;<span class="kw-2">&amp;</span>ShaderVertex&gt; = rounded_buf
-<a href=#385 id=385 data-nosnippet>385</a>            .vertices
-<a href=#386 id=386 data-nosnippet>386</a>            .iter()
-<a href=#387 id=387 data-nosnippet>387</a>            .filter(|v| v.normal != [<span class="number">0.0</span>, <span class="number">0.0</span>])
-<a href=#388 id=388 data-nosnippet>388</a>            .collect();
-<a href=#389 id=389 data-nosnippet>389</a>        <span class="macro">assert!</span>(
-<a href=#390 id=390 data-nosnippet>390</a>            rounded_walls.len() &gt; sharp_walls,
-<a href=#391 id=391 data-nosnippet>391</a>            <span class="string">"rounded square must emit smooth arc wall segments ({} &gt; {sharp_walls})"</span>,
-<a href=#392 id=392 data-nosnippet>392</a>            rounded_walls.len()
-<a href=#393 id=393 data-nosnippet>393</a>        );
-<a href=#394 id=394 data-nosnippet>394</a>        <span class="comment">// None of the original sharp corners `(100, 100)`, `(300, 100)` remain on the rounded hull.
-<a href=#395 id=395 data-nosnippet>395</a>        </span><span class="macro">assert!</span>(!rounded_buf
-<a href=#396 id=396 data-nosnippet>396</a>            .vertices
-<a href=#397 id=397 data-nosnippet>397</a>            .iter()
-<a href=#398 id=398 data-nosnippet>398</a>            .any(|v| (v.position[<span class="number">0</span>] - <span class="number">100.0</span>).abs() &lt; <span class="number">1e-3 </span>&amp;&amp; (v.position[<span class="number">1</span>] - <span class="number">100.0</span>).abs() &lt; <span class="number">1e-3</span>));
-<a href=#399 id=399 data-nosnippet>399</a>        <span class="comment">// Diagonal normals exist on the rounded corner arcs.
-<a href=#400 id=400 data-nosnippet>400</a>        </span><span class="macro">assert!</span>(rounded_walls.iter().any(|v| {
-<a href=#401 id=401 data-nosnippet>401</a>            <span class="kw">let </span>len = v.normal[<span class="number">0</span>].hypot(v.normal[<span class="number">1</span>]);
-<a href=#402 id=402 data-nosnippet>402</a>            <span class="kw">let </span>nx = (v.normal[<span class="number">0</span>] / len).abs();
-<a href=#403 id=403 data-nosnippet>403</a>            <span class="kw">let </span>ny = (v.normal[<span class="number">1</span>] / len).abs();
-<a href=#404 id=404 data-nosnippet>404</a>            nx &gt; <span class="number">0.3 </span>&amp;&amp; ny &gt; <span class="number">0.3
-<a href=#405 id=405 data-nosnippet>405</a>        </span>}));
-<a href=#406 id=406 data-nosnippet>406</a>
-<a href=#407 id=407 data-nosnippet>407</a>        <span class="comment">// Clamping test: radius larger than half the 200-unit edge still stays inside [100..300].
-<a href=#408 id=408 data-nosnippet>408</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>huge_heights = ExtrusionHeights::constant(<span class="number">0.0</span>, <span class="number">20.0</span>);
-<a href=#409 id=409 data-nosnippet>409</a>        huge_heights.rounded_corner_distance = <span class="number">500.0</span>;
-<a href=#410 id=410 data-nosnippet>410</a>        <span class="kw">let </span><span class="kw-2">mut </span>huge_buf = VertexBuffers::&lt;ShaderVertex, u32&gt;::new();
-<a href=#411 id=411 data-nosnippet>411</a>        extrude(
-<a href=#412 id=412 data-nosnippet>412</a>            <span class="kw-2">&amp;</span>square_path([<span class="number">100.0</span>, <span class="number">100.0</span>, <span class="number">300.0</span>, <span class="number">300.0</span>]),
-<a href=#413 id=413 data-nosnippet>413</a>            huge_heights,
-<a href=#414 id=414 data-nosnippet>414</a>            <span class="kw-2">&amp;mut </span>huge_buf,
-<a href=#415 id=415 data-nosnippet>415</a>            (<span class="number">0.02</span>, |<span class="kw">_</span>, <span class="kw">_</span>| <span class="prelude-val">Ok</span>(())),
-<a href=#416 id=416 data-nosnippet>416</a>        )
-<a href=#417 id=417 data-nosnippet>417</a>        .expect(<span class="string">"clamped extrudes"</span>);
-<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">for </span>v <span class="kw">in </span><span class="kw-2">&amp;</span>huge_buf.vertices {
-<a href=#419 id=419 data-nosnippet>419</a>            <span class="macro">assert!</span>((<span class="number">99.9</span>..=<span class="number">300.1</span>).contains(<span class="kw-2">&amp;</span>v.position[<span class="number">0</span>]));
-<a href=#420 id=420 data-nosnippet>420</a>            <span class="macro">assert!</span>((<span class="number">99.9</span>..=<span class="number">300.1</span>).contains(<span class="kw-2">&amp;</span>v.position[<span class="number">1</span>]));
-<a href=#421 id=421 data-nosnippet>421</a>        }
-<a href=#422 id=422 data-nosnippet>422</a>    }
-<a href=#423 id=423 data-nosnippet>423</a>
-<a href=#424 id=424 data-nosnippet>424</a>    <span class="attr">#[test]
-<a href=#425 id=425 data-nosnippet>425</a>    </span><span class="kw">fn </span>layer_accepts_rounded_corner_distance_in_paint_or_layout() {
-<a href=#426 id=426 data-nosnippet>426</a>        <span class="kw">let </span>from_paint: StyleLayer = serde_json::from_value(<span class="macro">serde_json::json!</span>({
-<a href=#427 id=427 data-nosnippet>427</a>            <span class="string">"id"</span>: <span class="string">"b1"</span>,
-<a href=#428 id=428 data-nosnippet>428</a>            <span class="string">"type"</span>: <span class="string">"fill-extrusion"</span>,
-<a href=#429 id=429 data-nosnippet>429</a>            <span class="string">"source"</span>: <span class="string">"s"</span>,
-<a href=#430 id=430 data-nosnippet>430</a>            <span class="string">"paint"</span>: { <span class="string">"fill-extrusion-rounded-corner-distance"</span>: <span class="number">8.0 </span>}
-<a href=#431 id=431 data-nosnippet>431</a>        }))
-<a href=#432 id=432 data-nosnippet>432</a>        .expect(<span class="string">"paint parses"</span>);
-<a href=#433 id=433 data-nosnippet>433</a>        <span class="kw">let </span>from_layout: StyleLayer = serde_json::from_value(<span class="macro">serde_json::json!</span>({
-<a href=#434 id=434 data-nosnippet>434</a>            <span class="string">"id"</span>: <span class="string">"b2"</span>,
-<a href=#435 id=435 data-nosnippet>435</a>            <span class="string">"type"</span>: <span class="string">"fill-extrusion"</span>,
-<a href=#436 id=436 data-nosnippet>436</a>            <span class="string">"source"</span>: <span class="string">"s"</span>,
-<a href=#437 id=437 data-nosnippet>437</a>            <span class="string">"layout"</span>: { <span class="string">"fill-extrusion-rounded-corner-distance"</span>: <span class="number">8.0 </span>}
-<a href=#438 id=438 data-nosnippet>438</a>        }))
-<a href=#439 id=439 data-nosnippet>439</a>        .expect(<span class="string">"layout parses"</span>);
-<a href=#440 id=440 data-nosnippet>440</a>        <span class="kw">let </span>style = <span class="kw">crate</span>::style::Style::default();
-<a href=#441 id=441 data-nosnippet>441</a>        <span class="macro">assert!</span>(style.validate_layer(<span class="kw-2">&amp;</span>from_paint).is_empty());
-<a href=#442 id=442 data-nosnippet>442</a>        <span class="macro">assert!</span>(style.validate_layer(<span class="kw-2">&amp;</span>from_layout).is_empty());
-<a href=#443 id=443 data-nosnippet>443</a>    }
-<a href=#444 id=444 data-nosnippet>444</a>}
+<a href=#262 id=262 data-nosnippet>262</a>    <span class="kw">let </span>subdivide_agl_wall = heights.follows_terrain();
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">for </span>(rounded, facing) <span class="kw">in </span>rings {
+<a href=#264 id=264 data-nosnippet>264</a>        <span class="kw">let </span>n = rounded.points.len();
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="kw">if </span>n &lt; <span class="number">3 </span>{
+<a href=#266 id=266 data-nosnippet>266</a>            <span class="kw">continue</span>;
+<a href=#267 id=267 data-nosnippet>267</a>        }
+<a href=#268 id=268 data-nosnippet>268</a>        <span class="kw">let </span><span class="kw-2">mut </span>travelled = <span class="number">0.0_f32</span>;
+<a href=#269 id=269 data-nosnippet>269</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..n {
+<a href=#270 id=270 data-nosnippet>270</a>            <span class="kw">let </span>j = (i + <span class="number">1</span>) % n;
+<a href=#271 id=271 data-nosnippet>271</a>            <span class="kw">let </span>(<span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>a), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>b)) = (rounded.points.get(i), rounded.points.get(j)) <span class="kw">else </span>{
+<a href=#272 id=272 data-nosnippet>272</a>                <span class="kw">continue</span>;
+<a href=#273 id=273 data-nosnippet>273</a>            };
+<a href=#274 id=274 data-nosnippet>274</a>            <span class="kw">let </span>(dx, dy) = (b[<span class="number">0</span>] - a[<span class="number">0</span>], b[<span class="number">1</span>] - a[<span class="number">1</span>]);
+<a href=#275 id=275 data-nosnippet>275</a>            <span class="kw">let </span>length = dx.hypot(dy);
+<a href=#276 id=276 data-nosnippet>276</a>            <span class="kw">if </span>on_clipped_edge(a, b, heights.suppress_tile_boundary_walls) || length &lt;= <span class="number">1e-5 </span>{
+<a href=#277 id=277 data-nosnippet>277</a>                <span class="kw">continue</span>;
+<a href=#278 id=278 data-nosnippet>278</a>            }
+<a href=#279 id=279 data-nosnippet>279</a>            <span class="kw">if </span>travelled + length &gt; MAX_EDGE_DISTANCE {
+<a href=#280 id=280 data-nosnippet>280</a>                travelled = <span class="number">0.0</span>;
+<a href=#281 id=281 data-nosnippet>281</a>            }
+<a href=#282 id=282 data-nosnippet>282</a>            <span class="kw">let </span>start = travelled;
+<a href=#283 id=283 data-nosnippet>283</a>            travelled += length;
+<a href=#284 id=284 data-nosnippet>284</a>            <span class="kw">let </span>flat_normal = [<span class="kw-2">*</span>facing * dy / length, -<span class="kw-2">*</span>facing * dx / length];
+<a href=#285 id=285 data-nosnippet>285</a>            <span class="kw">let </span>arc_a = rounded.arc_normals.get(i).copied().flatten();
+<a href=#286 id=286 data-nosnippet>286</a>            <span class="kw">let </span>arc_b = rounded.arc_normals.get(j).copied().flatten();
+<a href=#287 id=287 data-nosnippet>287</a>            <span class="kw">let </span>(na, nb) = <span class="kw">match </span>(arc_a, arc_b) {
+<a href=#288 id=288 data-nosnippet>288</a>                (<span class="prelude-val">Some</span>(na), <span class="prelude-val">Some</span>(nb))
+<a href=#289 id=289 data-nosnippet>289</a>                    <span class="kw">if </span>na[<span class="number">0</span>] * flat_normal[<span class="number">0</span>] + na[<span class="number">1</span>] * flat_normal[<span class="number">1</span>] &gt; <span class="number">0.25
+<a href=#290 id=290 data-nosnippet>290</a>                        </span>&amp;&amp; nb[<span class="number">0</span>] * flat_normal[<span class="number">0</span>] + nb[<span class="number">1</span>] * flat_normal[<span class="number">1</span>] &gt; <span class="number">0.25 </span>=&gt;
+<a href=#291 id=291 data-nosnippet>291</a>                {
+<a href=#292 id=292 data-nosnippet>292</a>                    (na, nb)
+<a href=#293 id=293 data-nosnippet>293</a>                }
+<a href=#294 id=294 data-nosnippet>294</a>                <span class="kw">_ </span>=&gt; (flat_normal, flat_normal),
+<a href=#295 id=295 data-nosnippet>295</a>            };
+<a href=#296 id=296 data-nosnippet>296</a>            <span class="kw">let </span>steps = <span class="kw">if </span>subdivide_agl_wall {
+<a href=#297 id=297 data-nosnippet>297</a>                (length / <span class="number">128.0</span>).ceil().max(<span class="number">1.0</span>) <span class="kw">as </span>u32
+<a href=#298 id=298 data-nosnippet>298</a>            } <span class="kw">else </span>{
+<a href=#299 id=299 data-nosnippet>299</a>                <span class="number">1
+<a href=#300 id=300 data-nosnippet>300</a>            </span>};
+<a href=#301 id=301 data-nosnippet>301</a>            <span class="kw">for </span>step <span class="kw">in </span><span class="number">0</span>..steps {
+<a href=#302 id=302 data-nosnippet>302</a>                <span class="kw">let </span>t0 = step <span class="kw">as </span>f32 / steps <span class="kw">as </span>f32;
+<a href=#303 id=303 data-nosnippet>303</a>                <span class="kw">let </span>t1 = (step + <span class="number">1</span>) <span class="kw">as </span>f32 / steps <span class="kw">as </span>f32;
+<a href=#304 id=304 data-nosnippet>304</a>                <span class="kw">let </span>p0 = [a[<span class="number">0</span>] + dx * t0, a[<span class="number">1</span>] + dy * t0];
+<a href=#305 id=305 data-nosnippet>305</a>                <span class="kw">let </span>p1 = <span class="kw">if </span>step + <span class="number">1 </span>== steps {
+<a href=#306 id=306 data-nosnippet>306</a>                    b
+<a href=#307 id=307 data-nosnippet>307</a>                } <span class="kw">else </span>{
+<a href=#308 id=308 data-nosnippet>308</a>                    [a[<span class="number">0</span>] + dx * t1, a[<span class="number">1</span>] + dy * t1]
+<a href=#309 id=309 data-nosnippet>309</a>                };
+<a href=#310 id=310 data-nosnippet>310</a>                <span class="kw">let </span>lerp_norm = |t: f32| {
+<a href=#311 id=311 data-nosnippet>311</a>                    <span class="kw">let </span>rx = na[<span class="number">0</span>] + (nb[<span class="number">0</span>] - na[<span class="number">0</span>]) * t;
+<a href=#312 id=312 data-nosnippet>312</a>                    <span class="kw">let </span>ry = na[<span class="number">1</span>] + (nb[<span class="number">1</span>] - na[<span class="number">1</span>]) * t;
+<a href=#313 id=313 data-nosnippet>313</a>                    <span class="kw">let </span>len = rx.hypot(ry).max(<span class="number">1e-6</span>);
+<a href=#314 id=314 data-nosnippet>314</a>                    [rx / len, ry / len]
+<a href=#315 id=315 data-nosnippet>315</a>                };
+<a href=#316 id=316 data-nosnippet>316</a>                <span class="kw">let </span>d0 = start + length * (<span class="number">1.0 </span>- t0);
+<a href=#317 id=317 data-nosnippet>317</a>                <span class="kw">let </span>d1 = <span class="kw">if </span>step + <span class="number">1 </span>== steps {
+<a href=#318 id=318 data-nosnippet>318</a>                    start
+<a href=#319 id=319 data-nosnippet>319</a>                } <span class="kw">else </span>{
+<a href=#320 id=320 data-nosnippet>320</a>                    start + length * (<span class="number">1.0 </span>- t1)
+<a href=#321 id=321 data-nosnippet>321</a>                };
+<a href=#322 id=322 data-nosnippet>322</a>                push_smooth_wall(
+<a href=#323 id=323 data-nosnippet>323</a>                    buffer,
+<a href=#324 id=324 data-nosnippet>324</a>                    [p0, p1],
+<a href=#325 id=325 data-nosnippet>325</a>                    [lerp_norm(t0), lerp_norm(t1)],
+<a href=#326 id=326 data-nosnippet>326</a>                    heights,
+<a href=#327 id=327 data-nosnippet>327</a>                    [d0, d1],
+<a href=#328 id=328 data-nosnippet>328</a>                );
+<a href=#329 id=329 data-nosnippet>329</a>            }
+<a href=#330 id=330 data-nosnippet>330</a>        }
+<a href=#331 id=331 data-nosnippet>331</a>    }
+<a href=#332 id=332 data-nosnippet>332</a>}
+<a href=#333 id=333 data-nosnippet>333</a>
+<a href=#334 id=334 data-nosnippet>334</a><span class="attr">#[cfg(test)]
+<a href=#335 id=335 data-nosnippet>335</a></span><span class="kw">mod </span>tests {
+<a href=#336 id=336 data-nosnippet>336</a>    <span class="attr">#![cfg_attr(test, allow(clippy::expect_used))]
+<a href=#337 id=337 data-nosnippet>337</a>    </span><span class="kw">use </span>lyon::{math::point, path::Path, tessellation::VertexBuffers};
+<a href=#338 id=338 data-nosnippet>338</a>
+<a href=#339 id=339 data-nosnippet>339</a>    <span class="kw">use crate</span>::{
+<a href=#340 id=340 data-nosnippet>340</a>        render::ShaderVertex,
+<a href=#341 id=341 data-nosnippet>341</a>        style::layer::StyleLayer,
+<a href=#342 id=342 data-nosnippet>342</a>        vector::tessellation::extrusion::{extrude, ExtrusionHeights},
+<a href=#343 id=343 data-nosnippet>343</a>    };
+<a href=#344 id=344 data-nosnippet>344</a>
+<a href=#345 id=345 data-nosnippet>345</a>    <span class="kw">fn </span>square_path([x0, y0, x1, y1]: [f32; <span class="number">4</span>]) -&gt; Path {
+<a href=#346 id=346 data-nosnippet>346</a>        <span class="kw">let </span><span class="kw-2">mut </span>builder = Path::builder();
+<a href=#347 id=347 data-nosnippet>347</a>        builder.begin(point(x0, y0));
+<a href=#348 id=348 data-nosnippet>348</a>        builder.line_to(point(x1, y0));
+<a href=#349 id=349 data-nosnippet>349</a>        builder.line_to(point(x1, y1));
+<a href=#350 id=350 data-nosnippet>350</a>        builder.line_to(point(x0, y1));
+<a href=#351 id=351 data-nosnippet>351</a>        builder.end(<span class="bool-val">true</span>);
+<a href=#352 id=352 data-nosnippet>352</a>        builder.build()
+<a href=#353 id=353 data-nosnippet>353</a>    }
+<a href=#354 id=354 data-nosnippet>354</a>
+<a href=#355 id=355 data-nosnippet>355</a>    <span class="attr">#[test]
+<a href=#356 id=356 data-nosnippet>356</a>    </span><span class="kw">fn </span>rounded_corner_distance_generates_smooth_fillet_walls_and_clamps_to_half_segment() {
+<a href=#357 id=357 data-nosnippet>357</a>        <span class="kw">let </span>sharp_heights = ExtrusionHeights::constant(<span class="number">0.0</span>, <span class="number">20.0</span>);
+<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">let </span><span class="kw-2">mut </span>sharp_buf = VertexBuffers::&lt;ShaderVertex, u32&gt;::new();
+<a href=#359 id=359 data-nosnippet>359</a>        extrude(
+<a href=#360 id=360 data-nosnippet>360</a>            <span class="kw-2">&amp;</span>square_path([<span class="number">100.0</span>, <span class="number">100.0</span>, <span class="number">300.0</span>, <span class="number">300.0</span>]),
+<a href=#361 id=361 data-nosnippet>361</a>            sharp_heights,
+<a href=#362 id=362 data-nosnippet>362</a>            <span class="kw-2">&amp;mut </span>sharp_buf,
+<a href=#363 id=363 data-nosnippet>363</a>            (<span class="number">0.02</span>, |<span class="kw">_</span>, <span class="kw">_</span>| <span class="prelude-val">Ok</span>(())),
+<a href=#364 id=364 data-nosnippet>364</a>        )
+<a href=#365 id=365 data-nosnippet>365</a>        .expect(<span class="string">"sharp extrudes"</span>);
+<a href=#366 id=366 data-nosnippet>366</a>
+<a href=#367 id=367 data-nosnippet>367</a>        <span class="kw">let </span><span class="kw-2">mut </span>rounded_heights = ExtrusionHeights::constant(<span class="number">0.0</span>, <span class="number">20.0</span>);
+<a href=#368 id=368 data-nosnippet>368</a>        rounded_heights.rounded_corner_distance = <span class="number">40.0</span>;
+<a href=#369 id=369 data-nosnippet>369</a>        <span class="kw">let </span><span class="kw-2">mut </span>rounded_buf = VertexBuffers::&lt;ShaderVertex, u32&gt;::new();
+<a href=#370 id=370 data-nosnippet>370</a>        extrude(
+<a href=#371 id=371 data-nosnippet>371</a>            <span class="kw-2">&amp;</span>square_path([<span class="number">100.0</span>, <span class="number">100.0</span>, <span class="number">300.0</span>, <span class="number">300.0</span>]),
+<a href=#372 id=372 data-nosnippet>372</a>            rounded_heights,
+<a href=#373 id=373 data-nosnippet>373</a>            <span class="kw-2">&amp;mut </span>rounded_buf,
+<a href=#374 id=374 data-nosnippet>374</a>            (<span class="number">0.02</span>, |<span class="kw">_</span>, <span class="kw">_</span>| <span class="prelude-val">Ok</span>(())),
+<a href=#375 id=375 data-nosnippet>375</a>        )
+<a href=#376 id=376 data-nosnippet>376</a>        .expect(<span class="string">"rounded extrudes"</span>);
+<a href=#377 id=377 data-nosnippet>377</a>
+<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span>sharp_walls = sharp_buf
+<a href=#379 id=379 data-nosnippet>379</a>            .vertices
+<a href=#380 id=380 data-nosnippet>380</a>            .iter()
+<a href=#381 id=381 data-nosnippet>381</a>            .filter(|v| v.normal != [<span class="number">0.0</span>, <span class="number">0.0</span>])
+<a href=#382 id=382 data-nosnippet>382</a>            .count();
+<a href=#383 id=383 data-nosnippet>383</a>        <span class="kw">let </span>rounded_walls: Vec&lt;<span class="kw-2">&amp;</span>ShaderVertex&gt; = rounded_buf
+<a href=#384 id=384 data-nosnippet>384</a>            .vertices
+<a href=#385 id=385 data-nosnippet>385</a>            .iter()
+<a href=#386 id=386 data-nosnippet>386</a>            .filter(|v| v.normal != [<span class="number">0.0</span>, <span class="number">0.0</span>])
+<a href=#387 id=387 data-nosnippet>387</a>            .collect();
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="macro">assert!</span>(
+<a href=#389 id=389 data-nosnippet>389</a>            rounded_walls.len() &gt; sharp_walls,
+<a href=#390 id=390 data-nosnippet>390</a>            <span class="string">"rounded square must emit smooth arc wall segments ({} &gt; {sharp_walls})"</span>,
+<a href=#391 id=391 data-nosnippet>391</a>            rounded_walls.len()
+<a href=#392 id=392 data-nosnippet>392</a>        );
+<a href=#393 id=393 data-nosnippet>393</a>        <span class="comment">// None of the original sharp corners `(100, 100)`, `(300, 100)` remain on the rounded hull.
+<a href=#394 id=394 data-nosnippet>394</a>        </span><span class="macro">assert!</span>(!rounded_buf
+<a href=#395 id=395 data-nosnippet>395</a>            .vertices
+<a href=#396 id=396 data-nosnippet>396</a>            .iter()
+<a href=#397 id=397 data-nosnippet>397</a>            .any(|v| (v.position[<span class="number">0</span>] - <span class="number">100.0</span>).abs() &lt; <span class="number">1e-3 </span>&amp;&amp; (v.position[<span class="number">1</span>] - <span class="number">100.0</span>).abs() &lt; <span class="number">1e-3</span>));
+<a href=#398 id=398 data-nosnippet>398</a>        <span class="comment">// Diagonal normals exist on the rounded corner arcs.
+<a href=#399 id=399 data-nosnippet>399</a>        </span><span class="macro">assert!</span>(rounded_walls.iter().any(|v| {
+<a href=#400 id=400 data-nosnippet>400</a>            <span class="kw">let </span>len = v.normal[<span class="number">0</span>].hypot(v.normal[<span class="number">1</span>]);
+<a href=#401 id=401 data-nosnippet>401</a>            <span class="kw">let </span>nx = (v.normal[<span class="number">0</span>] / len).abs();
+<a href=#402 id=402 data-nosnippet>402</a>            <span class="kw">let </span>ny = (v.normal[<span class="number">1</span>] / len).abs();
+<a href=#403 id=403 data-nosnippet>403</a>            nx &gt; <span class="number">0.3 </span>&amp;&amp; ny &gt; <span class="number">0.3
+<a href=#404 id=404 data-nosnippet>404</a>        </span>}));
+<a href=#405 id=405 data-nosnippet>405</a>
+<a href=#406 id=406 data-nosnippet>406</a>        <span class="comment">// Clamping test: radius larger than half the 200-unit edge still stays inside [100..300].
+<a href=#407 id=407 data-nosnippet>407</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>huge_heights = ExtrusionHeights::constant(<span class="number">0.0</span>, <span class="number">20.0</span>);
+<a href=#408 id=408 data-nosnippet>408</a>        huge_heights.rounded_corner_distance = <span class="number">500.0</span>;
+<a href=#409 id=409 data-nosnippet>409</a>        <span class="kw">let </span><span class="kw-2">mut </span>huge_buf = VertexBuffers::&lt;ShaderVertex, u32&gt;::new();
+<a href=#410 id=410 data-nosnippet>410</a>        extrude(
+<a href=#411 id=411 data-nosnippet>411</a>            <span class="kw-2">&amp;</span>square_path([<span class="number">100.0</span>, <span class="number">100.0</span>, <span class="number">300.0</span>, <span class="number">300.0</span>]),
+<a href=#412 id=412 data-nosnippet>412</a>            huge_heights,
+<a href=#413 id=413 data-nosnippet>413</a>            <span class="kw-2">&amp;mut </span>huge_buf,
+<a href=#414 id=414 data-nosnippet>414</a>            (<span class="number">0.02</span>, |<span class="kw">_</span>, <span class="kw">_</span>| <span class="prelude-val">Ok</span>(())),
+<a href=#415 id=415 data-nosnippet>415</a>        )
+<a href=#416 id=416 data-nosnippet>416</a>        .expect(<span class="string">"clamped extrudes"</span>);
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">for </span>v <span class="kw">in </span><span class="kw-2">&amp;</span>huge_buf.vertices {
+<a href=#418 id=418 data-nosnippet>418</a>            <span class="macro">assert!</span>((<span class="number">99.9</span>..=<span class="number">300.1</span>).contains(<span class="kw-2">&amp;</span>v.position[<span class="number">0</span>]));
+<a href=#419 id=419 data-nosnippet>419</a>            <span class="macro">assert!</span>((<span class="number">99.9</span>..=<span class="number">300.1</span>).contains(<span class="kw-2">&amp;</span>v.position[<span class="number">1</span>]));
+<a href=#420 id=420 data-nosnippet>420</a>        }
+<a href=#421 id=421 data-nosnippet>421</a>    }
+<a href=#422 id=422 data-nosnippet>422</a>
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="attr">#[test]
+<a href=#424 id=424 data-nosnippet>424</a>    </span><span class="kw">fn </span>layer_accepts_rounded_corner_distance_in_paint_or_layout() {
+<a href=#425 id=425 data-nosnippet>425</a>        <span class="kw">let </span>from_paint: StyleLayer = serde_json::from_value(<span class="macro">serde_json::json!</span>({
+<a href=#426 id=426 data-nosnippet>426</a>            <span class="string">"id"</span>: <span class="string">"b1"</span>,
+<a href=#427 id=427 data-nosnippet>427</a>            <span class="string">"type"</span>: <span class="string">"fill-extrusion"</span>,
+<a href=#428 id=428 data-nosnippet>428</a>            <span class="string">"source"</span>: <span class="string">"s"</span>,
+<a href=#429 id=429 data-nosnippet>429</a>            <span class="string">"paint"</span>: { <span class="string">"fill-extrusion-rounded-corner-distance"</span>: <span class="number">8.0 </span>}
+<a href=#430 id=430 data-nosnippet>430</a>        }))
+<a href=#431 id=431 data-nosnippet>431</a>        .expect(<span class="string">"paint parses"</span>);
+<a href=#432 id=432 data-nosnippet>432</a>        <span class="kw">let </span>from_layout: StyleLayer = serde_json::from_value(<span class="macro">serde_json::json!</span>({
+<a href=#433 id=433 data-nosnippet>433</a>            <span class="string">"id"</span>: <span class="string">"b2"</span>,
+<a href=#434 id=434 data-nosnippet>434</a>            <span class="string">"type"</span>: <span class="string">"fill-extrusion"</span>,
+<a href=#435 id=435 data-nosnippet>435</a>            <span class="string">"source"</span>: <span class="string">"s"</span>,
+<a href=#436 id=436 data-nosnippet>436</a>            <span class="string">"layout"</span>: { <span class="string">"fill-extrusion-rounded-corner-distance"</span>: <span class="number">8.0 </span>}
+<a href=#437 id=437 data-nosnippet>437</a>        }))
+<a href=#438 id=438 data-nosnippet>438</a>        .expect(<span class="string">"layout parses"</span>);
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">let </span>style = <span class="kw">crate</span>::style::Style::default();
+<a href=#440 id=440 data-nosnippet>440</a>        <span class="macro">assert!</span>(style.validate_layer(<span class="kw-2">&amp;</span>from_paint).is_empty());
+<a href=#441 id=441 data-nosnippet>441</a>        <span class="macro">assert!</span>(style.validate_layer(<span class="kw-2">&amp;</span>from_layout).is_empty());
+<a href=#442 id=442 data-nosnippet>442</a>    }
+<a href=#443 id=443 data-nosnippet>443</a>}
 </code></pre></div></section></main></body></html>

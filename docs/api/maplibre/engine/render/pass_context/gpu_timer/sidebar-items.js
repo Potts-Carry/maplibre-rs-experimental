@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["IDLE","MAPPED","MAPPING","RESOLVED_BYTES","TELEMETRY_SAMPLE_STRIDE","WRITTEN"],"fn":["map_after_submit","resolve_before_submit","update_gpu_timer"],"struct":["GpuTimer","GpuTimerSlot"]};
+window.SIDEBAR_ITEMS = {"constant":["DEFERRED","IDLE","MAPPED","MAPPING","RESOLVED","RESOLVED_BYTES","TELEMETRY_SAMPLE_STRIDE","WRITTEN"],"fn":["map_after_submit","resolve_before_submit","update_gpu_timer"],"struct":["GpuTimer","GpuTimerSlot"]};

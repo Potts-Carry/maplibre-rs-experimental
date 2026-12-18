@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["DEFAULT_TOLERANCE"],"mod":["circle","config","earcut_fill","extrusion","feature_paint","geometry","line","outline","prepack","sort_key"],"struct":["VertexConstructor","ZeroTessellator"],"type":["GeoResult"]};
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_TOLERANCE"],"mod":["circle","config","earcut_fill","extrusion","feature_paint","geometry","globe","line","outline","prepack","sort_key"],"struct":["VertexConstructor","ZeroTessellator"],"type":["GeoResult"]};
