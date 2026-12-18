@@ -117,39 +117,13 @@ pub(super) fn draw_extrusion_subchunk<'w>(
         let Some(entry) = valid_entry(res.buffer_pool, item) else {
             continue;
         };
-        let instances = extrusion_instances(entry, pass_kind);
-        if instances == 0 {
-            continue;
-        }
         let Some(selected) = select_extrusion_pipeline(mode, pass_kind, entry) else {
             continue;
         };
         let has_feature_slot = is_pattern || is_elevation || !entry.is_compact_extrusion();
         let feature_slot = has_feature_slot.then_some(3);
         state.bind_pipeline_and_proj(pass, selected, item.projection, res.projection_resources);
-        state.draw_instances(
-            res,
-            item,
-            entry,
-            pass,
-            (feature_slot, is_pattern),
-            instances,
-        );
-    }
-}
-
-fn extrusion_instances(entry: &crate::vector::resource::IndexEntry, pass: u8) -> u32 {
-    use extrusion_pass::{TRANSLUCENT_BACK, TRANSLUCENT_FRONT};
-
-    use crate::style::layer::LayerPaint;
-
-    match entry.style_layer.paint.as_ref() {
-        Some(LayerPaint::FillExtrusion(paint))
-            if matches!(pass, TRANSLUCENT_FRONT | TRANSLUCENT_BACK) =>
-        {
-            paint.translucent_instances(pass == TRANSLUCENT_FRONT)
-        }
-        _ => 1,
+        state.draw_entry(res, item, entry, pass, (feature_slot, is_pattern));
     }
 }
 

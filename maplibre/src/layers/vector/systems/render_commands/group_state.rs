@@ -63,18 +63,6 @@ impl VectorGroupState {
         pass: &mut TrackedRenderPass<'w>,
         (feature_slot, runs): (Option<u32>, bool),
     ) -> bool {
-        self.draw_instances(res, item, entry, pass, (feature_slot, runs), 1)
-    }
-
-    pub(super) fn draw_instances<'w>(
-        &mut self,
-        res: &VectorGroupResources<'w>,
-        item: &LayerItem,
-        entry: &'w IndexEntry,
-        pass: &mut TrackedRenderPass<'w>,
-        (feature_slot, runs): (Option<u32>, bool),
-        count: u32,
-    ) -> bool {
         let Some(tvp_range) = item.source_shape.buffer_range() else {
             return false;
         };
@@ -107,7 +95,7 @@ impl VectorGroupState {
             item,
             entry,
             pass,
-            (first, base_vertex, 0..count),
+            (first, base_vertex, 0..1),
             runs,
         );
         true

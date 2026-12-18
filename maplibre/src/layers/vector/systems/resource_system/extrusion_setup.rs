@@ -26,21 +26,13 @@ impl PipelineSetup<'_> {
     fn extrusion_descriptor(
         &self,
         pass: shaders::ExtrusionPass,
-        mut vertex: crate::render::resource::VertexState,
+        vertex: crate::render::resource::VertexState,
         fragment: crate::render::resource::FragmentState,
     ) -> crate::render::resource::RenderPipelineDescriptor {
         use shaders::ExtrusionPass::{
             Color, Depth, ElevationColor, PatternColor, TranslucentBack, TranslucentFront,
         };
 
-        // Every density sample shares the tile and layer records bound for this draw.
-        if pass == TranslucentFront {
-            for buffer in &mut vertex.buffers {
-                if buffer.step_mode == wgpu::VertexStepMode::Instance {
-                    buffer.array_stride = 0;
-                }
-            }
-        }
         let mut descriptor = TilePipeline::new(
             match pass {
                 Depth => "extrusion_depth_pipeline",

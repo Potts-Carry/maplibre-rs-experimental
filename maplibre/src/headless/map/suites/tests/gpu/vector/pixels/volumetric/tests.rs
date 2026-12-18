@@ -160,3 +160,23 @@ fn density_respects_holes_and_is_suppressed_at_the_horizon() -> Result<(), serde
     assert!(blue_peak(&level) < 3);
     Ok(())
 }
+
+#[test]
+fn interior_optical_depth_changes_continuously_with_eye_height() -> Result<(), serde_json::Error> {
+    for (profile, top) in [("density", 4_000.0), ("open-density", 100_000.0)] {
+        let mut map = futures::executor::block_on(render_shell(profile, "roof", top))?;
+        let mut blue = |eye| center_pixel(&view(&mut map, eye, 0.0))[2];
+        let start = blue(600.0);
+        let mut last = start;
+        for step in 1..=32 {
+            let value = blue(600.0 + f64::from(step) * 50.0);
+            assert!(
+                value >= last && value - last <= 5,
+                "{profile} step {step}: {last} -> {value}"
+            );
+            last = value;
+        }
+        assert!(last > start + 15, "{profile} start {start} end {last}");
+    }
+    Ok(())
+}

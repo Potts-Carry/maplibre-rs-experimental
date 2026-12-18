@@ -159,27 +159,16 @@ pub enum TranslucentProfile {
     UndersideGrid,
     /// Integrate a bounded interior through a triangulated upward-facing mask.
     Density,
-    /// Sample an open interior more densely near its base, fading out at altitude.
+    /// Integrate an open column whose density decreases with height.
     OpenDensity,
 }
 
 impl FillExtrusionPaint {
-    // The sign distinguishes an open column. The magnitude travels with the light
-    // metadata so the shader integrates exactly the number of instances we draw.
-    fn signed_density_samples(&self) -> i8 {
-        match self.fill_extrusion_translucent_profile {
-            Some(TranslucentProfile::Density) => 6,
-            Some(TranslucentProfile::OpenDensity) => -8,
-            _ => 0,
-        }
-    }
-
-    pub(crate) fn translucent_instances(&self, front: bool) -> u32 {
-        match self.signed_density_samples().unsigned_abs() {
-            0 => 1,
-            samples if front => u32::from(samples),
-            _ => 0,
-        }
+    pub(crate) fn is_interior_mask(&self) -> bool {
+        matches!(
+            self.fill_extrusion_translucent_profile,
+            Some(TranslucentProfile::Density | TranslucentProfile::OpenDensity)
+        )
     }
 
     // Light RGB is independent of the opacity mode in its fourth component.
@@ -188,9 +177,8 @@ impl FillExtrusionPaint {
             return match self.fill_extrusion_translucent_profile {
                 Some(TranslucentProfile::FadeTop) => 2.0,
                 Some(TranslucentProfile::UndersideGrid) => 3.0,
-                Some(TranslucentProfile::Density | TranslucentProfile::OpenDensity) => {
-                    f32::from(self.signed_density_samples())
-                }
+                Some(TranslucentProfile::Density) => 5.0,
+                Some(TranslucentProfile::OpenDensity) => 6.0,
                 None => 1.0,
             };
         }

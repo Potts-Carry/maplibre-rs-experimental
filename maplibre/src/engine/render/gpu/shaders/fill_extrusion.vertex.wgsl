@@ -270,44 +270,34 @@ fn shell_coordinates(
     return vec3<f32>(0.0);
 }
 
-// At grazing angles the perimeter carries the shape. Fading the integral here
-// keeps individual sample planes out of a near-horizontal view.
-fn downward_view(
-    position: vec2<f32>, tile: vec4<f32>, transform: mat4x4<f32>,
-) -> f32 {
-    let sp = tile_surface_point(position, tile);
-    let globe = projection.main_matrix;
-    let forward = vec3<f32>(globe[0].w, globe[1].w, globe[2].w);
-    let sphere = -dot(sp.surface, forward) / max(length(forward), 1e-8);
-    let metres = tile.z * PROJECTION_TWO_PI * projection.transition_and_padding.z * sp.cos_lat;
-    let flat = vec3<f32>(transform[0].w, transform[1].w, transform[2].w * metres);
-    let planar = -flat.z / max(length(flat), 1e-8);
-    return smoothstep(0.08, 0.65, mix(planar, sphere, projection.transition_and_padding.x));
-}
-
-fn density_sample(
-    kind: u32, index: u32, signed_count: f32, elev: ExtrusionElevation,
+// One polygon mask retains the holes and the terrain depth test. The derivative
+// of clip W gives the vertical metres per unit of view depth for each projection.
+fn density_mask(
+    kind: u32, mode: f32, elev: ExtrusionElevation,
     position: vec2<f32>, tile: vec4<f32>, transform: mat4x4<f32>,
     color: vec4<f32>, opacity: f32,
 ) -> ColorVertexOutput {
     if kind != 0u {
         return ColorVertexOutput(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), -1.0, vec4<f32>(2.0, 2.0, 2.0, 1.0));
     }
-    let count = abs(signed_count);
-    let u = (f32(index) + 0.5) / count;
     let thickness = max(0.0, elev.roof - elev.base);
-    let open = signed_count < 0.0;
-    // Concentrate open-column samples near the floor, including when the eye
-    // is inside the column. No sample is placed at its artificial upper bound.
-    let t = select(u, u * u * u, open);
-    let z = elev.base + thickness * t;
-    let projected = project_tile_position_3d(vec3<f32>(position, z), transform, tile);
-    let fade = 1.0 - smoothstep(0.2, 1.0, t);
-    let weight = select(0.9, 1.75 * fade * fade * fade * fade, open);
-    let path = thickness / (thickness + 1600.0) * downward_view(position, tile, transform);
-    let alpha = 1.0 - exp(-clamp(color.a * opacity, 0.0, 1.0) * path * weight / count);
+    let lift = min(12.0, thickness * 0.05);
+    let sp = tile_surface_point(position, tile);
+    let projected = project_tile_position_3d_from_surface(
+        sp, vec3<f32>(position, elev.base + lift), transform, tile,
+    );
+    let globe = projection.main_matrix;
+    let radius = projection.transition_and_padding.z;
+    let normal = vec3<f32>(globe[0].w, globe[1].w, globe[2].w) / radius;
+    let metres = max(tile.z * PROJECTION_TWO_PI * radius * sp.cos_lat, 1e-8);
+    let flat = vec3<f32>(transform[0].w / metres, transform[1].w / metres, transform[2].w);
+    let transition = projection.transition_and_padding.x;
+    let scale = max(mix(length(flat), length(normal), transition), 1e-12);
+    let down = -mix(flat.z, dot(sp.surface, normal), transition) / scale;
+    let gain = smoothstep(0.08, 0.65, down) * clamp(color.a * opacity, 0.0, 1.0);
     return ColorVertexOutput(
-        vec3<f32>(0.0), vec4<f32>(color.rgb * alpha, alpha), vec3<f32>(0.0),
+        vec3<f32>(thickness, max(down, 0.0) / scale, mode),
+        vec4<f32>(color.rgb, gain), vec3<f32>(0.0),
         projected.horizon_distance, projected.clip_position,
     );
 }
@@ -329,7 +319,6 @@ fn shade_extrusion(
     layer_translate: vec2<f32>,
     ao_params: vec2<f32>,
     translucent_shell: f32,
-    sample_index: u32,
 ) -> ColorVertexOutput {
     if translucent_shell == 0.0 && light_color.a < 0.5 && color.a <= 0.001 {
         return ColorVertexOutput(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), -1.0, vec4<f32>(2.0, 2.0, 2.0, 1.0));
@@ -349,9 +338,9 @@ fn shade_extrusion(
     let elev = compute_extrusion_elevation(
         kind, overscale, base_in, height, rise, zoom_factor, paint, light_position, translucent_shell,
     );
-    if translucent_shell > 0.0 && abs(light_color.a) >= 4.0 {
-        return density_sample(
-            kind, sample_index, light_color.a, elev, position + layer_translate, tile_mercator_coords,
+    if translucent_shell > 0.0 && light_color.a >= 5.0 {
+        return density_mask(
+            kind, light_color.a, elev, position + layer_translate, tile_mercator_coords,
             mat4x4<f32>(translate1, translate2, translate3, translate4), color, paint.x,
         );
     }
@@ -388,7 +377,6 @@ fn shade_compact_extrusion(
     layer_translate: vec2<f32>,
     ao_params: vec2<f32>,
     translucent_shell: f32,
-    sample_index: u32,
 ) -> ColorVertexOutput {
     if translucent_shell == 0.0 && light_color.a < 0.5 && color.a <= 0.001 {
         return ColorVertexOutput(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), -1.0, vec4<f32>(2.0, 2.0, 2.0, 1.0));
@@ -405,9 +393,9 @@ fn shade_compact_extrusion(
     let elev = compute_extrusion_elevation(
         kind, 0.0, base_in, height, 0.0, zoom_factor, paint, light_position, translucent_shell,
     );
-    if translucent_shell > 0.0 && abs(light_color.a) >= 4.0 {
-        return density_sample(
-            kind, sample_index, light_color.a, elev, position + layer_translate, tile_mercator_coords,
+    if translucent_shell > 0.0 && light_color.a >= 5.0 {
+        return density_mask(
+            kind, light_color.a, elev, position + layer_translate, tile_mercator_coords,
             mat4x4<f32>(translate1, translate2, translate3, translate4), color, paint.x,
         );
     }
@@ -618,7 +606,7 @@ fn main(
         translate1, translate2, translate3, translate4,
         color, zoom_factor, v_heights,
         light_color, paint, light_position, layer_translate,
-        ao_params, 0.0, 0u,
+        ao_params, 0.0,
     );
 }
 
@@ -645,13 +633,12 @@ fn translucent_back_main(
         translate1, translate2, translate3, translate4,
         color, zoom_factor, v_heights,
         light_color, paint, light_position, layer_translate,
-        ao_params, 0.55, 0u,
+        ao_params, 0.55,
     );
 }
 
 @vertex
 fn translucent_front_main(
-    @builtin(instance_index) sample_index: u32,
     @location(0) v_pos_q2: vec2<i32>,
     @location(1) v_wall_edge: u32,
     @location(2) tile_mercator_coords: vec4<f32>,
@@ -673,7 +660,7 @@ fn translucent_front_main(
         translate1, translate2, translate3, translate4,
         color, zoom_factor, v_heights,
         light_color, paint, light_position, layer_translate,
-        ao_params, 1.0, sample_index,
+        ao_params, 1.0,
     );
 }
 
@@ -699,7 +686,7 @@ fn compact_main(
         translate1, translate2, translate3, translate4,
         color, zoom_factor,
         light_color, paint, light_position, layer_translate,
-        ao_params, 0.0, 0u,
+        ao_params, 0.0,
     );
 }
 
@@ -725,13 +712,12 @@ fn compact_translucent_back_main(
         translate1, translate2, translate3, translate4,
         color, zoom_factor,
         light_color, paint, light_position, layer_translate,
-        ao_params, 0.55, 0u,
+        ao_params, 0.55,
     );
 }
 
 @vertex
 fn compact_translucent_front_main(
-    @builtin(instance_index) sample_index: u32,
     @location(0) v_pos_q2: vec2<i32>,
     @location(1) v_packed: u32,
     @location(2) tile_mercator_coords: vec4<f32>,
@@ -752,7 +738,7 @@ fn compact_translucent_front_main(
         translate1, translate2, translate3, translate4,
         color, zoom_factor,
         light_color, paint, light_position, layer_translate,
-        ao_params, 1.0, sample_index,
+        ao_params, 1.0,
     );
 }
 
