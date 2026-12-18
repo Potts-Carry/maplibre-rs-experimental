@@ -27,6 +27,7 @@ pub(super) struct PreparedFlags {
     pub(super) needs_extrusion_elevation: bool,
     pub(super) needs_extrusion_pattern: bool,
     pub(super) needs_extrusion_translucent: bool,
+    pub(super) needs_extrusion_translucent_pattern: bool,
     pub(super) has_pattern_paint: bool,
     pub(super) has_dash_or_pattern_line: bool,
     pub(super) extrusion_vis_mask: u64,
@@ -73,6 +74,8 @@ pub(super) fn collect_prepared_flags(
         needs_extrusion_elevation: needs_extrusion && prepared.needs_extrusion_elevation,
         needs_extrusion_pattern: needs_extrusion && prepared.needs_extrusion_pattern,
         needs_extrusion_translucent: needs_extrusion && prepared.needs_extrusion_translucent,
+        needs_extrusion_translucent_pattern: needs_extrusion
+            && prepared.needs_extrusion_translucent_pattern,
         has_pattern_paint: prepared.has_pattern_paint,
         has_dash_or_pattern_line: prepared.has_dash_or_pattern_line,
         extrusion_vis_mask: prepared.extrusion_visibility_mask(style_zoom),
@@ -98,6 +101,11 @@ fn is_extrusion_complete(world: &World, flags: &PreparedFlags, uses_globe: bool)
                                     && mode.translucent_front.is_some()
                                     && mode.compact_translucent_back.is_some()
                                     && mode.compact_translucent_front.is_some()))
+                            && (!flags.needs_extrusion_translucent_pattern
+                                || (mode.translucent_pattern_back.is_some()
+                                    && mode.translucent_pattern_front.is_some()
+                                    && mode.compact_translucent_pattern_back.is_some()
+                                    && mode.compact_translucent_pattern_front.is_some()))
                     })
         )
 }
@@ -152,6 +160,8 @@ pub(super) fn resolve_extrusion_needs(
         pattern: flags.needs_extrusion_opaque && flags.needs_extrusion_pattern && has_standard,
         standard_translucent: flags.needs_extrusion_translucent && has_standard,
         compact_translucent: flags.needs_extrusion_translucent && has_compact,
+        standard_translucent_pattern: flags.needs_extrusion_translucent_pattern && has_standard,
+        compact_translucent_pattern: flags.needs_extrusion_translucent_pattern && has_compact,
         clear_mark: flags.needs_extrusion_opaque && (has_compact || has_standard),
     }
 }
@@ -167,7 +177,9 @@ fn check_extrusion_pipeline_needed(
         || extrusion_needs.elevation
         || extrusion_needs.pattern
         || extrusion_needs.standard_translucent
-        || extrusion_needs.compact_translucent;
+        || extrusion_needs.compact_translucent
+        || extrusion_needs.standard_translucent_pattern
+        || extrusion_needs.compact_translucent_pattern;
     flags.needs_extrusion
         && (extrusion_needs.clear_mark || has_ext)
         && !matches!(
@@ -188,6 +200,12 @@ fn check_extrusion_pipeline_needed(
                             && (!extrusion_needs.compact_translucent
                                 || (mode.compact_translucent_back.is_some()
                                     && mode.compact_translucent_front.is_some()))
+                            && (!extrusion_needs.standard_translucent_pattern
+                                || (mode.translucent_pattern_back.is_some()
+                                    && mode.translucent_pattern_front.is_some()))
+                            && (!extrusion_needs.compact_translucent_pattern
+                                || (mode.compact_translucent_pattern_back.is_some()
+                                    && mode.compact_translucent_pattern_front.is_some()))
                     }))
         )
 }

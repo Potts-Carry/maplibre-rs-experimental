@@ -35,7 +35,7 @@ use crate::{
 };
 
 mod assets;
-pub(crate) use assets::{content, extrusion_elevation, line_dash, pattern};
+pub(crate) use assets::{content, extrusion_elevation, line_dash, pattern, translucent_pattern};
 pub mod feature_paint;
 pub use resource::{
     AllocationError, BackingBufferType, BufferPool, IndexEntry, LayerGeometryUpload, RingIndex,
@@ -146,6 +146,10 @@ struct ExtrusionModePipelines {
     translucent_front: Option<FeaturePipelinePair>,
     compact_translucent_back: Option<wgpu::RenderPipeline>,
     compact_translucent_front: Option<wgpu::RenderPipeline>,
+    translucent_pattern_back: Option<FeaturePipelinePair>,
+    translucent_pattern_front: Option<FeaturePipelinePair>,
+    compact_translucent_pattern_back: Option<wgpu::RenderPipeline>,
+    compact_translucent_pattern_front: Option<wgpu::RenderPipeline>,
 }
 
 /// The passes of extruded polygons: depth, colour once per pixel, stencil reset, and translucent shells.
@@ -461,13 +465,7 @@ pub struct MissingVectorLayerBucket {
 }
 
 /// One worker result; an available bucket may still have empty geometry.
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(
-        clippy::large_enum_variant,
-        reason = "AvailableLayer is the dominant hot-path variant; boxing adds a heap allocation per vector layer bucket"
-    )
-)]
+#[cfg_attr(target_pointer_width = "64", expect(clippy::large_enum_variant, reason = "AvailableLayer is the dominant hot-path variant; boxing adds a heap allocation per vector layer bucket"))]
 pub enum VectorLayerBucket {
     /// Tessellation and paint data awaiting upload.
     AvailableLayer(AvailableVectorLayerBucket),

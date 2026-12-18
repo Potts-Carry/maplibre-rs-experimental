@@ -29,6 +29,12 @@ pub(super) fn select_extrusion_pipeline<'a>(
             extrusion_pass::COLOR => mode.compact_color.as_ref(),
             extrusion_pass::TRANSLUCENT_BACK => mode.compact_translucent_back.as_ref(),
             extrusion_pass::TRANSLUCENT_FRONT => mode.compact_translucent_front.as_ref(),
+            extrusion_pass::TRANSLUCENT_PATTERN_BACK => {
+                mode.compact_translucent_pattern_back.as_ref()
+            }
+            extrusion_pass::TRANSLUCENT_PATTERN_FRONT => {
+                mode.compact_translucent_pattern_front.as_ref()
+            }
             _ => None,
         }
     } else {
@@ -43,6 +49,14 @@ pub(super) fn select_extrusion_pipeline<'a>(
             extrusion_pass::TRANSLUCENT_FRONT => {
                 mode.translucent_front.as_ref().map(|p| p.select(uniform))
             }
+            extrusion_pass::TRANSLUCENT_PATTERN_BACK => mode
+                .translucent_pattern_back
+                .as_ref()
+                .map(|p| p.select(uniform)),
+            extrusion_pass::TRANSLUCENT_PATTERN_FRONT => mode
+                .translucent_pattern_front
+                .as_ref()
+                .map(|p| p.select(uniform)),
             _ => None,
         }
     }
@@ -57,15 +71,74 @@ pub(super) fn is_extrusion_kind(kind: LayerDrawKind) -> bool {
             | LayerDrawKind::ExtrusionPatternColor
             | LayerDrawKind::ExtrusionTranslucentBack
             | LayerDrawKind::ExtrusionTranslucentFront
+            | LayerDrawKind::ExtrusionTranslucentPatternBack
+            | LayerDrawKind::ExtrusionTranslucentPatternFront
     )
+}
+
+fn pass_kind_for(kind: LayerDrawKind) -> Option<u8> {
+    match kind {
+        LayerDrawKind::ExtrusionDepth => Some(extrusion_pass::DEPTH),
+        LayerDrawKind::ExtrusionColor => Some(extrusion_pass::COLOR),
+        LayerDrawKind::ExtrusionElevationColor => Some(extrusion_pass::ELEVATION),
+        LayerDrawKind::ExtrusionPatternColor => Some(extrusion_pass::PATTERN),
+        LayerDrawKind::ExtrusionTranslucentBack => Some(extrusion_pass::TRANSLUCENT_BACK),
+        LayerDrawKind::ExtrusionTranslucentFront => Some(extrusion_pass::TRANSLUCENT_FRONT),
+        LayerDrawKind::ExtrusionTranslucentPatternBack => {
+            Some(extrusion_pass::TRANSLUCENT_PATTERN_BACK)
+        }
+        LayerDrawKind::ExtrusionTranslucentPatternFront => {
+            Some(extrusion_pass::TRANSLUCENT_PATTERN_FRONT)
+        }
+        _ => None,
+    }
+}
+
+fn bind_group_1<'w>(
+    pass_kind: u8,
+    layer: crate::style::StyleLayerId,
+    patterns: Option<&'w crate::vector::pattern::PatternResources>,
+    elevations: Option<&'w crate::vector::extrusion_elevation::ExtrusionElevationResources>,
+    translucent_patterns: Option<
+        &'w crate::vector::translucent_pattern::TranslucentPatternResources,
+    >,
+    pass: &mut TrackedRenderPass<'w>,
+) -> bool {
+    match pass_kind {
+        extrusion_pass::PATTERN => {
+            let Some(patterns) = patterns else {
+                return false;
+            };
+            match patterns.binding(layer) {
+                Some(binding) => pass.set_bind_group(1, binding, &[]),
+                None if patterns.is_per_feature(layer) => {}
+                None => return false,
+            }
+        }
+        extrusion_pass::ELEVATION => {
+            let Some(binding) = elevations.and_then(|res| res.binding(layer)) else {
+                return false;
+            };
+            pass.set_bind_group(1, binding, &[]);
+        }
+        extrusion_pass::TRANSLUCENT_PATTERN_BACK | extrusion_pass::TRANSLUCENT_PATTERN_FRONT => {
+            let Some(binding) = translucent_patterns.and_then(|res| res.binding(layer)) else {
+                return false;
+            };
+            pass.set_bind_group(1, binding, &[]);
+        }
+        _ => {}
+    }
+    true
 }
 
 pub(super) fn draw_extrusion_subchunk<'w>(
     res: &VectorGroupResources<'w>,
     pipeline: &'w crate::vector::ExtrusionPipeline,
-    (patterns, elevations): (
+    (patterns, elevations, translucent_patterns): (
         Option<&'w crate::vector::pattern::PatternResources>,
         Option<&'w crate::vector::extrusion_elevation::ExtrusionElevationResources>,
+        Option<&'w crate::vector::translucent_pattern::TranslucentPatternResources>,
     ),
     sub: &[LayerItem],
     forced_kind: Option<LayerDrawKind>,
@@ -75,39 +148,25 @@ pub(super) fn draw_extrusion_subchunk<'w>(
     let Some(first) = sub.first() else {
         return;
     };
-    let kind = forced_kind.unwrap_or(first.draw_kind);
-    let pass_kind = match kind {
-        LayerDrawKind::ExtrusionDepth => extrusion_pass::DEPTH,
-        LayerDrawKind::ExtrusionColor => extrusion_pass::COLOR,
-        LayerDrawKind::ExtrusionElevationColor => extrusion_pass::ELEVATION,
-        LayerDrawKind::ExtrusionPatternColor => extrusion_pass::PATTERN,
-        LayerDrawKind::ExtrusionTranslucentBack => extrusion_pass::TRANSLUCENT_BACK,
-        LayerDrawKind::ExtrusionTranslucentFront => extrusion_pass::TRANSLUCENT_FRONT,
-        _ => {
-            for item in sub {
-                item.draw_function.draw(pass, res.world, item);
-                state.reset();
-            }
-            return;
+    let Some(pass_kind) = pass_kind_for(forced_kind.unwrap_or(first.draw_kind)) else {
+        for item in sub {
+            item.draw_function.draw(pass, res.world, item);
+            state.reset();
         }
+        return;
     };
+    if !bind_group_1(
+        pass_kind,
+        first.style_layer,
+        patterns,
+        elevations,
+        translucent_patterns,
+        pass,
+    ) {
+        return;
+    }
     let is_pattern = pass_kind == extrusion_pass::PATTERN;
     let is_elevation = pass_kind == extrusion_pass::ELEVATION;
-    if is_pattern {
-        let Some(patterns) = patterns else {
-            return;
-        };
-        match patterns.binding(first.style_layer) {
-            Some(binding) => pass.set_bind_group(1, binding, &[]),
-            None if patterns.is_per_feature(first.style_layer) => {}
-            None => return,
-        }
-    } else if is_elevation {
-        let Some(binding) = elevations.and_then(|res| res.binding(first.style_layer)) else {
-            return;
-        };
-        pass.set_bind_group(1, binding, &[]);
-    }
     for item in sub {
         let Some(mode) =
             pipeline.for_globe(res.projection_resources.is_globe_active(item.projection))

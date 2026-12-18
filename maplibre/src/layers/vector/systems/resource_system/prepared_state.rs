@@ -35,6 +35,7 @@ pub(super) struct VectorPreparedState {
     pub(super) needs_extrusion_elevation: bool,
     pub(super) needs_extrusion_pattern: bool,
     pub(super) needs_extrusion_translucent: bool,
+    pub(super) needs_extrusion_translucent_pattern: bool,
     pub(super) extrusion_layers: Vec<(String, Option<f64>, Option<f64>)>,
     pub(super) has_pattern_paint: bool,
     pub(super) has_dash_or_pattern_line: bool,
@@ -71,6 +72,7 @@ impl VectorPreparedState {
         self.needs_extrusion_elevation = scan.needs_extrusion_elevation;
         self.needs_extrusion_pattern = scan.needs_extrusion_pattern;
         self.needs_extrusion_translucent = scan.needs_extrusion_translucent;
+        self.needs_extrusion_translucent_pattern = scan.needs_extrusion_translucent_pattern;
         self.extrusion_layers = scan.extrusion_layers;
         self.has_pattern_paint = scan.has_pattern_paint;
         self.has_dash_or_pattern_line = scan.has_dash_or_pattern_line;
@@ -162,6 +164,7 @@ struct StyleLayerScan {
     needs_extrusion_elevation: bool,
     needs_extrusion_pattern: bool,
     needs_extrusion_translucent: bool,
+    needs_extrusion_translucent_pattern: bool,
     extrusion_layers: Vec<(String, Option<f64>, Option<f64>)>,
     has_pattern_paint: bool,
     has_dash_or_pattern_line: bool,
@@ -239,7 +242,11 @@ impl StyleLayerScan {
                 self.needs_extrusion_pattern = true;
             }
             if extrusion.fill_extrusion_translucent == Some(true) {
-                self.needs_extrusion_translucent = true;
+                if extrusion.uses_translucent_pattern() {
+                    self.needs_extrusion_translucent_pattern = true;
+                } else {
+                    self.needs_extrusion_translucent = true;
+                }
                 is_translucent = true;
             }
             if extrusion.uses_elevation_color() {

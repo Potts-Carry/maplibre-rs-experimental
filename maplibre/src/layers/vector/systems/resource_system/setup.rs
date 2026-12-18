@@ -19,6 +19,8 @@ pub(super) struct PipelineSetup<'a> {
     pub(super) pattern: wgpu::BindGroupLayout,
     /// The `@group(1)` ramp layout for `["elevation"]`-colored extrusions.
     pub(super) extrusion_elevation: wgpu::BindGroupLayout,
+    /// The `@group(1)` layout for patterned translucent extrusions.
+    pub(super) translucent_pattern: wgpu::BindGroupLayout,
 }
 
 impl PipelineSetup<'_> {

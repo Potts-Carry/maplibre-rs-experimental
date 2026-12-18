@@ -177,6 +177,10 @@ pub enum LayerDrawKind {
     ExtrusionTranslucentBack,
     /// Translucent 3D extrusion front-face shell (`DrawExtrusionTranslucentFront`).
     ExtrusionTranslucentFront,
+    /// Patterned translucent 3D extrusion back-face shell (`DrawExtrusionTranslucentPatternBack`).
+    ExtrusionTranslucentPatternBack,
+    /// Patterned translucent 3D extrusion front-face shell (`DrawExtrusionTranslucentPatternFront`).
+    ExtrusionTranslucentPatternFront,
     /// Imagery raster tile (`DrawRasterTiles`).
     Raster,
     /// Opaque 3D MLT v2 landmark mesh single-pass draw (`DrawMeshOpaque`).

@@ -202,5 +202,52 @@ pub unsafe extern "C" fn maplibre_visionos_invalidate_images(
     }
 }
 
+/// Registers or replaces a static RGBA8 or multi-channel SDF style image.
+///
+/// # Safety
+///
+/// `map` must come from [`maplibre_visionos_create`] and not have been destroyed; `name` must be
+/// a valid NUL-terminated UTF-8 string; `rgba` must reference `width * height * 4` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn maplibre_visionos_add_image(
+    map: *mut MaplibreVisionOSMap,
+    name: *const c_char,
+    width: u32,
+    height: u32,
+    rgba: *const u8,
+    pixel_ratio: f32,
+    sdf: bool,
+) -> bool {
+    let (Some(handle), Some(name)) = (unsafe { map.as_mut() }, unsafe { c_str(name) }) else {
+        return false;
+    };
+    let Some(byte_len) = width
+        .checked_mul(height)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .map(|len| len as usize)
+    else {
+        return false;
+    };
+    if rgba.is_null() || byte_len == 0 || !pixel_ratio.is_finite() || pixel_ratio <= 0.0 {
+        return false;
+    }
+    // SAFETY: caller guarantees `rgba` holds `width * height * 4` readable bytes for this call.
+    let data = unsafe { std::slice::from_raw_parts(rgba, byte_len) }.to_vec();
+    let _runtime = handle.runtime.enter();
+    handle
+        .map
+        .add_style_image(
+            name,
+            StyleImage {
+                width,
+                height,
+                data,
+                pixel_ratio,
+                sdf,
+            },
+        )
+        .is_ok()
+}
+
 #[cfg(test)]
 mod tests;

@@ -63,6 +63,7 @@ fn sample_base_key(id_a: HandleId, id_b: HandleId, id_c: HandleId) -> RenderBund
             line_dashes: 2,
             patterns: 3,
             extrusion_elevation: 4,
+            translucent_pattern: 5,
         },
     }
 }

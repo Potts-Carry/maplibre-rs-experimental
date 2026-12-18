@@ -3,8 +3,8 @@
 use super::{
     group_state::{valid_entry, VectorGroupResources, VectorGroupState},
     line_mode_for_entry, overlaps, resolve_circle_pipeline, resolve_extrusion_elevation,
-    resolve_extrusion_pipeline, resolve_line_dashes, resolve_line_pipeline,
-    resolve_pattern_resources, resolve_terrain_active, resolve_terrain_resources,
+    resolve_extrusion_pipeline, resolve_line_dashes, resolve_line_pipeline, resolve_pattern_resources,
+    resolve_terrain_active, resolve_terrain_resources, resolve_translucent_pattern,
     resolve_vector_pipeline, resolve_vector_pool, terrain_tile_has_finer_vector_cover, LineMode,
 };
 use crate::{
@@ -305,7 +305,7 @@ fn dispatch_extrusion_group<'w>(
     state: &mut VectorGroupState,
     pass: &mut TrackedRenderPass<'w>,
 ) -> bool {
-    let (pipeline, patterns, elevations) = {
+    let (pipeline, patterns, elevations, translucent_patterns) = {
         let refs = pass.as_ref().as_ref();
         let Some(pipeline) = resolve_extrusion_pipeline(refs, res.world) else {
             return false;
@@ -322,13 +322,26 @@ fn dispatch_extrusion_group<'w>(
                 .any(|i| i.draw_kind == LayerDrawKind::ExtrusionElevationColor))
         .then(|| resolve_extrusion_elevation(refs, res.world))
         .flatten();
-        (pipeline, patterns, elevations)
+        let translucent_patterns = (matches!(
+            draw_kind,
+            LayerDrawKind::ExtrusionTranslucentPatternBack
+                | LayerDrawKind::ExtrusionTranslucentPatternFront
+        ) || group.iter().any(|i| {
+            matches!(
+                i.draw_kind,
+                LayerDrawKind::ExtrusionTranslucentPatternBack
+                    | LayerDrawKind::ExtrusionTranslucentPatternFront
+            )
+        }))
+        .then(|| resolve_translucent_pattern(refs, res.world))
+        .flatten();
+        (pipeline, patterns, elevations, translucent_patterns)
     };
     if forced_kind.is_some() {
         super::extrusion::draw_extrusion_subchunk(
             res,
             pipeline,
-            (patterns, elevations),
+            (patterns, elevations, translucent_patterns),
             group,
             forced_kind,
             state,
@@ -339,7 +352,7 @@ fn dispatch_extrusion_group<'w>(
             super::extrusion::draw_extrusion_subchunk(
                 res,
                 pipeline,
-                (patterns, elevations),
+                (patterns, elevations, translucent_patterns),
                 sub,
                 None,
                 state,
@@ -417,6 +430,12 @@ impl<const PASS: u8, const RUNS: bool> crate::render::render_phase::RenderComman
             extrusion_pass::PATTERN => LayerDrawKind::ExtrusionPatternColor,
             extrusion_pass::TRANSLUCENT_BACK => LayerDrawKind::ExtrusionTranslucentBack,
             extrusion_pass::TRANSLUCENT_FRONT => LayerDrawKind::ExtrusionTranslucentFront,
+            extrusion_pass::TRANSLUCENT_PATTERN_BACK => {
+                LayerDrawKind::ExtrusionTranslucentPatternBack
+            }
+            extrusion_pass::TRANSLUCENT_PATTERN_FRONT => {
+                LayerDrawKind::ExtrusionTranslucentPatternFront
+            }
             _ => return crate::render::render_phase::RenderCommandResult::Failure,
         };
         let _ = RUNS;
@@ -441,3 +460,9 @@ pub type DrawExtrusionTranslucentBack = DrawExtrusion<{ super::extrusion_pass::T
 /// Draws the front-facing shell of a translucent 3D volume bucket.
 pub type DrawExtrusionTranslucentFront =
     DrawExtrusion<{ super::extrusion_pass::TRANSLUCENT_FRONT }>;
+/// Draws the back-facing shell of a patterned translucent 3D volume bucket.
+pub type DrawExtrusionTranslucentPatternBack =
+    DrawExtrusion<{ super::extrusion_pass::TRANSLUCENT_PATTERN_BACK }>;
+/// Draws the front-facing shell of a patterned translucent 3D volume bucket.
+pub type DrawExtrusionTranslucentPatternFront =
+    DrawExtrusion<{ super::extrusion_pass::TRANSLUCENT_PATTERN_FRONT }>;

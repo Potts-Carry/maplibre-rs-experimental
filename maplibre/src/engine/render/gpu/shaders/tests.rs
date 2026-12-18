@@ -133,6 +133,8 @@ fn stages() -> Vec<Stage> {
         ExtrusionPass::Color,
         ExtrusionPass::ElevationColor,
         ExtrusionPass::PatternColor,
+        ExtrusionPass::TranslucentPatternBack,
+        ExtrusionPass::TranslucentPatternFront,
     ]
     .map(|pass| -> (&'static str, Box<dyn Shader>) {
         (

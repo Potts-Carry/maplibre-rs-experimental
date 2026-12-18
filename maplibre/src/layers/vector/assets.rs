@@ -5,3 +5,4 @@ pub(crate) mod extrusion_elevation;
 pub(crate) mod intern;
 pub(crate) mod line_dash;
 pub(crate) mod pattern;
+pub(crate) mod translucent_pattern;

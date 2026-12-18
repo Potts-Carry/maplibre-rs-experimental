@@ -148,7 +148,14 @@ pub fn resource_system(
         },
     )?;
     if flags.needs_extrusion_elevation {
-        sync_extrusion_elevation_resources(world, device, queue, style, style_zoom);
+        extrusion_setup::sync_extrusion_elevation_resources(
+            world, device, queue, style, style_zoom,
+        );
+    }
+    if flags.needs_extrusion_translucent_pattern {
+        extrusion_setup::sync_translucent_pattern_resources(
+            world, device, queue, style, style_zoom,
+        );
     }
     if flags.update_patterns {
         if let Some(patterns) = world
@@ -180,40 +187,16 @@ fn sample_vector_bundle_generations(
         .resources
         .get::<crate::vector::extrusion_elevation::ExtrusionElevationResources>()
         .map_or(0, |e| e.bind_group_generation());
+    let translucent_pattern = world
+        .resources
+        .get::<crate::vector::translucent_pattern::TranslucentPatternResources>()
+        .map_or(0, |p| p.bind_group_generation());
     crate::render::render_bundle::RenderBundleGenerations {
         vector_pipelines,
         line_dashes,
         patterns,
         extrusion_elevation,
-    }
-}
-
-fn sync_extrusion_elevation_resources(
-    world: &mut crate::tcs::world::World,
-    device: &wgpu::Device,
-    queue: &crate::render::upload_queue::UploadQueue,
-    style: &crate::style::Style,
-    style_zoom: f64,
-) {
-    if world
-        .resources
-        .get::<crate::vector::extrusion_elevation::ExtrusionElevationResources>()
-        .is_none()
-    {
-        let layout = crate::render::resource::create_bind_group_layout_cached(
-            device,
-            Some("fill_extrusion_elevation_layout"),
-            &crate::vector::extrusion_elevation::layout_entries(),
-        );
-        world
-            .resources
-            .insert(crate::vector::extrusion_elevation::ExtrusionElevationResources::new(layout));
-    }
-    if let Some(elevation_res) = world
-        .resources
-        .get_mut::<crate::vector::extrusion_elevation::ExtrusionElevationResources>(
-    ) {
-        elevation_res.update(device, queue, style, style_zoom);
+        translucent_pattern,
     }
 }
 
@@ -246,6 +229,11 @@ fn build_pipeline_setup<'a>(
             ctx.device,
             Some("fill_extrusion_elevation_layout"),
             &crate::vector::extrusion_elevation::layout_entries(),
+        ),
+        translucent_pattern: crate::render::resource::create_bind_group_layout_cached(
+            ctx.device,
+            Some("fill_extrusion_translucent_pattern_layout"),
+            &crate::vector::translucent_pattern::layout_entries(),
         ),
     }
 }

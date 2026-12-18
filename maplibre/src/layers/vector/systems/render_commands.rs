@@ -8,8 +8,8 @@ use crate::{
     tcs::world::World,
     vector::{
         extrusion_elevation::ExtrusionElevationResources, line_dash::LineDashResources,
-        pattern::PatternResources, CirclePipeline, ExtrusionPipeline, LinePipeline,
-        VectorBufferPool, VectorPipeline,
+        pattern::PatternResources, translucent_pattern::TranslucentPatternResources,
+        CirclePipeline, ExtrusionPipeline, LinePipeline, VectorBufferPool, VectorPipeline,
     },
 };
 
@@ -25,6 +25,7 @@ use group::try_draw_vector_group_with_kind;
 pub use group::{
     DrawExtrusion, DrawExtrusionColor, DrawExtrusionDepth, DrawExtrusionElevationColor,
     DrawExtrusionPatternColor, DrawExtrusionTranslucentBack, DrawExtrusionTranslucentFront,
+    DrawExtrusionTranslucentPatternBack, DrawExtrusionTranslucentPatternFront,
 };
 pub use line::*;
 pub use pattern::*;
@@ -89,6 +90,15 @@ pub(super) fn resolve_extrusion_elevation<'w>(
 ) -> Option<&'w ExtrusionElevationResources> {
     let _ = refs;
     world.resources.get::<ExtrusionElevationResources>()
+}
+
+#[inline]
+pub(super) fn resolve_translucent_pattern<'w>(
+    refs: Option<&PassFrameRefs<'w>>,
+    world: &'w World,
+) -> Option<&'w TranslucentPatternResources> {
+    let _ = refs;
+    world.resources.get::<TranslucentPatternResources>()
 }
 
 #[inline]
@@ -431,6 +441,10 @@ pub mod extrusion_pass {
     pub const TRANSLUCENT_BACK: u8 = 4;
     /// Front-facing shell of a translucent 3D volume.
     pub const TRANSLUCENT_FRONT: u8 = 5;
+    /// Back-facing shell of a patterned translucent 3D volume.
+    pub const TRANSLUCENT_PATTERN_BACK: u8 = 6;
+    /// Front-facing shell of a patterned translucent 3D volume.
+    pub const TRANSLUCENT_PATTERN_FRONT: u8 = 7;
 }
 
 /// Fused command binding the polygon-fill pipeline and drawing the bucket in one query/lookup.

@@ -61,6 +61,8 @@ pub struct RenderBundleGenerations {
     pub patterns: u64,
     /// Bumped when extrusion elevation bind groups change.
     pub extrusion_elevation: u64,
+    /// Bumped when translucent extrusion pattern bind groups change.
+    pub translucent_pattern: u64,
 }
 
 /// Target attachment format and sample count encoded into a [`wgpu::RenderBundle`].

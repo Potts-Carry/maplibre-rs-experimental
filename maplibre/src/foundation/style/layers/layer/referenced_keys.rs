@@ -181,6 +181,8 @@ fn collect_vector_paint_keys(paint: &LayerPaint, keys: &mut FxHashSet<String>) -
         LayerPaint::FillExtrusion(p) => {
             collect_prop(&p.fill_extrusion_color, keys)
                 && collect_opt_json(&p.fill_extrusion_pattern, true, keys)
+                && collect_opt_json(&p.fill_extrusion_floor_pattern, true, keys)
+                && collect_opt_json(&p.fill_extrusion_wall_pattern, true, keys)
                 && collect_prop(&p.fill_extrusion_opacity, keys)
                 && collect_prop(&p.fill_extrusion_height, keys)
                 && collect_prop(&p.fill_extrusion_base, keys)
@@ -269,6 +271,8 @@ fn is_token_property(name: &str) -> bool {
             | "fill-pattern"
             | "line-pattern"
             | "fill-extrusion-pattern"
+            | "fill-extrusion-floor-pattern"
+            | "fill-extrusion-wall-pattern"
             | "background-pattern"
     )
 }

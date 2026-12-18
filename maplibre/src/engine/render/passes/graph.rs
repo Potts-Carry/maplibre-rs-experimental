@@ -348,7 +348,9 @@ impl LayerPassHooks {
             | LayerDrawKind::ExtrusionElevationColor
             | LayerDrawKind::ExtrusionPatternColor
             | LayerDrawKind::ExtrusionTranslucentBack
-            | LayerDrawKind::ExtrusionTranslucentFront => self
+            | LayerDrawKind::ExtrusionTranslucentFront
+            | LayerDrawKind::ExtrusionTranslucentPatternBack
+            | LayerDrawKind::ExtrusionTranslucentPatternFront => self
                 .try_draw_vector_group
                 .is_some_and(|draw_group| draw_group(world, group, pass)),
             LayerDrawKind::Raster => self

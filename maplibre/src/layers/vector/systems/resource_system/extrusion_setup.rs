@@ -19,6 +19,8 @@ pub(super) struct ExtrusionPipelineNeeds {
     pub(super) pattern: bool,
     pub(super) standard_translucent: bool,
     pub(super) compact_translucent: bool,
+    pub(super) standard_translucent_pattern: bool,
+    pub(super) compact_translucent_pattern: bool,
     pub(super) clear_mark: bool,
 }
 
@@ -31,6 +33,7 @@ impl PipelineSetup<'_> {
     ) -> crate::render::resource::RenderPipelineDescriptor {
         use shaders::ExtrusionPass::{
             Color, Depth, ElevationColor, PatternColor, TranslucentBack, TranslucentFront,
+            TranslucentPatternBack, TranslucentPatternFront,
         };
 
         let mut descriptor = TilePipeline::new(
@@ -41,6 +44,8 @@ impl PipelineSetup<'_> {
                 PatternColor => "extrusion_pattern_pipeline",
                 TranslucentBack => "extrusion_translucent_back_pipeline",
                 TranslucentFront => "extrusion_translucent_front_pipeline",
+                TranslucentPatternBack => "extrusion_translucent_pattern_back_pipeline",
+                TranslucentPatternFront => "extrusion_translucent_pattern_front_pipeline",
             }
             .into(),
             self.settings,
@@ -58,8 +63,8 @@ impl PipelineSetup<'_> {
         .with_depth_write()
         .describe_render_pipeline();
         descriptor.primitive.cull_mode = match pass {
-            TranslucentBack => Some(wgpu::Face::Front),
-            TranslucentFront => Some(wgpu::Face::Back),
+            TranslucentBack | TranslucentPatternBack => Some(wgpu::Face::Front),
+            TranslucentFront | TranslucentPatternFront => Some(wgpu::Face::Back),
             _ => None,
         };
         if let Some(state) = &mut descriptor.depth_stencil {
@@ -74,14 +79,24 @@ impl PipelineSetup<'_> {
                 pass_op: wgpu::StencilOperation::Invert,
             };
             match pass {
-                Depth | TranslucentBack | TranslucentFront => {}
+                Depth
+                | TranslucentBack
+                | TranslucentFront
+                | TranslucentPatternBack
+                | TranslucentPatternFront => {}
                 Color | ElevationColor | PatternColor => state.stencil.front = marked,
             }
             state.stencil.back = state.stencil.front;
             if matches!(pass, Color | ElevationColor | PatternColor) {
                 state.stencil.read_mask = STENCIL_MARK;
                 state.stencil.write_mask = STENCIL_MARK;
-            } else if matches!(pass, TranslucentBack | TranslucentFront) {
+            } else if matches!(
+                pass,
+                TranslucentBack
+                    | TranslucentFront
+                    | TranslucentPatternBack
+                    | TranslucentPatternFront
+            ) {
                 state.stencil.read_mask = 0;
                 state.stencil.write_mask = 0;
             }
@@ -145,6 +160,10 @@ impl PipelineSetup<'_> {
         let layouts: &[&wgpu::BindGroupLayout] = match pass {
             shaders::ExtrusionPass::PatternColor => &[self.projection, &self.pattern],
             shaders::ExtrusionPass::ElevationColor => &[self.projection, &self.extrusion_elevation],
+            shaders::ExtrusionPass::TranslucentPatternBack
+            | shaders::ExtrusionPass::TranslucentPatternFront => {
+                &[self.projection, &self.translucent_pattern]
+            }
             _ => &[self.projection],
         };
         descriptor.initialize_pair_with_binding(self.device, layouts, Self::layer_color_binding())
@@ -167,7 +186,54 @@ impl PipelineSetup<'_> {
         if let Some(label) = descriptor.label.take() {
             descriptor.label = Some(std::borrow::Cow::Owned(format!("{label}_compact")));
         }
-        descriptor.initialize_with_prefix_layouts(self.device, &[self.projection])
+        let layouts: &[&wgpu::BindGroupLayout] = match pass {
+            shaders::ExtrusionPass::TranslucentPatternBack
+            | shaders::ExtrusionPass::TranslucentPatternFront => {
+                &[self.projection, &self.translucent_pattern]
+            }
+            _ => &[self.projection],
+        };
+        descriptor.initialize_with_prefix_layouts(self.device, layouts)
+    }
+
+    fn initialize_translucent(
+        &self,
+        ep: &mut ExtrusionModePipelines,
+        needs: ExtrusionPipelineNeeds,
+    ) {
+        let g = needs.globe;
+        if needs.standard_translucent {
+            ep.translucent_back.get_or_insert_with(|| {
+                self.create_extrusion(shaders::ExtrusionPass::TranslucentBack, g)
+            });
+            ep.translucent_front.get_or_insert_with(|| {
+                self.create_extrusion(shaders::ExtrusionPass::TranslucentFront, g)
+            });
+        }
+        if needs.compact_translucent {
+            ep.compact_translucent_back.get_or_insert_with(|| {
+                self.create_compact_extrusion(shaders::ExtrusionPass::TranslucentBack, g)
+            });
+            ep.compact_translucent_front.get_or_insert_with(|| {
+                self.create_compact_extrusion(shaders::ExtrusionPass::TranslucentFront, g)
+            });
+        }
+        if needs.standard_translucent_pattern {
+            ep.translucent_pattern_back.get_or_insert_with(|| {
+                self.create_extrusion(shaders::ExtrusionPass::TranslucentPatternBack, g)
+            });
+            ep.translucent_pattern_front.get_or_insert_with(|| {
+                self.create_extrusion(shaders::ExtrusionPass::TranslucentPatternFront, g)
+            });
+        }
+        if needs.compact_translucent_pattern {
+            ep.compact_translucent_pattern_back.get_or_insert_with(|| {
+                self.create_compact_extrusion(shaders::ExtrusionPass::TranslucentPatternBack, g)
+            });
+            ep.compact_translucent_pattern_front.get_or_insert_with(|| {
+                self.create_compact_extrusion(shaders::ExtrusionPass::TranslucentPatternFront, g)
+            });
+        }
     }
 
     pub(super) fn initialize_extrusion(
@@ -184,7 +250,9 @@ impl PipelineSetup<'_> {
             || needs.elevation
             || needs.pattern
             || needs.standard_translucent
-            || needs.compact_translucent)
+            || needs.compact_translucent
+            || needs.standard_translucent_pattern
+            || needs.compact_translucent_pattern)
         {
             return;
         }
@@ -216,21 +284,64 @@ impl PipelineSetup<'_> {
                 self.create_extrusion(shaders::ExtrusionPass::PatternColor, globe)
             });
         }
-        if needs.standard_translucent {
-            ep.translucent_back.get_or_insert_with(|| {
-                self.create_extrusion(shaders::ExtrusionPass::TranslucentBack, globe)
-            });
-            ep.translucent_front.get_or_insert_with(|| {
-                self.create_extrusion(shaders::ExtrusionPass::TranslucentFront, globe)
-            });
-        }
-        if needs.compact_translucent {
-            ep.compact_translucent_back.get_or_insert_with(|| {
-                self.create_compact_extrusion(shaders::ExtrusionPass::TranslucentBack, globe)
-            });
-            ep.compact_translucent_front.get_or_insert_with(|| {
-                self.create_compact_extrusion(shaders::ExtrusionPass::TranslucentFront, globe)
-            });
-        }
+        self.initialize_translucent(ep, needs);
+    }
+}
+
+pub(super) fn sync_extrusion_elevation_resources(
+    world: &mut crate::tcs::world::World,
+    device: &wgpu::Device,
+    queue: &crate::render::upload_queue::UploadQueue,
+    style: &crate::style::Style,
+    style_zoom: f64,
+) {
+    if world
+        .resources
+        .get::<crate::vector::extrusion_elevation::ExtrusionElevationResources>()
+        .is_none()
+    {
+        let layout = crate::render::resource::create_bind_group_layout_cached(
+            device,
+            Some("fill_extrusion_elevation_layout"),
+            &crate::vector::extrusion_elevation::layout_entries(),
+        );
+        world.resources.insert(
+            crate::vector::extrusion_elevation::ExtrusionElevationResources::new(layout),
+        );
+    }
+    if let Some(elevation_res) = world
+        .resources
+        .get_mut::<crate::vector::extrusion_elevation::ExtrusionElevationResources>(
+    ) {
+        elevation_res.update(device, queue, style, style_zoom);
+    }
+}
+
+pub(super) fn sync_translucent_pattern_resources(
+    world: &mut crate::tcs::world::World,
+    device: &wgpu::Device,
+    queue: &crate::render::upload_queue::UploadQueue,
+    style: &crate::style::Style,
+    style_zoom: f64,
+) {
+    if world
+        .resources
+        .get::<crate::vector::translucent_pattern::TranslucentPatternResources>()
+        .is_none()
+    {
+        let layout = crate::render::resource::create_bind_group_layout_cached(
+            device,
+            Some("fill_extrusion_translucent_pattern_layout"),
+            &crate::vector::translucent_pattern::layout_entries(),
+        );
+        world.resources.insert(
+            crate::vector::translucent_pattern::TranslucentPatternResources::new(device, layout),
+        );
+    }
+    if let Some(pattern_res) = world
+        .resources
+        .get_mut::<crate::vector::translucent_pattern::TranslucentPatternResources>()
+    {
+        pattern_res.update(device, queue, style, style_zoom);
     }
 }

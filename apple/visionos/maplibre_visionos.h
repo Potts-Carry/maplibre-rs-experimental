@@ -309,6 +309,11 @@ bool maplibre_visionos_register_image_provider(MaplibreVisionOSMap *map, const c
 /** Forget a namespace's images and request again the tiles that drew one; returns their count. */
 size_t maplibre_visionos_invalidate_images(MaplibreVisionOSMap *map, const char *namespace_);
 
+/** Register or replace a static RGBA8 or multi-channel SDF style image (`rgba` = `width * height * 4` bytes). */
+bool maplibre_visionos_add_image(MaplibreVisionOSMap *map, const char *name, uint32_t width,
+                                 uint32_t height, const uint8_t *rgba, float pixel_ratio,
+                                 bool sdf);
+
 // Non-tiled geodesic/orbital polyline rendered in OVERLAY_PASS (no MVT tiling or drape churn).
 // altitude_mode: 0 = ClampToGround, 1 = ClampToDatum, 2 = AbsoluteMeters.
 // interpolation: 0 = Geodesic (SLERP), 1 = Piecewise.

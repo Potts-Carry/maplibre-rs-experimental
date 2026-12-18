@@ -178,7 +178,9 @@ pub(crate) fn layer_items_ref_domains(items: &[LayerItem], mut domains: u8) -> u
             | LayerDrawKind::ExtrusionElevationColor
             | LayerDrawKind::ExtrusionPatternColor
             | LayerDrawKind::ExtrusionTranslucentBack
-            | LayerDrawKind::ExtrusionTranslucentFront => PassFrameRefs::DOMAIN_VECTOR,
+            | LayerDrawKind::ExtrusionTranslucentFront
+            | LayerDrawKind::ExtrusionTranslucentPatternBack
+            | LayerDrawKind::ExtrusionTranslucentPatternFront => PassFrameRefs::DOMAIN_VECTOR,
             LayerDrawKind::MeshOpaque
             | LayerDrawKind::MeshDepth
             | LayerDrawKind::MeshColor

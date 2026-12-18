@@ -245,103 +245,68 @@ fn shade_unpacked_extrusion(
     );
 }
 
-fn base_opacity_mode(mode: f32) -> f32 {
-    return mode - floor(mode / 16.0) * 16.0;
-}
+struct TranslucentPatternUniforms {
+    floor_coords: vec4<f32>,
+    floor_style: vec4<f32>,
+    wall_coords: vec4<f32>,
+    wall_style: vec4<f32>,
+    flags: vec4<f32>,
+    metrics: vec4<f32>,
+};
 
-fn wall_opacity_mode(mode: f32) -> f32 {
-    return floor(mode / 16.0);
-}
+// Only the patterned translucent pipelines bind `@group(1)` with these uniforms.
+@group(1) @binding(0) var<uniform> tpat: TranslucentPatternUniforms;
 
-fn underside_shell_coordinates(
-    base_mode: f32, shell: f32, elev: ExtrusionElevation,
-    position: vec2<f32>, tile: vec4<f32>,
-) -> vec3<f32> {
-    if elev.top > 0.5 {
-        return vec3<f32>(0.0, 0.0, 3.0);
-    }
-    if shell < 1.0 {
-        return vec3<f32>(0.0, 0.0, 4.0);
-    }
-    if base_mode < 3.5 {
-        // A power of two cells per world makes shared edges land on identical grid phases.
-        let cells = 262144.0;
-        let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
-        return vec3<f32>(uv, 2.0);
-    }
-    if base_mode < 4.5 {
-        let cells = vec2<f32>(106496.0, 61440.0);
-        let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
-        return vec3<f32>(uv, 7.0);
-    }
-    if base_mode < 7.5 {
-        let cells = vec2<f32>(212992.0, 122880.0);
-        let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
-        return vec3<f32>(uv, 8.0);
-    }
-    if base_mode < 8.5 {
-        let cells = 262144.0;
-        let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
-        return vec3<f32>(uv, 9.0);
-    }
-    // Coarse seamless world basis (~570 m at 40.7 deg N) supports 4 nested 2x octaves up to z=11.
-    let cells_base = vec2<f32>(53248.0, 30720.0);
-    let uv = fract(tile.xy * cells_base) + position * (tile.zw * cells_base);
-    return vec3<f32>(uv, 10.0);
-}
-
-fn wall_shell_coordinates(
-    wall_mode: f32, elev: ExtrusionElevation,
-    normal: vec3<f32>, position: vec2<f32>, tile: vec4<f32>,
-) -> vec3<f32> {
-    if wall_mode < 1.5 {
-        return vec3<f32>(elev.top, max(elev.roof - elev.base, 1.0), 11.0);
-    }
-    if wall_mode < 2.5 {
-        return vec3<f32>(elev.top, elev.z / 152.4, 12.0);
-    }
-    let use_y = abs(normal.x) > abs(normal.y);
-    if wall_mode < 3.5 {
-        let cells = 131072.0;
-        let u = select(
-            fract(tile.x * cells) + position.x * (tile.z * cells),
-            fract(tile.y * cells) + position.y * (tile.w * cells),
-            use_y,
-        );
-        return vec3<f32>(u, elev.top, 13.0);
-    }
-    let cells_u = 53248.0;
-    let u = select(
-        fract(tile.x * cells_u) + position.x * (tile.z * cells_u),
-        fract(tile.y * cells_u) + position.y * (tile.w * cells_u),
-        use_y,
-    );
-    return vec3<f32>(u, elev.z / 988.0, 14.0);
-}
-
-// The mode is the light alpha channel supplied by FillExtrusionPaint::opacity_mode.
-// Each triangle has a single face kind. Only height and grid coordinates interpolate.
 fn shell_coordinates(
     mode: f32, shell: f32, elev: ExtrusionElevation,
+) -> vec3<f32> {
+    if shell <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    if mode > 1.5 && mode < 2.5 {
+        let roof = max(elev.roof, 1.0);
+        return vec3<f32>(elev.z / roof, elev.base / roof, 1.0);
+    }
+    return vec3<f32>(0.0);
+}
+
+fn translucent_pattern_shell_coords(
+    shell: f32, elev: ExtrusionElevation,
     normal: vec3<f32>, position: vec2<f32>, tile: vec4<f32>,
 ) -> vec3<f32> {
     if shell <= 0.0 {
         return vec3<f32>(0.0);
     }
-    let base_mode = base_opacity_mode(mode);
-    if base_mode == 2.0 {
-        let roof = max(elev.roof, 1.0);
-        return vec3<f32>(elev.z / roof, elev.base / roof, 1.0);
+    if !elev.is_wall {
+        if tpat.flags.x <= 0.5 {
+            return vec3<f32>(0.0);
+        }
+        if elev.top > 0.5 {
+            return vec3<f32>(0.0, 0.0, 3.0);
+        }
+        if shell < 1.0 {
+            return vec3<f32>(0.0, 0.0, 4.0);
+        }
+        let cells = tpat.floor_coords.xy;
+        let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
+        return vec3<f32>(uv, 1.0);
     }
-    let is_underside = base_mode == 3.0 || base_mode == 4.0 || (base_mode >= 7.0 && base_mode <= 9.5);
-    if !elev.is_wall && is_underside {
-        return underside_shell_coordinates(base_mode, shell, elev, position, tile);
+    if tpat.flags.y <= 0.5 {
+        return vec3<f32>(0.0);
     }
-    let wall_mode = wall_opacity_mode(mode);
-    if elev.is_wall && wall_mode >= 0.5 {
-        return wall_shell_coordinates(wall_mode, elev, normal, position, tile);
-    }
-    return vec3<f32>(0.0);
+    let cells_u = tpat.wall_coords.x;
+    let u = select(
+        0.5,
+        select(
+            fract(tile.x * cells_u) + position.x * (tile.z * cells_u),
+            fract(tile.y * cells_u) + position.y * (tile.w * cells_u),
+            abs(normal.x) > abs(normal.y),
+        ),
+        cells_u > 0.0,
+    );
+    let period_v = tpat.wall_coords.y;
+    let v = select(elev.top, elev.z / max(period_v, 1.0), period_v > 0.0);
+    return vec3<f32>(u, v, 2.0);
 }
 
 // One polygon mask retains the holes and the terrain depth test. The derivative
@@ -411,7 +376,7 @@ fn shade_extrusion(
     let elev = compute_extrusion_elevation(
         kind, overscale, base_in, height, rise, zoom_factor, paint, light_position, translucent_shell,
     );
-    let base_mode = base_opacity_mode(light_color.a);
+    let base_mode = light_color.a;
     if translucent_shell > 0.0 && base_mode >= 4.5 && base_mode <= 6.5 {
         return density_mask(
             kind, base_mode, elev, position + layer_translate, tile_mercator_coords,
@@ -427,7 +392,57 @@ fn shade_extrusion(
         elev, normal, color, light_color, paint, light_position, translucent_shell,
     );
     return ColorVertexOutput(
-        shell_coordinates(light_color.a, translucent_shell, elev, normal, position, tile_mercator_coords),
+        shell_coordinates(light_color.a, translucent_shell, elev),
+        v_color,
+        compute_extrusion_ao(elev, ao_params),
+        projected.horizon_distance,
+        projected.clip_position,
+    );
+}
+
+fn shade_translucent_pattern_extrusion(
+    v_pos_q2: vec2<i32>,
+    v_wall_edge: u32,
+    tile_mercator_coords: vec4<f32>,
+    translate1: vec4<f32>,
+    translate2: vec4<f32>,
+    translate3: vec4<f32>,
+    translate4: vec4<f32>,
+    color: vec4<f32>,
+    zoom_factor: f32,
+    v_heights: vec2<u32>,
+    light_color: vec4<f32>,
+    paint: vec4<f32>,
+    light_position: vec4<f32>,
+    layer_translate: vec2<f32>,
+    ao_params: vec2<f32>,
+    translucent_shell: f32,
+) -> ColorVertexOutput {
+    let position = vec2<f32>(v_pos_q2) * 0.25 + vec2<f32>(2048.0);
+    let kind = v_wall_edge & 3u;
+    let is_wall = kind >= 2u;
+    let is_floor = kind == 1u;
+    let angle = f32((v_wall_edge >> 2u) & 0x3fffu) * (PROJECTION_TWO_PI / 16384.0);
+    let cap_normal = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 0.0, -1.0), is_floor);
+    let normal = select(cap_normal, vec3<f32>(cos(angle), sin(angle), 0.0), is_wall);
+    let overscale = f32((v_wall_edge >> 16u) & 7u);
+    let base_in = f32(bitcast<i32>(v_heights.x << 8u) >> 8u) / 16.0;
+    let height = f32(bitcast<i32>(v_heights.y << 8u) >> 8u) / 16.0;
+    let rise_bits = (v_heights.x >> 24u) | ((v_heights.y >> 16u) & 0xff00u);
+    let rise = unpack2x16float(rise_bits).x;
+    let elev = compute_extrusion_elevation(
+        kind, overscale, base_in, height, rise, zoom_factor, paint, light_position, translucent_shell,
+    );
+    let projected = project_tile_position_3d(
+        vec3<f32>(position + layer_translate, elev.z),
+        mat4x4<f32>(translate1, translate2, translate3, translate4),
+        tile_mercator_coords,
+    );
+    let v_color = shade_extrusion_color(
+        elev, normal, color, light_color, paint, light_position, translucent_shell,
+    );
+    return ColorVertexOutput(
+        translucent_pattern_shell_coords(translucent_shell, elev, normal, position, tile_mercator_coords),
         v_color,
         compute_extrusion_ao(elev, ao_params),
         projected.horizon_distance,
@@ -467,7 +482,7 @@ fn shade_compact_extrusion(
     let elev = compute_extrusion_elevation(
         kind, 0.0, base_in, height, 0.0, zoom_factor, paint, light_position, translucent_shell,
     );
-    let base_mode = base_opacity_mode(light_color.a);
+    let base_mode = light_color.a;
     if translucent_shell > 0.0 && base_mode >= 4.5 && base_mode <= 6.5 {
         return density_mask(
             kind, base_mode, elev, position + layer_translate, tile_mercator_coords,
@@ -483,7 +498,53 @@ fn shade_compact_extrusion(
         elev, normal, color, light_color, paint, light_position, translucent_shell,
     );
     return ColorVertexOutput(
-        shell_coordinates(light_color.a, translucent_shell, elev, normal, position, tile_mercator_coords),
+        shell_coordinates(light_color.a, translucent_shell, elev),
+        v_color,
+        compute_extrusion_ao(elev, ao_params),
+        projected.horizon_distance,
+        projected.clip_position,
+    );
+}
+
+fn shade_compact_translucent_pattern(
+    v_pos_q2: vec2<i32>,
+    v_packed: u32,
+    tile_mercator_coords: vec4<f32>,
+    translate1: vec4<f32>,
+    translate2: vec4<f32>,
+    translate3: vec4<f32>,
+    translate4: vec4<f32>,
+    color: vec4<f32>,
+    zoom_factor: f32,
+    light_color: vec4<f32>,
+    paint: vec4<f32>,
+    light_position: vec4<f32>,
+    layer_translate: vec2<f32>,
+    ao_params: vec2<f32>,
+    translucent_shell: f32,
+) -> ColorVertexOutput {
+    let position = vec2<f32>(v_pos_q2) * 0.25 + vec2<f32>(2048.0);
+    let kind = v_packed & 3u;
+    let is_wall = kind >= 2u;
+    let is_floor = kind == 1u;
+    let angle = f32((v_packed >> 2u) & 0x1ffu) * (PROJECTION_TWO_PI / 512.0);
+    let cap_normal = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 0.0, -1.0), is_floor);
+    let normal = select(cap_normal, vec3<f32>(cos(angle), sin(angle), 0.0), is_wall);
+    let base_in = f32((v_packed >> 11u) & 0x3ffu) * 0.5;
+    let height = f32(v_packed >> 21u) * 0.5;
+    let elev = compute_extrusion_elevation(
+        kind, 0.0, base_in, height, 0.0, zoom_factor, paint, light_position, translucent_shell,
+    );
+    let projected = project_tile_position_3d(
+        vec3<f32>(position + layer_translate, elev.z),
+        mat4x4<f32>(translate1, translate2, translate3, translate4),
+        tile_mercator_coords,
+    );
+    let v_color = shade_extrusion_color(
+        elev, normal, color, light_color, paint, light_position, translucent_shell,
+    );
+    return ColorVertexOutput(
+        translucent_pattern_shell_coords(translucent_shell, elev, normal, position, tile_mercator_coords),
         v_color,
         compute_extrusion_ao(elev, ao_params),
         projected.horizon_distance,
@@ -809,6 +870,112 @@ fn compact_translucent_front_main(
     @location(15) layer_translate: vec2<f32>,
 ) -> ColorVertexOutput {
     return shade_compact_extrusion(
+        v_pos_q2, v_packed, tile_mercator_coords,
+        translate1, translate2, translate3, translate4,
+        color, zoom_factor,
+        light_color, paint, light_position, layer_translate,
+        ao_params, 1.0,
+    );
+}
+
+@vertex
+fn translucent_pattern_back_main(
+    @location(0) v_pos_q2: vec2<i32>,
+    @location(1) v_wall_edge: u32,
+    @location(2) tile_mercator_coords: vec4<f32>,
+    @location(4) translate1: vec4<f32>,
+    @location(5) translate2: vec4<f32>,
+    @location(6) translate3: vec4<f32>,
+    @location(7) translate4: vec4<f32>,
+    @location(8) color: vec4<f32>,
+    @location(9) zoom_factor: f32,
+    @location(10) v_heights: vec2<u32>,
+    @location(11) ao_params: vec2<f32>,
+    @location(12) light_color: vec4<f32>,
+    @location(13) paint: vec4<f32>,
+    @location(14) light_position: vec4<f32>,
+    @location(15) layer_translate: vec2<f32>,
+) -> ColorVertexOutput {
+    return shade_translucent_pattern_extrusion(
+        v_pos_q2, v_wall_edge, tile_mercator_coords,
+        translate1, translate2, translate3, translate4,
+        color, zoom_factor, v_heights,
+        light_color, paint, light_position, layer_translate,
+        ao_params, 0.55,
+    );
+}
+
+@vertex
+fn translucent_pattern_front_main(
+    @location(0) v_pos_q2: vec2<i32>,
+    @location(1) v_wall_edge: u32,
+    @location(2) tile_mercator_coords: vec4<f32>,
+    @location(4) translate1: vec4<f32>,
+    @location(5) translate2: vec4<f32>,
+    @location(6) translate3: vec4<f32>,
+    @location(7) translate4: vec4<f32>,
+    @location(8) color: vec4<f32>,
+    @location(9) zoom_factor: f32,
+    @location(10) v_heights: vec2<u32>,
+    @location(11) ao_params: vec2<f32>,
+    @location(12) light_color: vec4<f32>,
+    @location(13) paint: vec4<f32>,
+    @location(14) light_position: vec4<f32>,
+    @location(15) layer_translate: vec2<f32>,
+) -> ColorVertexOutput {
+    return shade_translucent_pattern_extrusion(
+        v_pos_q2, v_wall_edge, tile_mercator_coords,
+        translate1, translate2, translate3, translate4,
+        color, zoom_factor, v_heights,
+        light_color, paint, light_position, layer_translate,
+        ao_params, 1.0,
+    );
+}
+
+@vertex
+fn compact_translucent_pattern_back_main(
+    @location(0) v_pos_q2: vec2<i32>,
+    @location(1) v_packed: u32,
+    @location(2) tile_mercator_coords: vec4<f32>,
+    @location(4) translate1: vec4<f32>,
+    @location(5) translate2: vec4<f32>,
+    @location(6) translate3: vec4<f32>,
+    @location(7) translate4: vec4<f32>,
+    @location(8) color: vec4<f32>,
+    @location(9) zoom_factor: f32,
+    @location(11) ao_params: vec2<f32>,
+    @location(12) light_color: vec4<f32>,
+    @location(13) paint: vec4<f32>,
+    @location(14) light_position: vec4<f32>,
+    @location(15) layer_translate: vec2<f32>,
+) -> ColorVertexOutput {
+    return shade_compact_translucent_pattern(
+        v_pos_q2, v_packed, tile_mercator_coords,
+        translate1, translate2, translate3, translate4,
+        color, zoom_factor,
+        light_color, paint, light_position, layer_translate,
+        ao_params, 0.55,
+    );
+}
+
+@vertex
+fn compact_translucent_pattern_front_main(
+    @location(0) v_pos_q2: vec2<i32>,
+    @location(1) v_packed: u32,
+    @location(2) tile_mercator_coords: vec4<f32>,
+    @location(4) translate1: vec4<f32>,
+    @location(5) translate2: vec4<f32>,
+    @location(6) translate3: vec4<f32>,
+    @location(7) translate4: vec4<f32>,
+    @location(8) color: vec4<f32>,
+    @location(9) zoom_factor: f32,
+    @location(11) ao_params: vec2<f32>,
+    @location(12) light_color: vec4<f32>,
+    @location(13) paint: vec4<f32>,
+    @location(14) light_position: vec4<f32>,
+    @location(15) layer_translate: vec2<f32>,
+) -> ColorVertexOutput {
+    return shade_compact_translucent_pattern(
         v_pos_q2, v_packed, tile_mercator_coords,
         translate1, translate2, translate3, translate4,
         color, zoom_factor,

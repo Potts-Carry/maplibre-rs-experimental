@@ -59,6 +59,7 @@ struct StyleSetsMut<'a> {
     missing_image_layers: &'a mut FxHashSet<StyleLayerId>,
     elevation_extrusion_layers: &'a mut FxHashSet<StyleLayerId>,
     translucent_extrusion_layers: &'a mut FxHashSet<StyleLayerId>,
+    translucent_pattern_layers: &'a mut FxHashSet<StyleLayerId>,
     unclipped_3d_layers: &'a mut FxHashSet<StyleLayerId>,
     unclipped_fine_first_layers: &'a mut FxHashSet<StyleLayerId>,
     overlay_line_layers: &'a mut FxHashSet<StyleLayerId>,
@@ -147,6 +148,7 @@ impl CompiledStyleRules {
                 bits,
                 keep_handoff_base,
                 rule.is_elevation_color_extrusion,
+                rule.is_translucent_pattern_extrusion,
                 rule.is_unclipped_fine_first,
                 rule.is_overlay_line,
                 rule.source_maxzoom,
@@ -169,6 +171,7 @@ impl CompiledStyleRules {
         sets.missing_image_layers.clear();
         sets.elevation_extrusion_layers.clear();
         sets.translucent_extrusion_layers.clear();
+        sets.translucent_pattern_layers.clear();
         sets.unclipped_3d_layers.clear();
         sets.unclipped_fine_first_layers.clear();
         sets.overlay_line_layers.clear();
@@ -192,6 +195,9 @@ impl CompiledStyleRules {
             }
             if rule.is_translucent_extrusion {
                 sets.translucent_extrusion_layers.insert(rule.id);
+            }
+            if rule.is_translucent_pattern_extrusion {
+                sets.translucent_pattern_layers.insert(rule.id);
             }
             if rule.is_unclipped_3d {
                 sets.unclipped_3d_layers.insert(rule.id);
@@ -317,6 +323,7 @@ pub(super) struct VectorQueueScratch {
     pub(super) missing_image_layers: FxHashSet<StyleLayerId>,
     pub(super) elevation_extrusion_layers: FxHashSet<StyleLayerId>,
     pub(super) translucent_extrusion_layers: FxHashSet<StyleLayerId>,
+    pub(super) translucent_pattern_layers: FxHashSet<StyleLayerId>,
     pub(super) unclipped_3d_layers: FxHashSet<StyleLayerId>,
     pub(super) unclipped_fine_first_layers: FxHashSet<StyleLayerId>,
     pub(super) overlay_line_layers: FxHashSet<StyleLayerId>,
@@ -405,6 +412,7 @@ impl VectorQueueScratch {
                 missing_image_layers: &mut self.missing_image_layers,
                 elevation_extrusion_layers: &mut self.elevation_extrusion_layers,
                 translucent_extrusion_layers: &mut self.translucent_extrusion_layers,
+                translucent_pattern_layers: &mut self.translucent_pattern_layers,
                 unclipped_3d_layers: &mut self.unclipped_3d_layers,
                 unclipped_fine_first_layers: &mut self.unclipped_fine_first_layers,
                 overlay_line_layers: &mut self.overlay_line_layers,

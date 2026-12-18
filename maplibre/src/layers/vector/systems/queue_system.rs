@@ -19,7 +19,8 @@ use crate::{
         render_commands::{
             DrawCircleTiles, DrawExtrusionColor, DrawExtrusionDepth, DrawExtrusionElevationColor,
             DrawExtrusionPatternColor, DrawExtrusionStencilClear, DrawExtrusionTranslucentBack,
-            DrawExtrusionTranslucentFront, DrawLineTiles, DrawPatternTiles, DrawVectorTiles,
+            DrawExtrusionTranslucentFront, DrawExtrusionTranslucentPatternBack,
+            DrawExtrusionTranslucentPatternFront, DrawLineTiles, DrawPatternTiles, DrawVectorTiles,
         },
         VectorBufferPool,
     },
@@ -134,6 +135,7 @@ pub fn queue_system(
         missing_image_layers,
         elevation_extrusion_layers,
         translucent_extrusion_layers,
+        translucent_pattern_layers,
         unclipped_3d_layers,
         unclipped_fine_first_layers,
         overlay_line_layers,
@@ -299,34 +301,33 @@ pub fn queue_system(
                             LayerDrawKind::VectorCircle,
                         ),
                         "fill-extrusion" if translucent_extrusion_layers.contains(&layer_id) => {
+                            let is_pat = translucent_pattern_layers.contains(&layer_id);
+                            let (front_fn, front_kind): (&'static dyn crate::render::render_phase::Draw<LayerItem>, LayerDrawKind) = if is_pat {
+                                (&DrawState::<LayerItem, DrawExtrusionTranslucentPatternFront>::INSTANCE, LayerDrawKind::ExtrusionTranslucentPatternFront)
+                            } else {
+                                (&DrawState::<LayerItem, DrawExtrusionTranslucentFront>::INSTANCE, LayerDrawKind::ExtrusionTranslucentFront)
+                            };
                             translucent_fronts.push(LayerItem {
                                 projection: ProjectionBinding::View,
-                                draw_function: &DrawState::<
-                                    LayerItem,
-                                    DrawExtrusionTranslucentFront,
-                                >::INSTANCE,
+                                draw_function: front_fn,
                                 index: layer_entry.style_layer.index,
                                 generate_borders: false,
                                 style_layer: layer_id,
                                 entry_slot,
-                                tile: Tile {
-                                    coords: layer_entry.coords,
-                                },
+                                tile: Tile { coords: layer_entry.coords },
                                 source_shape: shape_data,
                                 mask_group: MaskGroup::Unmasked,
-                                draw_kind: LayerDrawKind::ExtrusionTranslucentFront,
+                                draw_kind: front_kind,
                                 run: None,
                             });
-                            if matches!(
-                                layer_entry.style_layer.paint.as_ref(),
-                                Some(crate::style::layer::LayerPaint::FillExtrusion(p)) if p.is_interior_mask()
-                            ) {
+                            if matches!(layer_entry.style_layer.paint.as_ref(), Some(crate::style::layer::LayerPaint::FillExtrusion(p)) if p.is_interior_mask()) {
                                 continue;
                             }
-                            (
-                                &DrawState::<LayerItem, DrawExtrusionTranslucentBack>::INSTANCE,
-                                LayerDrawKind::ExtrusionTranslucentBack,
-                            )
+                            if is_pat {
+                                (&DrawState::<LayerItem, DrawExtrusionTranslucentPatternBack>::INSTANCE, LayerDrawKind::ExtrusionTranslucentPatternBack)
+                            } else {
+                                (&DrawState::<LayerItem, DrawExtrusionTranslucentBack>::INSTANCE, LayerDrawKind::ExtrusionTranslucentBack)
+                            }
                         }
                         "fill-extrusion" => {
                             ensure_mask(mask_phase);

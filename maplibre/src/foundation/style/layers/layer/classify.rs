@@ -136,6 +136,7 @@ fn extrusion_geometry_changed(a: &FillExtrusionPaint, b: &FillExtrusionPaint) ->
             &b.fill_extrusion_rounded_corner_distance,
         )
         || a.fill_extrusion_translucent != b.fill_extrusion_translucent
+        || a.uses_translucent_pattern() != b.uses_translucent_pattern()
         || a.fill_extrusion_pattern != b.fill_extrusion_pattern
 }
 

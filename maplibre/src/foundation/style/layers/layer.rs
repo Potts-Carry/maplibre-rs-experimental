@@ -27,7 +27,7 @@ mod serialization;
 mod symbol_serde;
 pub(crate) mod uniform_paint;
 pub use blend::LayerBlend;
-pub use datum::{ElevationDatum, ExtrusionPart, TranslucentProfile, TranslucentWallProfile};
+pub use datum::{ElevationDatum, ExtrusionPart, TranslucentProfile};
 pub use paint::{
     BackgroundPaint, CustomPaint, FillExtrusionPaint, FillPaint, LinePaint, MeshPaint, RasterPaint,
     RasterResampling, SymbolPaint, TranslateAnchor,

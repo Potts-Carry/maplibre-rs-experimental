@@ -16,6 +16,7 @@ pub(super) struct CompiledLayerRule {
     pub(super) source_maxzoom: Option<u8>,
     pub(super) is_elevation_color_extrusion: bool,
     pub(super) is_translucent_extrusion: bool,
+    pub(super) is_translucent_pattern_extrusion: bool,
     pub(super) is_unclipped_3d: bool,
     pub(super) is_unclipped_fine_first: bool,
     pub(super) is_overlay_line: bool,
@@ -50,6 +51,10 @@ impl CompiledLayerRule {
         let is_translucent_extrusion = matches!(
             &layer.paint,
             Some(LayerPaint::FillExtrusion(paint)) if paint.fill_extrusion_translucent == Some(true)
+        );
+        let is_translucent_pattern_extrusion = matches!(
+            &layer.paint,
+            Some(LayerPaint::FillExtrusion(paint)) if paint.uses_translucent_pattern()
         );
         let is_elevation_color_extrusion = matches!(
             &layer.paint,
@@ -101,6 +106,7 @@ impl CompiledLayerRule {
             source_maxzoom: layer_source_maxzoom(layer, style),
             is_elevation_color_extrusion,
             is_translucent_extrusion,
+            is_translucent_pattern_extrusion,
             is_unclipped_3d,
             is_unclipped_fine_first,
             is_overlay_line,
