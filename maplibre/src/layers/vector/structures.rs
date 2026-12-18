@@ -14,7 +14,7 @@ use std::{
 };
 
 mod cache;
-pub(crate) use cache::for_frame;
+pub(crate) use cache::{for_frame, purge_cached_layers};
 
 use super::{
     tessellation::{

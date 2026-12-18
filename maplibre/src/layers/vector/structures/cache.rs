@@ -37,6 +37,8 @@ pub(crate) struct FrameStructures {
     pub(crate) all: Arc<Vec<SpatialBuffer>>,
     /// Subset of [`Self::all`] newly computed or updated by geometry/DEM changes this frame.
     pub(crate) dirty: Vec<SpatialBuffer>,
+    /// `(coords, style_layer_id)` keys whose geometry changed but waited on pacing this frame.
+    pub(crate) deferred_geometry: Vec<EntryKey>,
     /// Whether dirty structure rebuilds overflowed the frame pacing cap and wait for next frame.
     pub(crate) deferred: bool,
 }
@@ -223,7 +225,23 @@ fn empty_structures(cached: &mut CachedProfiles, precheck: Option<PrecheckKey>) 
     FrameStructures {
         all: cached.last_all.clone(),
         dirty: Vec::new(),
+        deferred_geometry: Vec::new(),
         deferred: false,
+    }
+}
+
+pub(crate) fn purge_cached_layers(world: &mut World, coords: WorldTileCoords, layers: &[String]) {
+    let Some(cache) = world.resources.get_mut::<CachedProfiles>() else {
+        return;
+    };
+    let mut removed = false;
+    for id in layers {
+        if cache.entries.remove(&(coords, id.clone())).is_some() {
+            removed = true;
+        }
+    }
+    if removed {
+        cache.precheck_key = None;
     }
 }
 
@@ -241,6 +259,7 @@ struct StructurePass<'a> {
     dem: &'a DemSource,
     all: Vec<SpatialBuffer>,
     dirty: Vec<SpatialBuffer>,
+    deferred_geometry: Vec<EntryKey>,
     deferred: bool,
     rebuilt_count: usize,
     #[cfg(not(target_arch = "wasm32"))]
@@ -273,10 +292,15 @@ fn push_cached_or_prepare(
     }
     if structure_pacing_reached(pass.rebuilt_count, pacing, &pass.started) {
         pass.deferred = true;
-        if let Some(existing) = entries.get_mut(&key) {
+        if let Some(existing) = entries.get_mut(&key)
+            && existing.stamp.1 == stamp.1
+        {
             existing.last_used_frame = frame_now;
             pass.all
                 .push((coords, layer.id.clone(), Arc::clone(&existing.buffer)));
+        } else {
+            entries.remove(&key);
+            pass.deferred_geometry.push(key);
         }
         return;
     }
@@ -316,6 +340,7 @@ fn collect_structures(
         return FrameStructures {
             all: Arc::new(Vec::new()),
             dirty: Vec::new(),
+            deferred_geometry: Vec::new(),
             deferred: false,
         };
     };
@@ -326,6 +351,7 @@ fn collect_structures(
         dem,
         all: Vec::new(),
         dirty: Vec::new(),
+        deferred_geometry: Vec::new(),
         deferred: false,
         rebuilt_count: 0,
         #[cfg(not(target_arch = "wasm32"))]
@@ -373,6 +399,7 @@ fn collect_structures(
     FrameStructures {
         all: Arc::new(pass.all),
         dirty: pass.dirty,
+        deferred_geometry: pass.deferred_geometry,
         deferred: pass.deferred,
     }
 }
@@ -416,6 +443,7 @@ pub(crate) fn for_frame(
         return FrameStructures {
             all: cache.last_all.clone(),
             dirty: Vec::new(),
+            deferred_geometry: Vec::new(),
             deferred: false,
         };
     }

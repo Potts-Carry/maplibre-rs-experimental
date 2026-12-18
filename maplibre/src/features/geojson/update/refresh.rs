@@ -100,7 +100,7 @@ impl GeoJsonVersions {
                 _ => reach(before, after),
             };
             let tiles = match reach_bounds {
-                Some(bounds) => tiles_meeting(world, &bounds),
+                Some(bounds) => tiles_meeting(world, &bounds, after.maxzoom),
                 None => {
                     tracing::debug!(source = %name, "GeoJSON change reaches every loaded tile");
                     world.tiles.coords_coarse_to_fine().collect()
@@ -127,17 +127,38 @@ impl GeoJsonVersions {
     }
 }
 
-/// Evicts stale symbol and vector buckets owned by `source_name` on out-of-view descendant
-/// tiles (`z > max_in_view_z`) so rapid zoom-out cannot display orphaned dense descendant slices
-/// while awaiting parent tile updates. Coarser fallback ancestors (`z <= max_in_view_z`) and
-/// in-view tiles stay untouched until replacements land.
+/// Evicts stale buckets owned by `source_name` on out-of-view tiles: vector buckets on any
+/// out-of-view tile (including coarser fallback ancestors), and symbol buckets on descendant
+/// tiles (`z > max_in_view_z`) while preserving coarser fallback ancestor labels.
 fn purge_out_of_view_geojson_layers(
     style: &Style,
     world: &mut World,
     source_name: &str,
     tiles: &[WorldTileCoords],
 ) {
-    let Some(max_in_view_z) = tile_retry::max_in_view_zoom(world, RequestKind::Vector) else {
+    let mut symbol_layer_ids = Vec::new();
+    let mut vector_layer_ids = Vec::new();
+    for layer in &style.layers {
+        if layer.source.as_deref() != Some(source_name) {
+            continue;
+        }
+        if layer.type_ == "symbol" {
+            symbol_layer_ids.push(layer.id.clone());
+        } else {
+            vector_layer_ids.push(layer.id.clone());
+        }
+    }
+    if !vector_layer_ids.is_empty() {
+        for &coords in tiles {
+            if tile_retry::is_out_of_view(world, RequestKind::Vector, coords) {
+                crate::vector::content::purge_vector_layers(world, coords, &vector_layer_ids);
+            }
+        }
+    }
+    let Some(max_in_view_z) = (!symbol_layer_ids.is_empty())
+        .then(|| tile_retry::max_in_view_zoom(world, RequestKind::Vector))
+        .flatten()
+    else {
         return;
     };
     let active_covering = world
@@ -154,33 +175,13 @@ fn purge_out_of_view_geojson_layers(
                 })
         })
         .collect();
-    if out_of_view_tiles.is_empty() {
-        return;
-    }
-    let mut symbol_layer_ids = Vec::new();
-    let mut vector_layer_ids = Vec::new();
-    for layer in &style.layers {
-        if layer.source.as_deref() != Some(source_name) {
-            continue;
-        }
-        if layer.type_ == "symbol" {
-            symbol_layer_ids.push(layer.id.clone());
-        } else {
-            vector_layer_ids.push(layer.id.clone());
-        }
-    }
-    if !symbol_layer_ids.is_empty() {
+    if !out_of_view_tiles.is_empty() {
         crate::sdf::purge_symbol_layers_on_tiles(world, &out_of_view_tiles, &symbol_layer_ids);
-    }
-    if !vector_layer_ids.is_empty() {
-        for coords in &out_of_view_tiles {
-            crate::vector::content::purge_vector_layers(world, *coords, &vector_layer_ids);
-        }
     }
 }
 
-/// The loaded tiles whose window meets any of `bounds`.
-fn tiles_meeting(world: &World, bounds: &[[f64; 4]]) -> Vec<WorldTileCoords> {
+/// The loaded tiles whose source-clamped window meets any of `bounds`.
+fn tiles_meeting(world: &World, bounds: &[[f64; 4]], maxzoom: Option<u8>) -> Vec<WorldTileCoords> {
     if bounds.is_empty() {
         return Vec::new();
     }
@@ -188,7 +189,8 @@ fn tiles_meeting(world: &World, bounds: &[[f64; 4]]) -> Vec<WorldTileCoords> {
         .tiles
         .coords_coarse_to_fine()
         .filter(|coords| {
-            let window = TileWindow::of(*coords);
+            let sample = crate::io::tile_sources::clamp_to_max_zoom(*coords, maxzoom);
+            let window = TileWindow::of(sample);
             bounds.iter().any(|bounds| window.meets(bounds))
         })
         .collect()

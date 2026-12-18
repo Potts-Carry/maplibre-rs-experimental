@@ -441,4 +441,5 @@ pub(crate) fn purge_vector_layers(world: &mut World, at: WorldTileCoords, layers
     if modified {
         crate::vector::bump_upload_stamp_epoch(world);
     }
+    crate::vector::structures::purge_cached_layers(world, at, layers);
 }

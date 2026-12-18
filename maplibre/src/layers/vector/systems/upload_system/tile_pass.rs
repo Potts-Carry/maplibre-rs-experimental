@@ -27,6 +27,7 @@ pub(super) struct TessellatedUploadPlan<'a> {
     pub source_tiles: &'a [WorldTileCoords],
     pub uncovered_sources: &'a rustc_hash::FxHashSet<WorldTileCoords>,
     pub spatial: &'a [SpatialBuffer],
+    pub deferred_spatial: &'a [(WorldTileCoords, String)],
     pub paint: VectorPaintFrame,
     pub paint_transitions: Option<&'a PaintTransitionState>,
     pub allow_cpu_release: bool,
@@ -87,6 +88,7 @@ pub(crate) fn upload_tessellated_layer(
             source_tiles: &source_tiles,
             uncovered_sources: &empty,
             spatial,
+            deferred_spatial: &[],
             paint,
             paint_transitions: None,
             allow_cpu_release,
@@ -307,6 +309,30 @@ fn commit_tile_layer_step(
     }
 }
 
+fn find_tile_bucket<'a>(
+    layers: &'a VectorLayerBucketComponent,
+    pending: &'a LayerReplacements,
+    style_layer_id: &str,
+) -> Option<(Option<usize>, &'a crate::vector::AvailableVectorLayerBucket)> {
+    let replacement = pending
+        .vector
+        .iter()
+        .position(|layer| layer.style_layer_id == style_layer_id);
+    let bucket = replacement
+        .and_then(|index| pending.vector.get(index))
+        .or_else(|| {
+            layers.layers.iter().find_map(|layer| match layer {
+                VectorLayerBucket::AvailableLayer(layer)
+                    if layer.style_layer_id == style_layer_id =>
+                {
+                    Some(layer)
+                }
+                _ => None,
+            })
+        })?;
+    Some((replacement, bucket))
+}
+
 fn process_tile_style_layer(
     buffer_pool: &mut VectorBufferPool,
     queue: &UploadQueue,
@@ -321,23 +347,7 @@ fn process_tile_style_layer(
     else {
         return LayerStep::Continue;
     };
-    let replacement = pending
-        .vector
-        .iter()
-        .position(|layer| layer.style_layer_id == style_layer.id);
-    let bucket = replacement
-        .and_then(|index| pending.vector.get(index))
-        .or_else(|| {
-            layers.layers.iter().find_map(|layer| match layer {
-                VectorLayerBucket::AvailableLayer(layer)
-                    if layer.style_layer_id == style_layer.id =>
-                {
-                    Some(layer)
-                }
-                _ => None,
-            })
-        });
-    let Some(bucket) = bucket else {
+    let Some((replacement, bucket)) = find_tile_bucket(layers, pending, &style_layer.id) else {
         return LayerStep::Continue;
     };
     if replacement.is_none() && buffer_pool.has_layer(coords, &style_layer.id) {
@@ -350,6 +360,14 @@ fn process_tile_style_layer(
             did_upload: false,
             release_cpu: None,
         };
+    }
+    if plan
+        .deferred_spatial
+        .iter()
+        .any(|(c, id)| *c == coords && id == &style_layer.id)
+    {
+        pass.any_deferred = true;
+        return LayerStep::Incomplete;
     }
     let fallback_vertices = shared_fallback::find_shared_fallback_vertices(
         bucket,

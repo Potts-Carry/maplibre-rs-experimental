@@ -217,6 +217,8 @@ fn incremental_structure_cache_marks_only_affected_tiles_dirty() {
 }
 
 mod metadata;
+mod pacing;
+mod tfr;
 
 fn terrace_vertices(
     line: bool,

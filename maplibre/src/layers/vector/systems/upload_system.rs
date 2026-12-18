@@ -196,6 +196,7 @@ pub fn upload_system(
                 source_tiles: &upload_sources.source_tiles,
                 uncovered_sources: &upload_sources.uncovered,
                 spatial: &spatial.all,
+                deferred_spatial: &spatial.deferred_geometry,
                 paint: paint_frame,
                 paint_transitions: paint_transitions
                     .has_active_or_recent()

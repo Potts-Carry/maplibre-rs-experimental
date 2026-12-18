@@ -409,3 +409,82 @@ fn refreshing_geojson_preserves_coarser_fallback_ancestors_when_evicting_finer_o
     assert!(has_aero_icons(in_view_z9));
     assert!(!has_aero_icons(finer_out_z11));
 }
+
+#[test]
+fn refreshing_geojson_evicts_vector_buckets_on_coarser_and_same_zoom_out_of_view_tiles() {
+    use std::collections::HashSet;
+
+    use crate::{
+        render::resource::OverAlignedVertexBuffer,
+        vector::{VectorLayerBucket, VectorLayerBucketComponent},
+    };
+
+    let ancestor_z10 = tile(297, 395, 10);
+    let in_view_z11 = tile(594, 790, 11);
+    let sibling_out_z11 = tile(595, 790, 11);
+    let finer_out_z12 = tile(1188, 1580, 12);
+    let mut world = loaded(&[ancestor_z10, in_view_z11, sibling_out_z11, finer_out_z12]);
+    let wanted: HashSet<WorldTileCoords> = [in_view_z11].into_iter().collect();
+    tile_retry::want(&mut world, RequestKind::Vector, &wanted);
+
+    for coords in [ancestor_z10, in_view_z11, sibling_out_z11, finer_out_z12] {
+        let mut comp = VectorLayerBucketComponent::default();
+        for (source_layer, id) in [
+            ("", "inspected-airspace-volume"),
+            ("airspace", "base-airspace"),
+        ] {
+            comp.layers.push(VectorLayerBucket::AvailableLayer(
+                crate::vector::AvailableVectorLayerBucket {
+                    coords,
+                    source_layer: source_layer.to_string(),
+                    style_layer_id: id.to_string(),
+                    buffer: OverAlignedVertexBuffer::empty(),
+                    feature_indices: Vec::new(),
+                    feature_colors: Vec::new(),
+                    feature_sort_keys: Vec::new(),
+                },
+            ));
+        }
+        world.tiles.spawn_mut(coords).expect("tile").insert(comp);
+    }
+
+    let mut style: Style = serde_json::from_value(json!({
+        "version": 8,
+        "sources": {
+            "route": { "type": "geojson", "maxzoom": 10, "data": collection(json!([point(1, [-75.46, 37.93])])) },
+            "openmaptiles": { "type": "vector", "tiles": [] }
+        },
+        "layers": [
+            { "id": "inspected-airspace-volume", "type": "fill-extrusion", "source": "route" },
+            { "id": "base-airspace", "type": "fill", "source": "openmaptiles", "source-layer": "airspace" }
+        ]
+    }))
+    .expect("style");
+
+    set(&mut style, &mut world, collection(json!([])));
+
+    let layer_ids = |coords: WorldTileCoords| -> Vec<String> {
+        world
+            .tiles
+            .query::<&VectorLayerBucketComponent>(coords)
+            .expect("vector component")
+            .layers
+            .iter()
+            .filter_map(|layer| match layer {
+                VectorLayerBucket::AvailableLayer(b) => Some(b.style_layer_id.clone()),
+                VectorLayerBucket::Missing(_) => None,
+            })
+            .collect()
+    };
+    assert_eq!(
+        layer_ids(in_view_z11),
+        ["inspected-airspace-volume", "base-airspace"]
+    );
+    for out in [ancestor_z10, sibling_out_z11, finer_out_z12] {
+        assert_eq!(
+            layer_ids(out),
+            ["base-airspace"],
+            "stale GeoJSON survived on {out}"
+        );
+    }
+}
