@@ -145,343 +145,346 @@
 <a href=#145 id=145 data-nosnippet>145</a>        skip_serializing_if = <span class="string">"Option::is_none"
 <a href=#146 id=146 data-nosnippet>146</a>    </span>)]
 <a href=#147 id=147 data-nosnippet>147</a>    </span><span class="kw">pub </span>fill_extrusion_translucent_profile: <span class="prelude-ty">Option</span>&lt;<span class="kw">super</span>::TranslucentProfile&gt;,
-<a href=#148 id=148 data-nosnippet>148</a>    <span class="doccomment">/// Vertical datum of `fill-extrusion-base`: `"centroid-agl"` (default), `"msl"`, or `"agl"`.
-<a href=#149 id=149 data-nosnippet>149</a>    </span><span class="attr">#[serde(
-<a href=#150 id=150 data-nosnippet>150</a>        rename = <span class="string">"fill-extrusion-base-datum"</span>,
-<a href=#151 id=151 data-nosnippet>151</a>        default,
-<a href=#152 id=152 data-nosnippet>152</a>        deserialize_with = <span class="string">"StyleProperty::&lt;String&gt;::deserialize_or_none"</span>,
-<a href=#153 id=153 data-nosnippet>153</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#154 id=154 data-nosnippet>154</a>    </span>)]
-<a href=#155 id=155 data-nosnippet>155</a>    </span><span class="kw">pub </span>fill_extrusion_base_datum: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;String&gt;&gt;,
-<a href=#156 id=156 data-nosnippet>156</a>    <span class="doccomment">/// Minimum clearance above local terrain in metres for a fixed MSL wall base. Negative disables it.
-<a href=#157 id=157 data-nosnippet>157</a>    </span><span class="attr">#[serde(
-<a href=#158 id=158 data-nosnippet>158</a>        rename = <span class="string">"fill-extrusion-base-min-agl"</span>,
-<a href=#159 id=159 data-nosnippet>159</a>        default,
-<a href=#160 id=160 data-nosnippet>160</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#161 id=161 data-nosnippet>161</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#162 id=162 data-nosnippet>162</a>    </span>)]
-<a href=#163 id=163 data-nosnippet>163</a>    </span><span class="kw">pub </span>fill_extrusion_base_min_agl: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#164 id=164 data-nosnippet>164</a>    <span class="doccomment">/// Vertical datum of `fill-extrusion-height`: `"centroid-agl"` (default), `"msl"`, or `"agl"`.
-<a href=#165 id=165 data-nosnippet>165</a>    </span><span class="attr">#[serde(
-<a href=#166 id=166 data-nosnippet>166</a>        rename = <span class="string">"fill-extrusion-height-datum"</span>,
-<a href=#167 id=167 data-nosnippet>167</a>        default,
-<a href=#168 id=168 data-nosnippet>168</a>        deserialize_with = <span class="string">"StyleProperty::&lt;String&gt;::deserialize_or_none"</span>,
-<a href=#169 id=169 data-nosnippet>169</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#170 id=170 data-nosnippet>170</a>    </span>)]
-<a href=#171 id=171 data-nosnippet>171</a>    </span><span class="kw">pub </span>fill_extrusion_height_datum: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;String&gt;&gt;,
-<a href=#172 id=172 data-nosnippet>172</a>    <span class="doccomment">/// Minimum clearance above local terrain in metres for a fixed MSL roof. Negative disables it.
-<a href=#173 id=173 data-nosnippet>173</a>    </span><span class="attr">#[serde(
-<a href=#174 id=174 data-nosnippet>174</a>        rename = <span class="string">"fill-extrusion-height-min-agl"</span>,
-<a href=#175 id=175 data-nosnippet>175</a>        default,
-<a href=#176 id=176 data-nosnippet>176</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#177 id=177 data-nosnippet>177</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#178 id=178 data-nosnippet>178</a>    </span>)]
-<a href=#179 id=179 data-nosnippet>179</a>    </span><span class="kw">pub </span>fill_extrusion_height_min_agl: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#180 id=180 data-nosnippet>180</a>    <span class="doccomment">/// Shell component emitted per feature: `"full"` (default), `"walls"`, `"roof"`, or `"floor"`.
-<a href=#181 id=181 data-nosnippet>181</a>    </span><span class="attr">#[serde(
-<a href=#182 id=182 data-nosnippet>182</a>        rename = <span class="string">"fill-extrusion-part"</span>,
-<a href=#183 id=183 data-nosnippet>183</a>        default,
-<a href=#184 id=184 data-nosnippet>184</a>        deserialize_with = <span class="string">"StyleProperty::&lt;String&gt;::deserialize_or_none"</span>,
-<a href=#185 id=185 data-nosnippet>185</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#186 id=186 data-nosnippet>186</a>    </span>)]
-<a href=#187 id=187 data-nosnippet>187</a>    </span><span class="kw">pub </span>fill_extrusion_part: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;String&gt;&gt;,
-<a href=#188 id=188 data-nosnippet>188</a>    <span class="doccomment">/// Corner rounding radius in metres (or tile-scaled extrusion units) before extruding walls
-<a href=#189 id=189 data-nosnippet>189</a>    /// and roof; `0` keeps sharp polygon corners.
-<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="attr">#[serde(
-<a href=#191 id=191 data-nosnippet>191</a>        rename = <span class="string">"fill-extrusion-rounded-corner-distance"</span>,
-<a href=#192 id=192 data-nosnippet>192</a>        default,
-<a href=#193 id=193 data-nosnippet>193</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#194 id=194 data-nosnippet>194</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#195 id=195 data-nosnippet>195</a>    </span>)]
-<a href=#196 id=196 data-nosnippet>196</a>    </span><span class="kw">pub </span>fill_extrusion_rounded_corner_distance: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#197 id=197 data-nosnippet>197</a>    <span class="doccomment">/// Translation in screen pixels before conversion to tile units.
-<a href=#198 id=198 data-nosnippet>198</a>    </span><span class="attr">#[serde(
-<a href=#199 id=199 data-nosnippet>199</a>        rename = <span class="string">"fill-extrusion-translate"</span>,
-<a href=#200 id=200 data-nosnippet>200</a>        default,
-<a href=#201 id=201 data-nosnippet>201</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#202 id=202 data-nosnippet>202</a>    </span>)]
-<a href=#203 id=203 data-nosnippet>203</a>    </span><span class="kw">pub </span>fill_extrusion_translate: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::style::translation::Translation&gt;,
-<a href=#204 id=204 data-nosnippet>204</a>    <span class="doccomment">/// Coordinate frame for `fill_extrusion_translate`.
-<a href=#205 id=205 data-nosnippet>205</a>    </span><span class="attr">#[serde(rename = <span class="string">"fill-extrusion-translate-anchor"</span>, default)]
-<a href=#206 id=206 data-nosnippet>206</a>    </span><span class="kw">pub </span>fill_extrusion_translate_anchor: TranslateAnchor,
-<a href=#207 id=207 data-nosnippet>207</a>    <span class="doccomment">/// Strength of wall/ground ambient occlusion in `0.0..=1.0`; `0.0` disables AO.
-<a href=#208 id=208 data-nosnippet>208</a>    </span><span class="attr">#[serde(
-<a href=#209 id=209 data-nosnippet>209</a>        rename = <span class="string">"fill-extrusion-ambient-occlusion-intensity"</span>,
-<a href=#210 id=210 data-nosnippet>210</a>        default,
-<a href=#211 id=211 data-nosnippet>211</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#212 id=212 data-nosnippet>212</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#213 id=213 data-nosnippet>213</a>    </span>)]
-<a href=#214 id=214 data-nosnippet>214</a>    </span><span class="kw">pub </span>fill_extrusion_ambient_occlusion_intensity: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#215 id=215 data-nosnippet>215</a>    <span class="doccomment">/// Ambient occlusion radius in metres; defaults to `3.0`.
-<a href=#216 id=216 data-nosnippet>216</a>    </span><span class="attr">#[serde(
-<a href=#217 id=217 data-nosnippet>217</a>        rename = <span class="string">"fill-extrusion-ambient-occlusion-radius"</span>,
-<a href=#218 id=218 data-nosnippet>218</a>        default,
-<a href=#219 id=219 data-nosnippet>219</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#220 id=220 data-nosnippet>220</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#221 id=221 data-nosnippet>221</a>    </span>)]
-<a href=#222 id=222 data-nosnippet>222</a>    </span><span class="kw">pub </span>fill_extrusion_ambient_occlusion_radius: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#223 id=223 data-nosnippet>223</a>    <span class="doccomment">/// Wall ambient occlusion radius in metres; overrides `fill-extrusion-ambient-occlusion-radius`.
-<a href=#224 id=224 data-nosnippet>224</a>    </span><span class="attr">#[serde(
-<a href=#225 id=225 data-nosnippet>225</a>        rename = <span class="string">"fill-extrusion-ambient-occlusion-wall-radius"</span>,
-<a href=#226 id=226 data-nosnippet>226</a>        default,
-<a href=#227 id=227 data-nosnippet>227</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#228 id=228 data-nosnippet>228</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#229 id=229 data-nosnippet>229</a>    </span>)]
-<a href=#230 id=230 data-nosnippet>230</a>    </span><span class="kw">pub </span>fill_extrusion_ambient_occlusion_wall_radius: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#231 id=231 data-nosnippet>231</a>}
-<a href=#232 id=232 data-nosnippet>232</a>
-<a href=#233 id=233 data-nosnippet>233</a><span class="doccomment">/// Path appearance with widths and translations expressed in screen pixels.
-<a href=#234 id=234 data-nosnippet>234</a></span><span class="attr">#[derive(Serialize, Deserialize, Debug, Clone, Default)]
-<a href=#235 id=235 data-nosnippet>235</a></span><span class="kw">pub struct </span>LinePaint {
-<a href=#236 id=236 data-nosnippet>236</a>    <span class="doccomment">/// Per-feature stroke color property, before multiplying layer opacity.
-<a href=#237 id=237 data-nosnippet>237</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-color"</span>)]
-<a href=#238 id=238 data-nosnippet>238</a>    #[serde(
-<a href=#239 id=239 data-nosnippet>239</a>        default,
-<a href=#240 id=240 data-nosnippet>240</a>        deserialize_with = <span class="string">"StyleProperty::&lt;Color&gt;::deserialize_color_or_none"
-<a href=#241 id=241 data-nosnippet>241</a>    </span>)]
-<a href=#242 id=242 data-nosnippet>242</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#243 id=243 data-nosnippet>243</a>    </span><span class="kw">pub </span>line_color: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;Color&gt;&gt;,
-<a href=#244 id=244 data-nosnippet>244</a>
-<a href=#245 id=245 data-nosnippet>245</a>    <span class="doccomment">/// Stroke width in screen pixels, evaluated at the current zoom.
-<a href=#246 id=246 data-nosnippet>246</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-width"</span>)]
-<a href=#247 id=247 data-nosnippet>247</a>    #[serde(
-<a href=#248 id=248 data-nosnippet>248</a>        default,
-<a href=#249 id=249 data-nosnippet>249</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#250 id=250 data-nosnippet>250</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#251 id=251 data-nosnippet>251</a>    </span>)]
-<a href=#252 id=252 data-nosnippet>252</a>    </span><span class="kw">pub </span>line_width: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#253 id=253 data-nosnippet>253</a>    <span class="doccomment">/// Opacity multiplied into the line colour, per feature where data driven.
-<a href=#254 id=254 data-nosnippet>254</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-opacity"</span>)]
-<a href=#255 id=255 data-nosnippet>255</a>    #[serde(
-<a href=#256 id=256 data-nosnippet>256</a>        default,
-<a href=#257 id=257 data-nosnippet>257</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#258 id=258 data-nosnippet>258</a>    </span>)]
-<a href=#259 id=259 data-nosnippet>259</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#260 id=260 data-nosnippet>260</a>    </span><span class="kw">pub </span>line_opacity: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#261 id=261 data-nosnippet>261</a>    <span class="doccomment">/// Translation in screen pixels before conversion to tile units.
-<a href=#262 id=262 data-nosnippet>262</a>    </span><span class="attr">#[serde(
-<a href=#263 id=263 data-nosnippet>263</a>        rename = <span class="string">"line-translate"</span>,
-<a href=#264 id=264 data-nosnippet>264</a>        default,
-<a href=#265 id=265 data-nosnippet>265</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#266 id=266 data-nosnippet>266</a>    </span>)]
-<a href=#267 id=267 data-nosnippet>267</a>    </span><span class="kw">pub </span>line_translate: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::style::translation::Translation&gt;,
-<a href=#268 id=268 data-nosnippet>268</a>    <span class="doccomment">/// Coordinate frame for `line_translate`.
-<a href=#269 id=269 data-nosnippet>269</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-translate-anchor"</span>, default)]
-<a href=#270 id=270 data-nosnippet>270</a>    </span><span class="kw">pub </span>line_translate_anchor: TranslateAnchor,
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="doccomment">/// Colour along the line as a function of `["line-progress"]`; replaces `line-color`.
-<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="attr">#[serde(
-<a href=#273 id=273 data-nosnippet>273</a>        rename = <span class="string">"line-gradient"</span>,
-<a href=#274 id=274 data-nosnippet>274</a>        default,
-<a href=#275 id=275 data-nosnippet>275</a>        deserialize_with = <span class="string">"StyleProperty::&lt;Color&gt;::deserialize_color_or_none"
-<a href=#276 id=276 data-nosnippet>276</a>    </span>)]
-<a href=#277 id=277 data-nosnippet>277</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#278 id=278 data-nosnippet>278</a>    </span><span class="kw">pub </span>line_gradient: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;Color&gt;&gt;,
-<a href=#279 id=279 data-nosnippet>279</a>    <span class="doccomment">/// Distance in pixels the line is moved to the right of its direction, at the view zoom.
-<a href=#280 id=280 data-nosnippet>280</a>    </span><span class="attr">#[serde(
-<a href=#281 id=281 data-nosnippet>281</a>        rename = <span class="string">"line-offset"</span>,
-<a href=#282 id=282 data-nosnippet>282</a>        default,
-<a href=#283 id=283 data-nosnippet>283</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#284 id=284 data-nosnippet>284</a>    </span>)]
-<a href=#285 id=285 data-nosnippet>285</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#286 id=286 data-nosnippet>286</a>    </span><span class="kw">pub </span>line_offset: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#287 id=287 data-nosnippet>287</a>    <span class="doccomment">/// Width in pixels of the empty band along the middle of the line, at the view zoom.
-<a href=#288 id=288 data-nosnippet>288</a>    </span><span class="attr">#[serde(
-<a href=#289 id=289 data-nosnippet>289</a>        rename = <span class="string">"line-gap-width"</span>,
-<a href=#290 id=290 data-nosnippet>290</a>        default,
-<a href=#291 id=291 data-nosnippet>291</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#292 id=292 data-nosnippet>292</a>    </span>)]
-<a href=#293 id=293 data-nosnippet>293</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#294 id=294 data-nosnippet>294</a>    </span><span class="kw">pub </span>line_gap_width: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#295 id=295 data-nosnippet>295</a>    <span class="doccomment">/// Blur of the line's edges in pixels, at the view zoom.
-<a href=#296 id=296 data-nosnippet>296</a>    </span><span class="attr">#[serde(
-<a href=#297 id=297 data-nosnippet>297</a>        rename = <span class="string">"line-blur"</span>,
-<a href=#298 id=298 data-nosnippet>298</a>        default,
-<a href=#299 id=299 data-nosnippet>299</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#300 id=300 data-nosnippet>300</a>    </span>)]
-<a href=#301 id=301 data-nosnippet>301</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#302 id=302 data-nosnippet>302</a>    </span><span class="kw">pub </span>line_blur: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#303 id=303 data-nosnippet>303</a>    <span class="doccomment">/// Name of the image drawn along the line instead of a colour, as written: a string, a
-<a href=#304 id=304 data-nosnippet>304</a>    /// zoom expression or a feature expression.
-<a href=#305 id=305 data-nosnippet>305</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-pattern"</span>, default)]
-<a href=#306 id=306 data-nosnippet>306</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#307 id=307 data-nosnippet>307</a>    </span><span class="kw">pub </span>line_pattern: <span class="prelude-ty">Option</span>&lt;serde_json::Value&gt;,
-<a href=#308 id=308 data-nosnippet>308</a>    <span class="doccomment">/// Alternating dash and gap lengths in line-width units, evaluated at integer zoom.
-<a href=#309 id=309 data-nosnippet>309</a>    </span><span class="attr">#[serde(
-<a href=#310 id=310 data-nosnippet>310</a>        rename = <span class="string">"line-dasharray"</span>,
-<a href=#311 id=311 data-nosnippet>311</a>        default,
-<a href=#312 id=312 data-nosnippet>312</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#313 id=313 data-nosnippet>313</a>    </span>)]
-<a href=#314 id=314 data-nosnippet>314</a>    </span><span class="kw">pub </span>line_dasharray: <span class="prelude-ty">Option</span>&lt;serde_json::Value&gt;,
-<a href=#315 id=315 data-nosnippet>315</a>    <span class="doccomment">/// Altitude of the stroked path in metres, per feature where data driven.
-<a href=#316 id=316 data-nosnippet>316</a>    </span><span class="attr">#[serde(
-<a href=#317 id=317 data-nosnippet>317</a>        rename = <span class="string">"line-elevation"</span>,
-<a href=#318 id=318 data-nosnippet>318</a>        default,
-<a href=#319 id=319 data-nosnippet>319</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#320 id=320 data-nosnippet>320</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#321 id=321 data-nosnippet>321</a>    </span>)]
-<a href=#322 id=322 data-nosnippet>322</a>    </span><span class="kw">pub </span>line_elevation: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#323 id=323 data-nosnippet>323</a>    <span class="doccomment">/// Vertical datum of `line-elevation`: `"msl"` (default when `line-elevation` is set) or `"agl"`.
-<a href=#324 id=324 data-nosnippet>324</a>    </span><span class="attr">#[serde(
-<a href=#325 id=325 data-nosnippet>325</a>        rename = <span class="string">"line-elevation-datum"</span>,
-<a href=#326 id=326 data-nosnippet>326</a>        default,
-<a href=#327 id=327 data-nosnippet>327</a>        deserialize_with = <span class="string">"StyleProperty::&lt;String&gt;::deserialize_or_none"</span>,
-<a href=#328 id=328 data-nosnippet>328</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#329 id=329 data-nosnippet>329</a>    </span>)]
-<a href=#330 id=330 data-nosnippet>330</a>    </span><span class="kw">pub </span>line_elevation_datum: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;String&gt;&gt;,
-<a href=#331 id=331 data-nosnippet>331</a>    <span class="doccomment">/// Minimum clearance above local terrain in metres for a fixed MSL stroke. Negative disables it.
-<a href=#332 id=332 data-nosnippet>332</a>    </span><span class="attr">#[serde(
-<a href=#333 id=333 data-nosnippet>333</a>        rename = <span class="string">"line-elevation-min-agl"</span>,
-<a href=#334 id=334 data-nosnippet>334</a>        default,
-<a href=#335 id=335 data-nosnippet>335</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
-<a href=#336 id=336 data-nosnippet>336</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#337 id=337 data-nosnippet>337</a>    </span>)]
-<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="kw">pub </span>line_elevation_min_agl: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#339 id=339 data-nosnippet>339</a>    <span class="doccomment">/// W3C blend mode used to composite the entire line layer onto the backdrop.
-<a href=#340 id=340 data-nosnippet>340</a>    </span><span class="attr">#[serde(
-<a href=#341 id=341 data-nosnippet>341</a>        rename = <span class="string">"line-layer-blend"</span>,
-<a href=#342 id=342 data-nosnippet>342</a>        default,
-<a href=#343 id=343 data-nosnippet>343</a>        skip_serializing_if = <span class="string">"LayerBlend::is_normal"
-<a href=#344 id=344 data-nosnippet>344</a>    </span>)]
-<a href=#345 id=345 data-nosnippet>345</a>    </span><span class="kw">pub </span>line_layer_blend: LayerBlend,
-<a href=#346 id=346 data-nosnippet>346</a>}
-<a href=#347 id=347 data-nosnippet>347</a>
-<a href=#348 id=348 data-nosnippet>348</a><span class="doccomment">/// Raster image adjustments retained for serialization and validation.
-<a href=#349 id=349 data-nosnippet>349</a>/// Rendering supports only neutral adjustments and linear sampling; [`crate::style::Style::validate`]
-<a href=#350 id=350 data-nosnippet>350</a>/// reports non-neutral values. `Default` sets neutral values and disables fading.
-<a href=#351 id=351 data-nosnippet>351</a></span><span class="attr">#[derive(Serialize, Deserialize, Debug, Clone)]
-<a href=#352 id=352 data-nosnippet>352</a></span><span class="kw">pub struct </span>RasterPaint {
-<a href=#353 id=353 data-nosnippet>353</a>    <span class="doccomment">/// Upper brightness mapping bound in 0..=1; the neutral value is 1.
-<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-brightness-max"</span>)]
-<a href=#355 id=355 data-nosnippet>355</a>    #[serde(
-<a href=#356 id=356 data-nosnippet>356</a>        default,
-<a href=#357 id=357 data-nosnippet>357</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#358 id=358 data-nosnippet>358</a>    </span>)]
-<a href=#359 id=359 data-nosnippet>359</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#360 id=360 data-nosnippet>360</a>    </span><span class="kw">pub </span>raster_brightness_max: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#361 id=361 data-nosnippet>361</a>    <span class="doccomment">/// Lower brightness mapping bound in 0..=1; the neutral value is 0.
-<a href=#362 id=362 data-nosnippet>362</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-brightness-min"</span>)]
-<a href=#363 id=363 data-nosnippet>363</a>    #[serde(
-<a href=#364 id=364 data-nosnippet>364</a>        default,
-<a href=#365 id=365 data-nosnippet>365</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#366 id=366 data-nosnippet>366</a>    </span>)]
-<a href=#367 id=367 data-nosnippet>367</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#368 id=368 data-nosnippet>368</a>    </span><span class="kw">pub </span>raster_brightness_min: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#369 id=369 data-nosnippet>369</a>    <span class="doccomment">/// Contrast adjustment in -1..=1; zero preserves the source contrast.
-<a href=#370 id=370 data-nosnippet>370</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-contrast"</span>)]
-<a href=#371 id=371 data-nosnippet>371</a>    #[serde(
-<a href=#372 id=372 data-nosnippet>372</a>        default,
-<a href=#373 id=373 data-nosnippet>373</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#374 id=374 data-nosnippet>374</a>    </span>)]
-<a href=#375 id=375 data-nosnippet>375</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#376 id=376 data-nosnippet>376</a>    </span><span class="kw">pub </span>raster_contrast: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#377 id=377 data-nosnippet>377</a>    <span class="doccomment">/// Requested tile fade duration in milliseconds; zero disables fading.
-<a href=#378 id=378 data-nosnippet>378</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-fade-duration"</span>)]
-<a href=#379 id=379 data-nosnippet>379</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#380 id=380 data-nosnippet>380</a>    </span><span class="kw">pub </span>raster_fade_duration: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#381 id=381 data-nosnippet>381</a>    <span class="doccomment">/// Requested hue rotation in degrees; zero preserves source colors.
-<a href=#382 id=382 data-nosnippet>382</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-hue-rotate"</span>)]
-<a href=#383 id=383 data-nosnippet>383</a>    #[serde(
-<a href=#384 id=384 data-nosnippet>384</a>        default,
-<a href=#385 id=385 data-nosnippet>385</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#386 id=386 data-nosnippet>386</a>    </span>)]
-<a href=#387 id=387 data-nosnippet>387</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#388 id=388 data-nosnippet>388</a>    </span><span class="kw">pub </span>raster_hue_rotate: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#389 id=389 data-nosnippet>389</a>    <span class="doccomment">/// Layer alpha multiplier in 0..=1; one preserves source alpha.
-<a href=#390 id=390 data-nosnippet>390</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-opacity"</span>)]
-<a href=#391 id=391 data-nosnippet>391</a>    #[serde(
-<a href=#392 id=392 data-nosnippet>392</a>        default,
-<a href=#393 id=393 data-nosnippet>393</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#394 id=394 data-nosnippet>394</a>    </span>)]
-<a href=#395 id=395 data-nosnippet>395</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#396 id=396 data-nosnippet>396</a>    </span><span class="kw">pub </span>raster_opacity: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#397 id=397 data-nosnippet>397</a>    <span class="doccomment">/// Requested texture filter; omission and the renderer default use linear sampling.
-<a href=#398 id=398 data-nosnippet>398</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-resampling"</span>)]
-<a href=#399 id=399 data-nosnippet>399</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#400 id=400 data-nosnippet>400</a>    </span><span class="kw">pub </span>raster_resampling: <span class="prelude-ty">Option</span>&lt;RasterResampling&gt;,
-<a href=#401 id=401 data-nosnippet>401</a>    <span class="doccomment">/// Saturation adjustment in -1..=1; zero preserves source saturation.
-<a href=#402 id=402 data-nosnippet>402</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-saturation"</span>)]
-<a href=#403 id=403 data-nosnippet>403</a>    #[serde(
-<a href=#404 id=404 data-nosnippet>404</a>        default,
-<a href=#405 id=405 data-nosnippet>405</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#406 id=406 data-nosnippet>406</a>    </span>)]
-<a href=#407 id=407 data-nosnippet>407</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#408 id=408 data-nosnippet>408</a>    </span><span class="kw">pub </span>raster_saturation: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#409 id=409 data-nosnippet>409</a>    <span class="doccomment">/// W3C blend mode used to composite the entire raster layer onto the backdrop.
-<a href=#410 id=410 data-nosnippet>410</a>    </span><span class="attr">#[serde(
-<a href=#411 id=411 data-nosnippet>411</a>        rename = <span class="string">"raster-layer-blend"</span>,
-<a href=#412 id=412 data-nosnippet>412</a>        default,
-<a href=#413 id=413 data-nosnippet>413</a>        skip_serializing_if = <span class="string">"LayerBlend::is_normal"
-<a href=#414 id=414 data-nosnippet>414</a>    </span>)]
-<a href=#415 id=415 data-nosnippet>415</a>    </span><span class="kw">pub </span>raster_layer_blend: LayerBlend,
-<a href=#416 id=416 data-nosnippet>416</a>}
-<a href=#417 id=417 data-nosnippet>417</a>
-<a href=#418 id=418 data-nosnippet>418</a><span class="kw">impl </span>Default <span class="kw">for </span>RasterPaint {
-<a href=#419 id=419 data-nosnippet>419</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
-<a href=#420 id=420 data-nosnippet>420</a>        RasterPaint {
-<a href=#421 id=421 data-nosnippet>421</a>            raster_brightness_max: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">1.0</span>)),
-<a href=#422 id=422 data-nosnippet>422</a>            raster_brightness_min: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">0.0</span>)),
-<a href=#423 id=423 data-nosnippet>423</a>            raster_contrast: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">0.0</span>)),
-<a href=#424 id=424 data-nosnippet>424</a>            raster_fade_duration: <span class="prelude-val">Some</span>(<span class="number">0</span>),
-<a href=#425 id=425 data-nosnippet>425</a>            raster_hue_rotate: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">0.0</span>)),
-<a href=#426 id=426 data-nosnippet>426</a>            raster_opacity: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">1.0</span>)),
-<a href=#427 id=427 data-nosnippet>427</a>            raster_resampling: <span class="prelude-val">Some</span>(RasterResampling::Constant(ResamplingMode::Linear)),
-<a href=#428 id=428 data-nosnippet>428</a>            raster_saturation: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">0.0</span>)),
-<a href=#429 id=429 data-nosnippet>429</a>            raster_layer_blend: LayerBlend::Normal,
-<a href=#430 id=430 data-nosnippet>430</a>        }
-<a href=#431 id=431 data-nosnippet>431</a>    }
-<a href=#432 id=432 data-nosnippet>432</a>}
-<a href=#433 id=433 data-nosnippet>433</a>
-<a href=#434 id=434 data-nosnippet>434</a><span class="doccomment">/// 3D landmark triangle mesh appearance for MLT v2 `Meshes` layers.
-<a href=#435 id=435 data-nosnippet>435</a></span><span class="attr">#[derive(Serialize, Deserialize, Debug, Clone, Default)]
-<a href=#436 id=436 data-nosnippet>436</a></span><span class="kw">pub struct </span>MeshPaint {
-<a href=#437 id=437 data-nosnippet>437</a>    <span class="doccomment">/// Surface color of triangles or vertices, optionally reading feature properties or m-values.
-<a href=#438 id=438 data-nosnippet>438</a>    </span><span class="attr">#[serde(rename = <span class="string">"mesh-color"</span>)]
-<a href=#439 id=439 data-nosnippet>439</a>    #[serde(
-<a href=#440 id=440 data-nosnippet>440</a>        default,
-<a href=#441 id=441 data-nosnippet>441</a>        deserialize_with = <span class="string">"StyleProperty::&lt;Color&gt;::deserialize_color_or_none"
-<a href=#442 id=442 data-nosnippet>442</a>    </span>)]
-<a href=#443 id=443 data-nosnippet>443</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#444 id=444 data-nosnippet>444</a>    </span><span class="kw">pub </span>mesh_color: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;Color&gt;&gt;,
-<a href=#445 id=445 data-nosnippet>445</a>    <span class="doccomment">/// Opacity multiplier in `0..=1` applied across the mesh layer or per feature/part.
-<a href=#446 id=446 data-nosnippet>446</a>    </span><span class="attr">#[serde(rename = <span class="string">"mesh-opacity"</span>)]
-<a href=#447 id=447 data-nosnippet>447</a>    #[serde(
-<a href=#448 id=448 data-nosnippet>448</a>        default,
-<a href=#449 id=449 data-nosnippet>449</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
-<a href=#450 id=450 data-nosnippet>450</a>    </span>)]
-<a href=#451 id=451 data-nosnippet>451</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#452 id=452 data-nosnippet>452</a>    </span><span class="kw">pub </span>mesh_opacity: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
-<a href=#453 id=453 data-nosnippet>453</a>    <span class="doccomment">/// Horizontal translation in screen pixels before conversion to tile units.
-<a href=#454 id=454 data-nosnippet>454</a>    </span><span class="attr">#[serde(
-<a href=#455 id=455 data-nosnippet>455</a>        rename = <span class="string">"mesh-translate"</span>,
-<a href=#456 id=456 data-nosnippet>456</a>        default,
-<a href=#457 id=457 data-nosnippet>457</a>        skip_serializing_if = <span class="string">"Option::is_none"
-<a href=#458 id=458 data-nosnippet>458</a>    </span>)]
-<a href=#459 id=459 data-nosnippet>459</a>    </span><span class="kw">pub </span>mesh_translate: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::style::translation::Translation&gt;,
-<a href=#460 id=460 data-nosnippet>460</a>    <span class="doccomment">/// Coordinate frame for `mesh_translate`.
-<a href=#461 id=461 data-nosnippet>461</a>    </span><span class="attr">#[serde(rename = <span class="string">"mesh-translate-anchor"</span>, default)]
-<a href=#462 id=462 data-nosnippet>462</a>    </span><span class="kw">pub </span>mesh_translate_anchor: TranslateAnchor,
-<a href=#463 id=463 data-nosnippet>463</a>}
-<a href=#464 id=464 data-nosnippet>464</a>
-<a href=#465 id=465 data-nosnippet>465</a><span class="kw">impl </span>MeshPaint {
-<a href=#466 id=466 data-nosnippet>466</a>    <span class="doccomment">/// Returns the layer-wide opacity at `zoom` when feature-constant, defaulting to `1.0`.
-<a href=#467 id=467 data-nosnippet>467</a>    </span><span class="kw">pub fn </span>layer_opacity_at(<span class="kw-2">&amp;</span><span class="self">self</span>, zoom: f64) -&gt; f32 {
-<a href=#468 id=468 data-nosnippet>468</a>        <span class="self">self</span>.mesh_opacity
-<a href=#469 id=469 data-nosnippet>469</a>            .as_ref()
-<a href=#470 id=470 data-nosnippet>470</a>            .filter(|prop| prop.is_feature_constant())
-<a href=#471 id=471 data-nosnippet>471</a>            .and_then(|prop| prop.evaluate_at_zoom(zoom))
-<a href=#472 id=472 data-nosnippet>472</a>            .unwrap_or(<span class="number">1.0</span>)
-<a href=#473 id=473 data-nosnippet>473</a>            .clamp(<span class="number">0.0</span>, <span class="number">1.0</span>)
-<a href=#474 id=474 data-nosnippet>474</a>    }
-<a href=#475 id=475 data-nosnippet>475</a>
-<a href=#476 id=476 data-nosnippet>476</a>    <span class="doccomment">/// Returns `true` when `mesh-opacity` varies per feature or per triangle/vertex m-value.
-<a href=#477 id=477 data-nosnippet>477</a>    </span><span class="kw">pub fn </span>has_per_feature_opacity(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
-<a href=#478 id=478 data-nosnippet>478</a>        <span class="self">self</span>.mesh_opacity
-<a href=#479 id=479 data-nosnippet>479</a>            .as_ref()
-<a href=#480 id=480 data-nosnippet>480</a>            .is_some_and(|prop| !prop.is_feature_constant())
-<a href=#481 id=481 data-nosnippet>481</a>    }
-<a href=#482 id=482 data-nosnippet>482</a>}
-<a href=#483 id=483 data-nosnippet>483</a>
-<a href=#484 id=484 data-nosnippet>484</a><span class="doccomment">/// Empty typed paint marker for `"type": "custom"` layers rendered by host [`CustomStyleLayer`](crate::custom_layer::CustomStyleLayer) implementations.
-<a href=#485 id=485 data-nosnippet>485</a></span><span class="attr">#[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq, Eq)]
-<a href=#486 id=486 data-nosnippet>486</a></span><span class="kw">pub struct </span>CustomPaint {}
+<a href=#148 id=148 data-nosnippet>148</a>    <span class="doccomment">/// Optional side-wall shading for closed-top translucent extrusions.
+<a href=#149 id=149 data-nosnippet>149</a>    </span><span class="attr">#[serde(rename = <span class="string">"fill-extrusion-wall-profile"</span>, default, skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#150 id=150 data-nosnippet>150</a>    </span><span class="kw">pub </span>fill_extrusion_wall_profile: <span class="prelude-ty">Option</span>&lt;<span class="kw">super</span>::TranslucentWallProfile&gt;,
+<a href=#151 id=151 data-nosnippet>151</a>    <span class="doccomment">/// Vertical datum of `fill-extrusion-base`: `"centroid-agl"` (default), `"msl"`, or `"agl"`.
+<a href=#152 id=152 data-nosnippet>152</a>    </span><span class="attr">#[serde(
+<a href=#153 id=153 data-nosnippet>153</a>        rename = <span class="string">"fill-extrusion-base-datum"</span>,
+<a href=#154 id=154 data-nosnippet>154</a>        default,
+<a href=#155 id=155 data-nosnippet>155</a>        deserialize_with = <span class="string">"StyleProperty::&lt;String&gt;::deserialize_or_none"</span>,
+<a href=#156 id=156 data-nosnippet>156</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#157 id=157 data-nosnippet>157</a>    </span>)]
+<a href=#158 id=158 data-nosnippet>158</a>    </span><span class="kw">pub </span>fill_extrusion_base_datum: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;String&gt;&gt;,
+<a href=#159 id=159 data-nosnippet>159</a>    <span class="doccomment">/// Minimum clearance above local terrain in metres for a fixed MSL wall base. Negative disables it.
+<a href=#160 id=160 data-nosnippet>160</a>    </span><span class="attr">#[serde(
+<a href=#161 id=161 data-nosnippet>161</a>        rename = <span class="string">"fill-extrusion-base-min-agl"</span>,
+<a href=#162 id=162 data-nosnippet>162</a>        default,
+<a href=#163 id=163 data-nosnippet>163</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#164 id=164 data-nosnippet>164</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#165 id=165 data-nosnippet>165</a>    </span>)]
+<a href=#166 id=166 data-nosnippet>166</a>    </span><span class="kw">pub </span>fill_extrusion_base_min_agl: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="doccomment">/// Vertical datum of `fill-extrusion-height`: `"centroid-agl"` (default), `"msl"`, or `"agl"`.
+<a href=#168 id=168 data-nosnippet>168</a>    </span><span class="attr">#[serde(
+<a href=#169 id=169 data-nosnippet>169</a>        rename = <span class="string">"fill-extrusion-height-datum"</span>,
+<a href=#170 id=170 data-nosnippet>170</a>        default,
+<a href=#171 id=171 data-nosnippet>171</a>        deserialize_with = <span class="string">"StyleProperty::&lt;String&gt;::deserialize_or_none"</span>,
+<a href=#172 id=172 data-nosnippet>172</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#173 id=173 data-nosnippet>173</a>    </span>)]
+<a href=#174 id=174 data-nosnippet>174</a>    </span><span class="kw">pub </span>fill_extrusion_height_datum: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;String&gt;&gt;,
+<a href=#175 id=175 data-nosnippet>175</a>    <span class="doccomment">/// Minimum clearance above local terrain in metres for a fixed MSL roof. Negative disables it.
+<a href=#176 id=176 data-nosnippet>176</a>    </span><span class="attr">#[serde(
+<a href=#177 id=177 data-nosnippet>177</a>        rename = <span class="string">"fill-extrusion-height-min-agl"</span>,
+<a href=#178 id=178 data-nosnippet>178</a>        default,
+<a href=#179 id=179 data-nosnippet>179</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#180 id=180 data-nosnippet>180</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#181 id=181 data-nosnippet>181</a>    </span>)]
+<a href=#182 id=182 data-nosnippet>182</a>    </span><span class="kw">pub </span>fill_extrusion_height_min_agl: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#183 id=183 data-nosnippet>183</a>    <span class="doccomment">/// Shell component emitted per feature: `"full"` (default), `"walls"`, `"roof"`, or `"floor"`.
+<a href=#184 id=184 data-nosnippet>184</a>    </span><span class="attr">#[serde(
+<a href=#185 id=185 data-nosnippet>185</a>        rename = <span class="string">"fill-extrusion-part"</span>,
+<a href=#186 id=186 data-nosnippet>186</a>        default,
+<a href=#187 id=187 data-nosnippet>187</a>        deserialize_with = <span class="string">"StyleProperty::&lt;String&gt;::deserialize_or_none"</span>,
+<a href=#188 id=188 data-nosnippet>188</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#189 id=189 data-nosnippet>189</a>    </span>)]
+<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="kw">pub </span>fill_extrusion_part: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;String&gt;&gt;,
+<a href=#191 id=191 data-nosnippet>191</a>    <span class="doccomment">/// Corner rounding radius in metres (or tile-scaled extrusion units) before extruding walls
+<a href=#192 id=192 data-nosnippet>192</a>    /// and roof; `0` keeps sharp polygon corners.
+<a href=#193 id=193 data-nosnippet>193</a>    </span><span class="attr">#[serde(
+<a href=#194 id=194 data-nosnippet>194</a>        rename = <span class="string">"fill-extrusion-rounded-corner-distance"</span>,
+<a href=#195 id=195 data-nosnippet>195</a>        default,
+<a href=#196 id=196 data-nosnippet>196</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#197 id=197 data-nosnippet>197</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#198 id=198 data-nosnippet>198</a>    </span>)]
+<a href=#199 id=199 data-nosnippet>199</a>    </span><span class="kw">pub </span>fill_extrusion_rounded_corner_distance: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#200 id=200 data-nosnippet>200</a>    <span class="doccomment">/// Translation in screen pixels before conversion to tile units.
+<a href=#201 id=201 data-nosnippet>201</a>    </span><span class="attr">#[serde(
+<a href=#202 id=202 data-nosnippet>202</a>        rename = <span class="string">"fill-extrusion-translate"</span>,
+<a href=#203 id=203 data-nosnippet>203</a>        default,
+<a href=#204 id=204 data-nosnippet>204</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#205 id=205 data-nosnippet>205</a>    </span>)]
+<a href=#206 id=206 data-nosnippet>206</a>    </span><span class="kw">pub </span>fill_extrusion_translate: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::style::translation::Translation&gt;,
+<a href=#207 id=207 data-nosnippet>207</a>    <span class="doccomment">/// Coordinate frame for `fill_extrusion_translate`.
+<a href=#208 id=208 data-nosnippet>208</a>    </span><span class="attr">#[serde(rename = <span class="string">"fill-extrusion-translate-anchor"</span>, default)]
+<a href=#209 id=209 data-nosnippet>209</a>    </span><span class="kw">pub </span>fill_extrusion_translate_anchor: TranslateAnchor,
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="doccomment">/// Strength of wall/ground ambient occlusion in `0.0..=1.0`; `0.0` disables AO.
+<a href=#211 id=211 data-nosnippet>211</a>    </span><span class="attr">#[serde(
+<a href=#212 id=212 data-nosnippet>212</a>        rename = <span class="string">"fill-extrusion-ambient-occlusion-intensity"</span>,
+<a href=#213 id=213 data-nosnippet>213</a>        default,
+<a href=#214 id=214 data-nosnippet>214</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#215 id=215 data-nosnippet>215</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#216 id=216 data-nosnippet>216</a>    </span>)]
+<a href=#217 id=217 data-nosnippet>217</a>    </span><span class="kw">pub </span>fill_extrusion_ambient_occlusion_intensity: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="doccomment">/// Ambient occlusion radius in metres; defaults to `3.0`.
+<a href=#219 id=219 data-nosnippet>219</a>    </span><span class="attr">#[serde(
+<a href=#220 id=220 data-nosnippet>220</a>        rename = <span class="string">"fill-extrusion-ambient-occlusion-radius"</span>,
+<a href=#221 id=221 data-nosnippet>221</a>        default,
+<a href=#222 id=222 data-nosnippet>222</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#223 id=223 data-nosnippet>223</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#224 id=224 data-nosnippet>224</a>    </span>)]
+<a href=#225 id=225 data-nosnippet>225</a>    </span><span class="kw">pub </span>fill_extrusion_ambient_occlusion_radius: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#226 id=226 data-nosnippet>226</a>    <span class="doccomment">/// Wall ambient occlusion radius in metres; overrides `fill-extrusion-ambient-occlusion-radius`.
+<a href=#227 id=227 data-nosnippet>227</a>    </span><span class="attr">#[serde(
+<a href=#228 id=228 data-nosnippet>228</a>        rename = <span class="string">"fill-extrusion-ambient-occlusion-wall-radius"</span>,
+<a href=#229 id=229 data-nosnippet>229</a>        default,
+<a href=#230 id=230 data-nosnippet>230</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#231 id=231 data-nosnippet>231</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#232 id=232 data-nosnippet>232</a>    </span>)]
+<a href=#233 id=233 data-nosnippet>233</a>    </span><span class="kw">pub </span>fill_extrusion_ambient_occlusion_wall_radius: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#234 id=234 data-nosnippet>234</a>}
+<a href=#235 id=235 data-nosnippet>235</a>
+<a href=#236 id=236 data-nosnippet>236</a><span class="doccomment">/// Path appearance with widths and translations expressed in screen pixels.
+<a href=#237 id=237 data-nosnippet>237</a></span><span class="attr">#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+<a href=#238 id=238 data-nosnippet>238</a></span><span class="kw">pub struct </span>LinePaint {
+<a href=#239 id=239 data-nosnippet>239</a>    <span class="doccomment">/// Per-feature stroke color property, before multiplying layer opacity.
+<a href=#240 id=240 data-nosnippet>240</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-color"</span>)]
+<a href=#241 id=241 data-nosnippet>241</a>    #[serde(
+<a href=#242 id=242 data-nosnippet>242</a>        default,
+<a href=#243 id=243 data-nosnippet>243</a>        deserialize_with = <span class="string">"StyleProperty::&lt;Color&gt;::deserialize_color_or_none"
+<a href=#244 id=244 data-nosnippet>244</a>    </span>)]
+<a href=#245 id=245 data-nosnippet>245</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#246 id=246 data-nosnippet>246</a>    </span><span class="kw">pub </span>line_color: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;Color&gt;&gt;,
+<a href=#247 id=247 data-nosnippet>247</a>
+<a href=#248 id=248 data-nosnippet>248</a>    <span class="doccomment">/// Stroke width in screen pixels, evaluated at the current zoom.
+<a href=#249 id=249 data-nosnippet>249</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-width"</span>)]
+<a href=#250 id=250 data-nosnippet>250</a>    #[serde(
+<a href=#251 id=251 data-nosnippet>251</a>        default,
+<a href=#252 id=252 data-nosnippet>252</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#253 id=253 data-nosnippet>253</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#254 id=254 data-nosnippet>254</a>    </span>)]
+<a href=#255 id=255 data-nosnippet>255</a>    </span><span class="kw">pub </span>line_width: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#256 id=256 data-nosnippet>256</a>    <span class="doccomment">/// Opacity multiplied into the line colour, per feature where data driven.
+<a href=#257 id=257 data-nosnippet>257</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-opacity"</span>)]
+<a href=#258 id=258 data-nosnippet>258</a>    #[serde(
+<a href=#259 id=259 data-nosnippet>259</a>        default,
+<a href=#260 id=260 data-nosnippet>260</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#261 id=261 data-nosnippet>261</a>    </span>)]
+<a href=#262 id=262 data-nosnippet>262</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#263 id=263 data-nosnippet>263</a>    </span><span class="kw">pub </span>line_opacity: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#264 id=264 data-nosnippet>264</a>    <span class="doccomment">/// Translation in screen pixels before conversion to tile units.
+<a href=#265 id=265 data-nosnippet>265</a>    </span><span class="attr">#[serde(
+<a href=#266 id=266 data-nosnippet>266</a>        rename = <span class="string">"line-translate"</span>,
+<a href=#267 id=267 data-nosnippet>267</a>        default,
+<a href=#268 id=268 data-nosnippet>268</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#269 id=269 data-nosnippet>269</a>    </span>)]
+<a href=#270 id=270 data-nosnippet>270</a>    </span><span class="kw">pub </span>line_translate: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::style::translation::Translation&gt;,
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="doccomment">/// Coordinate frame for `line_translate`.
+<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-translate-anchor"</span>, default)]
+<a href=#273 id=273 data-nosnippet>273</a>    </span><span class="kw">pub </span>line_translate_anchor: TranslateAnchor,
+<a href=#274 id=274 data-nosnippet>274</a>    <span class="doccomment">/// Colour along the line as a function of `["line-progress"]`; replaces `line-color`.
+<a href=#275 id=275 data-nosnippet>275</a>    </span><span class="attr">#[serde(
+<a href=#276 id=276 data-nosnippet>276</a>        rename = <span class="string">"line-gradient"</span>,
+<a href=#277 id=277 data-nosnippet>277</a>        default,
+<a href=#278 id=278 data-nosnippet>278</a>        deserialize_with = <span class="string">"StyleProperty::&lt;Color&gt;::deserialize_color_or_none"
+<a href=#279 id=279 data-nosnippet>279</a>    </span>)]
+<a href=#280 id=280 data-nosnippet>280</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#281 id=281 data-nosnippet>281</a>    </span><span class="kw">pub </span>line_gradient: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;Color&gt;&gt;,
+<a href=#282 id=282 data-nosnippet>282</a>    <span class="doccomment">/// Distance in pixels the line is moved to the right of its direction, at the view zoom.
+<a href=#283 id=283 data-nosnippet>283</a>    </span><span class="attr">#[serde(
+<a href=#284 id=284 data-nosnippet>284</a>        rename = <span class="string">"line-offset"</span>,
+<a href=#285 id=285 data-nosnippet>285</a>        default,
+<a href=#286 id=286 data-nosnippet>286</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#287 id=287 data-nosnippet>287</a>    </span>)]
+<a href=#288 id=288 data-nosnippet>288</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#289 id=289 data-nosnippet>289</a>    </span><span class="kw">pub </span>line_offset: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#290 id=290 data-nosnippet>290</a>    <span class="doccomment">/// Width in pixels of the empty band along the middle of the line, at the view zoom.
+<a href=#291 id=291 data-nosnippet>291</a>    </span><span class="attr">#[serde(
+<a href=#292 id=292 data-nosnippet>292</a>        rename = <span class="string">"line-gap-width"</span>,
+<a href=#293 id=293 data-nosnippet>293</a>        default,
+<a href=#294 id=294 data-nosnippet>294</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#295 id=295 data-nosnippet>295</a>    </span>)]
+<a href=#296 id=296 data-nosnippet>296</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#297 id=297 data-nosnippet>297</a>    </span><span class="kw">pub </span>line_gap_width: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#298 id=298 data-nosnippet>298</a>    <span class="doccomment">/// Blur of the line's edges in pixels, at the view zoom.
+<a href=#299 id=299 data-nosnippet>299</a>    </span><span class="attr">#[serde(
+<a href=#300 id=300 data-nosnippet>300</a>        rename = <span class="string">"line-blur"</span>,
+<a href=#301 id=301 data-nosnippet>301</a>        default,
+<a href=#302 id=302 data-nosnippet>302</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#303 id=303 data-nosnippet>303</a>    </span>)]
+<a href=#304 id=304 data-nosnippet>304</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#305 id=305 data-nosnippet>305</a>    </span><span class="kw">pub </span>line_blur: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#306 id=306 data-nosnippet>306</a>    <span class="doccomment">/// Name of the image drawn along the line instead of a colour, as written: a string, a
+<a href=#307 id=307 data-nosnippet>307</a>    /// zoom expression or a feature expression.
+<a href=#308 id=308 data-nosnippet>308</a>    </span><span class="attr">#[serde(rename = <span class="string">"line-pattern"</span>, default)]
+<a href=#309 id=309 data-nosnippet>309</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="kw">pub </span>line_pattern: <span class="prelude-ty">Option</span>&lt;serde_json::Value&gt;,
+<a href=#311 id=311 data-nosnippet>311</a>    <span class="doccomment">/// Alternating dash and gap lengths in line-width units, evaluated at integer zoom.
+<a href=#312 id=312 data-nosnippet>312</a>    </span><span class="attr">#[serde(
+<a href=#313 id=313 data-nosnippet>313</a>        rename = <span class="string">"line-dasharray"</span>,
+<a href=#314 id=314 data-nosnippet>314</a>        default,
+<a href=#315 id=315 data-nosnippet>315</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#316 id=316 data-nosnippet>316</a>    </span>)]
+<a href=#317 id=317 data-nosnippet>317</a>    </span><span class="kw">pub </span>line_dasharray: <span class="prelude-ty">Option</span>&lt;serde_json::Value&gt;,
+<a href=#318 id=318 data-nosnippet>318</a>    <span class="doccomment">/// Altitude of the stroked path in metres, per feature where data driven.
+<a href=#319 id=319 data-nosnippet>319</a>    </span><span class="attr">#[serde(
+<a href=#320 id=320 data-nosnippet>320</a>        rename = <span class="string">"line-elevation"</span>,
+<a href=#321 id=321 data-nosnippet>321</a>        default,
+<a href=#322 id=322 data-nosnippet>322</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#323 id=323 data-nosnippet>323</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#324 id=324 data-nosnippet>324</a>    </span>)]
+<a href=#325 id=325 data-nosnippet>325</a>    </span><span class="kw">pub </span>line_elevation: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#326 id=326 data-nosnippet>326</a>    <span class="doccomment">/// Vertical datum of `line-elevation`: `"msl"` (default when `line-elevation` is set) or `"agl"`.
+<a href=#327 id=327 data-nosnippet>327</a>    </span><span class="attr">#[serde(
+<a href=#328 id=328 data-nosnippet>328</a>        rename = <span class="string">"line-elevation-datum"</span>,
+<a href=#329 id=329 data-nosnippet>329</a>        default,
+<a href=#330 id=330 data-nosnippet>330</a>        deserialize_with = <span class="string">"StyleProperty::&lt;String&gt;::deserialize_or_none"</span>,
+<a href=#331 id=331 data-nosnippet>331</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#332 id=332 data-nosnippet>332</a>    </span>)]
+<a href=#333 id=333 data-nosnippet>333</a>    </span><span class="kw">pub </span>line_elevation_datum: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;String&gt;&gt;,
+<a href=#334 id=334 data-nosnippet>334</a>    <span class="doccomment">/// Minimum clearance above local terrain in metres for a fixed MSL stroke. Negative disables it.
+<a href=#335 id=335 data-nosnippet>335</a>    </span><span class="attr">#[serde(
+<a href=#336 id=336 data-nosnippet>336</a>        rename = <span class="string">"line-elevation-min-agl"</span>,
+<a href=#337 id=337 data-nosnippet>337</a>        default,
+<a href=#338 id=338 data-nosnippet>338</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"</span>,
+<a href=#339 id=339 data-nosnippet>339</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#340 id=340 data-nosnippet>340</a>    </span>)]
+<a href=#341 id=341 data-nosnippet>341</a>    </span><span class="kw">pub </span>line_elevation_min_agl: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#342 id=342 data-nosnippet>342</a>    <span class="doccomment">/// W3C blend mode used to composite the entire line layer onto the backdrop.
+<a href=#343 id=343 data-nosnippet>343</a>    </span><span class="attr">#[serde(
+<a href=#344 id=344 data-nosnippet>344</a>        rename = <span class="string">"line-layer-blend"</span>,
+<a href=#345 id=345 data-nosnippet>345</a>        default,
+<a href=#346 id=346 data-nosnippet>346</a>        skip_serializing_if = <span class="string">"LayerBlend::is_normal"
+<a href=#347 id=347 data-nosnippet>347</a>    </span>)]
+<a href=#348 id=348 data-nosnippet>348</a>    </span><span class="kw">pub </span>line_layer_blend: LayerBlend,
+<a href=#349 id=349 data-nosnippet>349</a>}
+<a href=#350 id=350 data-nosnippet>350</a>
+<a href=#351 id=351 data-nosnippet>351</a><span class="doccomment">/// Raster image adjustments retained for serialization and validation.
+<a href=#352 id=352 data-nosnippet>352</a>/// Rendering supports only neutral adjustments and linear sampling; [`crate::style::Style::validate`]
+<a href=#353 id=353 data-nosnippet>353</a>/// reports non-neutral values. `Default` sets neutral values and disables fading.
+<a href=#354 id=354 data-nosnippet>354</a></span><span class="attr">#[derive(Serialize, Deserialize, Debug, Clone)]
+<a href=#355 id=355 data-nosnippet>355</a></span><span class="kw">pub struct </span>RasterPaint {
+<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// Upper brightness mapping bound in 0..=1; the neutral value is 1.
+<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-brightness-max"</span>)]
+<a href=#358 id=358 data-nosnippet>358</a>    #[serde(
+<a href=#359 id=359 data-nosnippet>359</a>        default,
+<a href=#360 id=360 data-nosnippet>360</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#361 id=361 data-nosnippet>361</a>    </span>)]
+<a href=#362 id=362 data-nosnippet>362</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#363 id=363 data-nosnippet>363</a>    </span><span class="kw">pub </span>raster_brightness_max: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#364 id=364 data-nosnippet>364</a>    <span class="doccomment">/// Lower brightness mapping bound in 0..=1; the neutral value is 0.
+<a href=#365 id=365 data-nosnippet>365</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-brightness-min"</span>)]
+<a href=#366 id=366 data-nosnippet>366</a>    #[serde(
+<a href=#367 id=367 data-nosnippet>367</a>        default,
+<a href=#368 id=368 data-nosnippet>368</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#369 id=369 data-nosnippet>369</a>    </span>)]
+<a href=#370 id=370 data-nosnippet>370</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#371 id=371 data-nosnippet>371</a>    </span><span class="kw">pub </span>raster_brightness_min: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#372 id=372 data-nosnippet>372</a>    <span class="doccomment">/// Contrast adjustment in -1..=1; zero preserves the source contrast.
+<a href=#373 id=373 data-nosnippet>373</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-contrast"</span>)]
+<a href=#374 id=374 data-nosnippet>374</a>    #[serde(
+<a href=#375 id=375 data-nosnippet>375</a>        default,
+<a href=#376 id=376 data-nosnippet>376</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#377 id=377 data-nosnippet>377</a>    </span>)]
+<a href=#378 id=378 data-nosnippet>378</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#379 id=379 data-nosnippet>379</a>    </span><span class="kw">pub </span>raster_contrast: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="doccomment">/// Requested tile fade duration in milliseconds; zero disables fading.
+<a href=#381 id=381 data-nosnippet>381</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-fade-duration"</span>)]
+<a href=#382 id=382 data-nosnippet>382</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#383 id=383 data-nosnippet>383</a>    </span><span class="kw">pub </span>raster_fade_duration: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#384 id=384 data-nosnippet>384</a>    <span class="doccomment">/// Requested hue rotation in degrees; zero preserves source colors.
+<a href=#385 id=385 data-nosnippet>385</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-hue-rotate"</span>)]
+<a href=#386 id=386 data-nosnippet>386</a>    #[serde(
+<a href=#387 id=387 data-nosnippet>387</a>        default,
+<a href=#388 id=388 data-nosnippet>388</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#389 id=389 data-nosnippet>389</a>    </span>)]
+<a href=#390 id=390 data-nosnippet>390</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#391 id=391 data-nosnippet>391</a>    </span><span class="kw">pub </span>raster_hue_rotate: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#392 id=392 data-nosnippet>392</a>    <span class="doccomment">/// Layer alpha multiplier in 0..=1; one preserves source alpha.
+<a href=#393 id=393 data-nosnippet>393</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-opacity"</span>)]
+<a href=#394 id=394 data-nosnippet>394</a>    #[serde(
+<a href=#395 id=395 data-nosnippet>395</a>        default,
+<a href=#396 id=396 data-nosnippet>396</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#397 id=397 data-nosnippet>397</a>    </span>)]
+<a href=#398 id=398 data-nosnippet>398</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#399 id=399 data-nosnippet>399</a>    </span><span class="kw">pub </span>raster_opacity: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#400 id=400 data-nosnippet>400</a>    <span class="doccomment">/// Requested texture filter; omission and the renderer default use linear sampling.
+<a href=#401 id=401 data-nosnippet>401</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-resampling"</span>)]
+<a href=#402 id=402 data-nosnippet>402</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#403 id=403 data-nosnippet>403</a>    </span><span class="kw">pub </span>raster_resampling: <span class="prelude-ty">Option</span>&lt;RasterResampling&gt;,
+<a href=#404 id=404 data-nosnippet>404</a>    <span class="doccomment">/// Saturation adjustment in -1..=1; zero preserves source saturation.
+<a href=#405 id=405 data-nosnippet>405</a>    </span><span class="attr">#[serde(rename = <span class="string">"raster-saturation"</span>)]
+<a href=#406 id=406 data-nosnippet>406</a>    #[serde(
+<a href=#407 id=407 data-nosnippet>407</a>        default,
+<a href=#408 id=408 data-nosnippet>408</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#409 id=409 data-nosnippet>409</a>    </span>)]
+<a href=#410 id=410 data-nosnippet>410</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#411 id=411 data-nosnippet>411</a>    </span><span class="kw">pub </span>raster_saturation: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#412 id=412 data-nosnippet>412</a>    <span class="doccomment">/// W3C blend mode used to composite the entire raster layer onto the backdrop.
+<a href=#413 id=413 data-nosnippet>413</a>    </span><span class="attr">#[serde(
+<a href=#414 id=414 data-nosnippet>414</a>        rename = <span class="string">"raster-layer-blend"</span>,
+<a href=#415 id=415 data-nosnippet>415</a>        default,
+<a href=#416 id=416 data-nosnippet>416</a>        skip_serializing_if = <span class="string">"LayerBlend::is_normal"
+<a href=#417 id=417 data-nosnippet>417</a>    </span>)]
+<a href=#418 id=418 data-nosnippet>418</a>    </span><span class="kw">pub </span>raster_layer_blend: LayerBlend,
+<a href=#419 id=419 data-nosnippet>419</a>}
+<a href=#420 id=420 data-nosnippet>420</a>
+<a href=#421 id=421 data-nosnippet>421</a><span class="kw">impl </span>Default <span class="kw">for </span>RasterPaint {
+<a href=#422 id=422 data-nosnippet>422</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
+<a href=#423 id=423 data-nosnippet>423</a>        RasterPaint {
+<a href=#424 id=424 data-nosnippet>424</a>            raster_brightness_max: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">1.0</span>)),
+<a href=#425 id=425 data-nosnippet>425</a>            raster_brightness_min: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">0.0</span>)),
+<a href=#426 id=426 data-nosnippet>426</a>            raster_contrast: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">0.0</span>)),
+<a href=#427 id=427 data-nosnippet>427</a>            raster_fade_duration: <span class="prelude-val">Some</span>(<span class="number">0</span>),
+<a href=#428 id=428 data-nosnippet>428</a>            raster_hue_rotate: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">0.0</span>)),
+<a href=#429 id=429 data-nosnippet>429</a>            raster_opacity: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">1.0</span>)),
+<a href=#430 id=430 data-nosnippet>430</a>            raster_resampling: <span class="prelude-val">Some</span>(RasterResampling::Constant(ResamplingMode::Linear)),
+<a href=#431 id=431 data-nosnippet>431</a>            raster_saturation: <span class="prelude-val">Some</span>(StyleProperty::Constant(<span class="number">0.0</span>)),
+<a href=#432 id=432 data-nosnippet>432</a>            raster_layer_blend: LayerBlend::Normal,
+<a href=#433 id=433 data-nosnippet>433</a>        }
+<a href=#434 id=434 data-nosnippet>434</a>    }
+<a href=#435 id=435 data-nosnippet>435</a>}
+<a href=#436 id=436 data-nosnippet>436</a>
+<a href=#437 id=437 data-nosnippet>437</a><span class="doccomment">/// 3D landmark triangle mesh appearance for MLT v2 `Meshes` layers.
+<a href=#438 id=438 data-nosnippet>438</a></span><span class="attr">#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+<a href=#439 id=439 data-nosnippet>439</a></span><span class="kw">pub struct </span>MeshPaint {
+<a href=#440 id=440 data-nosnippet>440</a>    <span class="doccomment">/// Surface color of triangles or vertices, optionally reading feature properties or m-values.
+<a href=#441 id=441 data-nosnippet>441</a>    </span><span class="attr">#[serde(rename = <span class="string">"mesh-color"</span>)]
+<a href=#442 id=442 data-nosnippet>442</a>    #[serde(
+<a href=#443 id=443 data-nosnippet>443</a>        default,
+<a href=#444 id=444 data-nosnippet>444</a>        deserialize_with = <span class="string">"StyleProperty::&lt;Color&gt;::deserialize_color_or_none"
+<a href=#445 id=445 data-nosnippet>445</a>    </span>)]
+<a href=#446 id=446 data-nosnippet>446</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#447 id=447 data-nosnippet>447</a>    </span><span class="kw">pub </span>mesh_color: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;Color&gt;&gt;,
+<a href=#448 id=448 data-nosnippet>448</a>    <span class="doccomment">/// Opacity multiplier in `0..=1` applied across the mesh layer or per feature/part.
+<a href=#449 id=449 data-nosnippet>449</a>    </span><span class="attr">#[serde(rename = <span class="string">"mesh-opacity"</span>)]
+<a href=#450 id=450 data-nosnippet>450</a>    #[serde(
+<a href=#451 id=451 data-nosnippet>451</a>        default,
+<a href=#452 id=452 data-nosnippet>452</a>        deserialize_with = <span class="string">"StyleProperty::&lt;f32&gt;::deserialize_f32_or_none"
+<a href=#453 id=453 data-nosnippet>453</a>    </span>)]
+<a href=#454 id=454 data-nosnippet>454</a>    #[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#455 id=455 data-nosnippet>455</a>    </span><span class="kw">pub </span>mesh_opacity: <span class="prelude-ty">Option</span>&lt;StyleProperty&lt;f32&gt;&gt;,
+<a href=#456 id=456 data-nosnippet>456</a>    <span class="doccomment">/// Horizontal translation in screen pixels before conversion to tile units.
+<a href=#457 id=457 data-nosnippet>457</a>    </span><span class="attr">#[serde(
+<a href=#458 id=458 data-nosnippet>458</a>        rename = <span class="string">"mesh-translate"</span>,
+<a href=#459 id=459 data-nosnippet>459</a>        default,
+<a href=#460 id=460 data-nosnippet>460</a>        skip_serializing_if = <span class="string">"Option::is_none"
+<a href=#461 id=461 data-nosnippet>461</a>    </span>)]
+<a href=#462 id=462 data-nosnippet>462</a>    </span><span class="kw">pub </span>mesh_translate: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::style::translation::Translation&gt;,
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="doccomment">/// Coordinate frame for `mesh_translate`.
+<a href=#464 id=464 data-nosnippet>464</a>    </span><span class="attr">#[serde(rename = <span class="string">"mesh-translate-anchor"</span>, default)]
+<a href=#465 id=465 data-nosnippet>465</a>    </span><span class="kw">pub </span>mesh_translate_anchor: TranslateAnchor,
+<a href=#466 id=466 data-nosnippet>466</a>}
+<a href=#467 id=467 data-nosnippet>467</a>
+<a href=#468 id=468 data-nosnippet>468</a><span class="kw">impl </span>MeshPaint {
+<a href=#469 id=469 data-nosnippet>469</a>    <span class="doccomment">/// Returns the layer-wide opacity at `zoom` when feature-constant, defaulting to `1.0`.
+<a href=#470 id=470 data-nosnippet>470</a>    </span><span class="kw">pub fn </span>layer_opacity_at(<span class="kw-2">&amp;</span><span class="self">self</span>, zoom: f64) -&gt; f32 {
+<a href=#471 id=471 data-nosnippet>471</a>        <span class="self">self</span>.mesh_opacity
+<a href=#472 id=472 data-nosnippet>472</a>            .as_ref()
+<a href=#473 id=473 data-nosnippet>473</a>            .filter(|prop| prop.is_feature_constant())
+<a href=#474 id=474 data-nosnippet>474</a>            .and_then(|prop| prop.evaluate_at_zoom(zoom))
+<a href=#475 id=475 data-nosnippet>475</a>            .unwrap_or(<span class="number">1.0</span>)
+<a href=#476 id=476 data-nosnippet>476</a>            .clamp(<span class="number">0.0</span>, <span class="number">1.0</span>)
+<a href=#477 id=477 data-nosnippet>477</a>    }
+<a href=#478 id=478 data-nosnippet>478</a>
+<a href=#479 id=479 data-nosnippet>479</a>    <span class="doccomment">/// Returns `true` when `mesh-opacity` varies per feature or per triangle/vertex m-value.
+<a href=#480 id=480 data-nosnippet>480</a>    </span><span class="kw">pub fn </span>has_per_feature_opacity(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#481 id=481 data-nosnippet>481</a>        <span class="self">self</span>.mesh_opacity
+<a href=#482 id=482 data-nosnippet>482</a>            .as_ref()
+<a href=#483 id=483 data-nosnippet>483</a>            .is_some_and(|prop| !prop.is_feature_constant())
+<a href=#484 id=484 data-nosnippet>484</a>    }
+<a href=#485 id=485 data-nosnippet>485</a>}
+<a href=#486 id=486 data-nosnippet>486</a>
+<a href=#487 id=487 data-nosnippet>487</a><span class="doccomment">/// Empty typed paint marker for `"type": "custom"` layers rendered by host [`CustomStyleLayer`](crate::custom_layer::CustomStyleLayer) implementations.
+<a href=#488 id=488 data-nosnippet>488</a></span><span class="attr">#[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq, Eq)]
+<a href=#489 id=489 data-nosnippet>489</a></span><span class="kw">pub struct </span>CustomPaint {}
 </code></pre></div></section></main></body></html>
