@@ -58,6 +58,7 @@ impl KnownPaintKeys for FillExtrusionPaint {
         "fill-extrusion-vertical-gradient",
         "fill-extrusion-translucent",
         "fill-extrusion-translucent-profile",
+        "fill-extrusion-wall-profile",
         "fill-extrusion-base-datum",
         "fill-extrusion-base-min-agl",
         "fill-extrusion-height-datum",

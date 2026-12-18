@@ -139,6 +139,61 @@ fn translucent_grid_is_visible_only_below_the_exposed_floor() -> Result<(), serd
 }
 
 #[test]
+fn translucent_soft_hex_and_wall_profiles_render_on_underside_and_walls()
+-> Result<(), serde_json::Error> {
+    let mut style = mask_style("underside-soft-hex", "floor", 2133.6)?;
+    if let Some(crate::style::layer::LayerPaint::FillExtrusion(ref mut paint)) =
+        style.layers[1].paint
+    {
+        paint.fill_extrusion_wall_profile =
+            Some(crate::style::layer::TranslucentWallProfile::SoftHex);
+    }
+    let tile = WorldTileCoords::from((512, 511, ZoomLevel::new(10)));
+    let feature = serde_json::json!({
+        "type":"Feature","properties":{"lower_m":396.24,"class":"test"}, "geometry":{
+            "type":"Polygon","coordinates":[[[0.020,0.020],[0.068,0.020],[0.068,0.068],[0.020,0.068],[0.020,0.020]]]
+        }
+    });
+    let mut floor_map =
+        futures::executor::block_on(build_globe_map_at(style, SEA_LEVEL_DEM, &feature, "volumes", tile));
+    let below = view(&mut floor_map, 335.28, std::f64::consts::FRAC_PI_2 + 0.17);
+    let above = view(&mut floor_map, 2500.0, 0.0);
+    assert!(
+        center_pixel(&below)[2] > center_pixel(&above)[2].saturating_add(25),
+        "below={:?} above={:?}",
+        center_pixel(&below),
+        center_pixel(&above)
+    );
+
+    let mut wall_style = mask_style("underside-soft-hex", "walls", 2133.6)?;
+    if let Some(crate::style::layer::LayerPaint::FillExtrusion(ref mut paint)) =
+        wall_style.layers[1].paint
+    {
+        paint.fill_extrusion_wall_profile =
+            Some(crate::style::layer::TranslucentWallProfile::SoftHex);
+    }
+    let mut wall_map =
+        futures::executor::block_on(build_globe_map_at(wall_style, SEA_LEVEL_DEM, &feature, "volumes", tile));
+    let outside = Matrix4::from_translation(Vector3::new(0.0, -3600.0, 1200.0))
+        * Matrix4::from_angle_x(Rad(std::f64::consts::FRAC_PI_2));
+    super::super::render_frustum(
+        &mut wall_map,
+        outside,
+        ANCHOR,
+        super::super::EyeFrustum::symmetric(Rad(1.0), 1.0, 1.5, 180_000.0),
+    );
+    let wall_view = read_blocking(&wall_map);
+    let lit = wall_view
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[2] > 18)
+        .count();
+    assert!(lit > 400, "expected lit front wall pixels, got {lit}");
+    Ok(())
+}
+
+#[test]
 fn translucent_wall_fades_continuously_above_the_base_band() -> Result<(), serde_json::Error> {
     let mut map = futures::executor::block_on(render_shell("fade-top", "walls", 100_000.0))?;
     let levels = [18_288.0, 40_000.0, 60_000.0, 90_000.0]

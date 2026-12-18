@@ -245,27 +245,101 @@ fn shade_unpacked_extrusion(
     );
 }
 
-// The mode is the light alpha channel supplied by FillExtrusionPaint::opacity_mode.
-// Each triangle has a single face kind. Only height and grid coordinates interpolate.
-fn shell_coordinates(
-    mode: f32, shell: f32, elev: ExtrusionElevation,
+fn base_opacity_mode(mode: f32) -> f32 {
+    return mode - floor(mode / 16.0) * 16.0;
+}
+
+fn wall_opacity_mode(mode: f32) -> f32 {
+    return floor(mode / 16.0);
+}
+
+fn underside_shell_coordinates(
+    base_mode: f32, shell: f32, elev: ExtrusionElevation,
     position: vec2<f32>, tile: vec4<f32>,
 ) -> vec3<f32> {
-    if shell > 0.0 && mode == 2.0 {
-        let roof = max(elev.roof, 1.0);
-        return vec3<f32>(elev.z / roof, elev.base / roof, 1.0);
+    if elev.top > 0.5 {
+        return vec3<f32>(0.0, 0.0, 3.0);
     }
-    if shell > 0.0 && mode == 3.0 && !elev.is_wall {
-        if elev.top > 0.5 {
-            return vec3<f32>(0.0, 0.0, 3.0);
-        }
-        if shell < 1.0 {
-            return vec3<f32>(0.0, 0.0, 4.0);
-        }
+    if shell < 1.0 {
+        return vec3<f32>(0.0, 0.0, 4.0);
+    }
+    if base_mode < 3.5 {
         // A power of two cells per world makes shared edges land on identical grid phases.
         let cells = 262144.0;
         let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
         return vec3<f32>(uv, 2.0);
+    }
+    if base_mode < 4.5 {
+        let cells = vec2<f32>(106496.0, 61440.0);
+        let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
+        return vec3<f32>(uv, 7.0);
+    }
+    if base_mode < 7.5 {
+        let cells = vec2<f32>(212992.0, 122880.0);
+        let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
+        return vec3<f32>(uv, 8.0);
+    }
+    if base_mode < 8.5 {
+        let cells = 262144.0;
+        let uv = fract(tile.xy * cells) + position * (tile.zw * cells);
+        return vec3<f32>(uv, 9.0);
+    }
+    // Coarse seamless world basis (~570 m at 40.7 deg N) supports 4 nested 2x octaves up to z=11.
+    let cells_base = vec2<f32>(53248.0, 30720.0);
+    let uv = fract(tile.xy * cells_base) + position * (tile.zw * cells_base);
+    return vec3<f32>(uv, 10.0);
+}
+
+fn wall_shell_coordinates(
+    wall_mode: f32, elev: ExtrusionElevation,
+    normal: vec3<f32>, position: vec2<f32>, tile: vec4<f32>,
+) -> vec3<f32> {
+    if wall_mode < 1.5 {
+        return vec3<f32>(elev.top, max(elev.roof - elev.base, 1.0), 11.0);
+    }
+    if wall_mode < 2.5 {
+        return vec3<f32>(elev.top, elev.z / 152.4, 12.0);
+    }
+    let use_y = abs(normal.x) > abs(normal.y);
+    if wall_mode < 3.5 {
+        let cells = 131072.0;
+        let u = select(
+            fract(tile.x * cells) + position.x * (tile.z * cells),
+            fract(tile.y * cells) + position.y * (tile.w * cells),
+            use_y,
+        );
+        return vec3<f32>(u, elev.top, 13.0);
+    }
+    let cells_u = 53248.0;
+    let u = select(
+        fract(tile.x * cells_u) + position.x * (tile.z * cells_u),
+        fract(tile.y * cells_u) + position.y * (tile.w * cells_u),
+        use_y,
+    );
+    return vec3<f32>(u, elev.z / 988.0, 14.0);
+}
+
+// The mode is the light alpha channel supplied by FillExtrusionPaint::opacity_mode.
+// Each triangle has a single face kind. Only height and grid coordinates interpolate.
+fn shell_coordinates(
+    mode: f32, shell: f32, elev: ExtrusionElevation,
+    normal: vec3<f32>, position: vec2<f32>, tile: vec4<f32>,
+) -> vec3<f32> {
+    if shell <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    let base_mode = base_opacity_mode(mode);
+    if base_mode == 2.0 {
+        let roof = max(elev.roof, 1.0);
+        return vec3<f32>(elev.z / roof, elev.base / roof, 1.0);
+    }
+    let is_underside = base_mode == 3.0 || base_mode == 4.0 || (base_mode >= 7.0 && base_mode <= 9.5);
+    if !elev.is_wall && is_underside {
+        return underside_shell_coordinates(base_mode, shell, elev, position, tile);
+    }
+    let wall_mode = wall_opacity_mode(mode);
+    if elev.is_wall && wall_mode >= 0.5 {
+        return wall_shell_coordinates(wall_mode, elev, normal, position, tile);
     }
     return vec3<f32>(0.0);
 }
@@ -337,9 +411,10 @@ fn shade_extrusion(
     let elev = compute_extrusion_elevation(
         kind, overscale, base_in, height, rise, zoom_factor, paint, light_position, translucent_shell,
     );
-    if translucent_shell > 0.0 && light_color.a >= 5.0 {
+    let base_mode = base_opacity_mode(light_color.a);
+    if translucent_shell > 0.0 && base_mode >= 4.5 && base_mode <= 6.5 {
         return density_mask(
-            kind, light_color.a, elev, position + layer_translate, tile_mercator_coords,
+            kind, base_mode, elev, position + layer_translate, tile_mercator_coords,
             mat4x4<f32>(translate1, translate2, translate3, translate4), color, paint.x,
         );
     }
@@ -352,7 +427,7 @@ fn shade_extrusion(
         elev, normal, color, light_color, paint, light_position, translucent_shell,
     );
     return ColorVertexOutput(
-        shell_coordinates(light_color.a, translucent_shell, elev, position, tile_mercator_coords),
+        shell_coordinates(light_color.a, translucent_shell, elev, normal, position, tile_mercator_coords),
         v_color,
         compute_extrusion_ao(elev, ao_params),
         projected.horizon_distance,
@@ -392,9 +467,10 @@ fn shade_compact_extrusion(
     let elev = compute_extrusion_elevation(
         kind, 0.0, base_in, height, 0.0, zoom_factor, paint, light_position, translucent_shell,
     );
-    if translucent_shell > 0.0 && light_color.a >= 5.0 {
+    let base_mode = base_opacity_mode(light_color.a);
+    if translucent_shell > 0.0 && base_mode >= 4.5 && base_mode <= 6.5 {
         return density_mask(
-            kind, light_color.a, elev, position + layer_translate, tile_mercator_coords,
+            kind, base_mode, elev, position + layer_translate, tile_mercator_coords,
             mat4x4<f32>(translate1, translate2, translate3, translate4), color, paint.x,
         );
     }
@@ -407,7 +483,7 @@ fn shade_compact_extrusion(
         elev, normal, color, light_color, paint, light_position, translucent_shell,
     );
     return ColorVertexOutput(
-        shell_coordinates(light_color.a, translucent_shell, elev, position, tile_mercator_coords),
+        shell_coordinates(light_color.a, translucent_shell, elev, normal, position, tile_mercator_coords),
         v_color,
         compute_extrusion_ao(elev, ao_params),
         projected.horizon_distance,

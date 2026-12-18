@@ -145,6 +145,9 @@ pub struct FillExtrusionPaint {
         skip_serializing_if = "Option::is_none"
     )]
     pub fill_extrusion_translucent_profile: Option<super::TranslucentProfile>,
+    /// Optional side-wall shading for closed-top translucent extrusions.
+    #[serde(rename = "fill-extrusion-wall-profile", default, skip_serializing_if = "Option::is_none")]
+    pub fill_extrusion_wall_profile: Option<super::TranslucentWallProfile>,
     /// Vertical datum of `fill-extrusion-base`: `"centroid-agl"` (default), `"msl"`, or `"agl"`.
     #[serde(
         rename = "fill-extrusion-base-datum",

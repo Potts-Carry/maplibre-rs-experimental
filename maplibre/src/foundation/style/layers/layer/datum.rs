@@ -155,12 +155,65 @@ fn property_may_be_vertex_agl(
 pub enum TranslucentProfile {
     /// Fade walls continuously towards an open top.
     FadeTop,
-    /// Emphasize the outward facing underside with a world-anchored grid.
+    /// Emphasize the outward facing underside with a world-anchored square grid.
     UndersideGrid,
+    /// Emphasize the outward facing underside with a world-anchored honeycomb hex mesh.
+    UndersideHex,
+    /// Emphasize the outward facing underside with sparse hex-lattice micro-dots.
+    UndersideDots,
+    /// Emphasize the outward facing underside with avionics crosshair ticks.
+    UndersideCross,
+    /// Emphasize the outward facing underside with distance-adaptive LOD fine hex lines and center dots.
+    UndersideSoftHex,
     /// Integrate a bounded interior through a triangulated upward-facing mask.
     Density,
     /// Integrate an open column whose density decreases with height.
     OpenDensity,
+}
+
+impl TranslucentProfile {
+    pub(super) fn parse_str(value: &str) -> Option<Self> {
+        match value {
+            "fade-top" => Some(Self::FadeTop),
+            "underside-grid" => Some(Self::UndersideGrid),
+            "underside-hex" => Some(Self::UndersideHex),
+            "underside-dots" => Some(Self::UndersideDots),
+            "underside-cross" => Some(Self::UndersideCross),
+            "underside-soft-hex" => Some(Self::UndersideSoftHex),
+            "density" => Some(Self::Density),
+            "open-density" => Some(Self::OpenDensity),
+            _ => None,
+        }
+    }
+}
+
+/// Optional side-wall shading for closed-top translucent extrusions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TranslucentWallProfile {
+    /// Standard uniform translucent fill on vertical side walls.
+    Flat,
+    /// Highlight top/bottom collar bands while hollowing out wall centers.
+    EdgeBand,
+    /// Render horizontal `500 ft` / `1,000 ft` MSL altitude contour lines across walls.
+    AltitudeTicks,
+    /// Render evenly spaced vertical glass-like ribs along wall segments.
+    VerticalRibs,
+    /// Render distance-adaptive LOD fine hex lines and center dots across walls.
+    SoftHex,
+}
+
+impl TranslucentWallProfile {
+    pub(super) fn parse_str(value: &str) -> Option<Self> {
+        match value {
+            "flat" => Some(Self::Flat),
+            "edge-band" => Some(Self::EdgeBand),
+            "altitude-ticks" => Some(Self::AltitudeTicks),
+            "vertical-ribs" => Some(Self::VerticalRibs),
+            "soft-hex" => Some(Self::SoftHex),
+            _ => None,
+        }
+    }
 }
 
 impl FillExtrusionPaint {
@@ -172,15 +225,40 @@ impl FillExtrusionPaint {
     }
 
     // Light RGB is independent of the opacity mode in its fourth component.
+    // Packs `base_mode + 16.0 * wall_mode` for closed-top translucent layers.
     pub(crate) fn opacity_mode(&self) -> f32 {
         if self.fill_extrusion_translucent == Some(true) {
-            return match self.fill_extrusion_translucent_profile {
+            let base = match self.fill_extrusion_translucent_profile {
                 Some(TranslucentProfile::FadeTop) => 2.0,
                 Some(TranslucentProfile::UndersideGrid) => 3.0,
+                Some(TranslucentProfile::UndersideHex) => 4.0,
                 Some(TranslucentProfile::Density) => 5.0,
                 Some(TranslucentProfile::OpenDensity) => 6.0,
+                Some(TranslucentProfile::UndersideDots) => 7.0,
+                Some(TranslucentProfile::UndersideCross) => 8.0,
+                Some(TranslucentProfile::UndersideSoftHex) => 9.0,
                 None => 1.0,
             };
+            let allow_wall = !matches!(
+                self.fill_extrusion_translucent_profile,
+                Some(
+                    TranslucentProfile::FadeTop
+                        | TranslucentProfile::Density
+                        | TranslucentProfile::OpenDensity
+                )
+            );
+            let wall = if allow_wall {
+                match self.fill_extrusion_wall_profile {
+                    None | Some(TranslucentWallProfile::Flat) => 0.0,
+                    Some(TranslucentWallProfile::EdgeBand) => 1.0,
+                    Some(TranslucentWallProfile::AltitudeTicks) => 2.0,
+                    Some(TranslucentWallProfile::VerticalRibs) => 3.0,
+                    Some(TranslucentWallProfile::SoftHex) => 4.0,
+                }
+            } else {
+                0.0
+            };
+            return base + 16.0 * wall;
         }
         f32::from(!self.has_per_feature_opacity())
     }
@@ -330,5 +408,35 @@ mod ao_tests {
             FillExtrusionPaint::ambient_occlusion_wall_factor(0.0, f32::NAN, 4.0),
             1.0
         );
+    }
+
+    #[test]
+    fn translucent_and_wall_profiles_parse_and_encode_orthogonally()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::style::layer::{TranslucentProfile, TranslucentWallProfile};
+        let layer_json = serde_json::json!({
+            "id": "airspace",
+            "type": "fill-extrusion",
+            "source": "volumes",
+            "paint": {
+                "fill-extrusion-translucent": true,
+                "fill-extrusion-translucent-profile": "underside-soft-hex",
+                "fill-extrusion-wall-profile": "soft-hex"
+            }
+        });
+        let layer: StyleLayer = serde_json::from_value(layer_json)?;
+        let Some(LayerPaint::FillExtrusion(ref paint)) = layer.paint else {
+            return Err("expected fill-extrusion paint".into());
+        };
+        assert_eq!(
+            paint.fill_extrusion_translucent_profile,
+            Some(TranslucentProfile::UndersideSoftHex)
+        );
+        assert_eq!(
+            paint.fill_extrusion_wall_profile,
+            Some(TranslucentWallProfile::SoftHex)
+        );
+        assert_eq!(paint.opacity_mode(), 9.0 + 16.0 * 4.0);
+        Ok(())
     }
 }

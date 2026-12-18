@@ -162,17 +162,24 @@ fn parse_translucent_profile(
     map: &Map<String, Value>,
 ) -> Result<Option<super::TranslucentProfile>, serde_json::Error> {
     let key = "fill-extrusion-translucent-profile";
-    match crate::util::json::extract::json_opt_str(map, key)? {
-        None => Ok(None),
-        Some("fade-top") => Ok(Some(super::TranslucentProfile::FadeTop)),
-        Some("underside-grid") => Ok(Some(super::TranslucentProfile::UndersideGrid)),
-        Some("density") => Ok(Some(super::TranslucentProfile::Density)),
-        Some("open-density") => Ok(Some(super::TranslucentProfile::OpenDensity)),
-        _ => Err(field_err(
-            key,
-            "expected fade-top, underside-grid, density or open-density",
-        )),
-    }
+    let Some(raw) = crate::util::json::extract::json_opt_str(map, key)? else {
+        return Ok(None);
+    };
+    super::TranslucentProfile::parse_str(raw)
+        .map(Some)
+        .ok_or_else(|| field_err(key, "unknown fill-extrusion-translucent-profile"))
+}
+
+fn parse_wall_profile(
+    map: &Map<String, Value>,
+) -> Result<Option<super::TranslucentWallProfile>, serde_json::Error> {
+    let key = "fill-extrusion-wall-profile";
+    let Some(raw) = crate::util::json::extract::json_opt_str(map, key)? else {
+        return Ok(None);
+    };
+    super::TranslucentWallProfile::parse_str(raw)
+        .map(Some)
+        .ok_or_else(|| field_err(key, "unknown fill-extrusion-wall-profile"))
 }
 
 fn parse_fill_extrusion(
@@ -205,6 +212,7 @@ fn parse_fill_extrusion(
             "fill-extrusion-translucent",
         )?,
         fill_extrusion_translucent_profile: parse_translucent_profile(map)?,
+        fill_extrusion_wall_profile: parse_wall_profile(map)?,
         fill_extrusion_base_datum: parse_opt_string_prop(map, "fill-extrusion-base-datum"),
         fill_extrusion_base_min_agl: parse_opt_f32(map, "fill-extrusion-base-min-agl"),
         fill_extrusion_height_datum: parse_opt_string_prop(map, "fill-extrusion-height-datum"),
