@@ -30,6 +30,7 @@ mod earcut_fill;
 mod extrusion;
 pub(crate) mod feature_paint;
 mod geometry;
+mod globe;
 pub(crate) mod line;
 mod outline;
 mod prepack;

@@ -281,10 +281,9 @@ fn density_mask(
         return ColorVertexOutput(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), -1.0, vec4<f32>(2.0, 2.0, 2.0, 1.0));
     }
     let thickness = max(0.0, elev.roof - elev.base);
-    let lift = min(12.0, thickness * 0.05);
     let sp = tile_surface_point(position, tile);
     let projected = project_tile_position_3d_from_surface(
-        sp, vec3<f32>(position, elev.base + lift), transform, tile,
+        sp, vec3<f32>(position, elev.base), transform, tile,
     );
     let globe = projection.main_matrix;
     let radius = projection.transition_and_padding.z;
@@ -298,7 +297,7 @@ fn density_mask(
     return ColorVertexOutput(
         vec3<f32>(thickness, max(down, 0.0) / scale, mode),
         vec4<f32>(color.rgb, gain), vec3<f32>(0.0),
-        projected.horizon_distance, projected.clip_position,
+        projected.horizon_distance, terrain_overlay_depth(projected.clip_position),
     );
 }
 

@@ -14,26 +14,7 @@ async fn render_mask(
     height: f64,
     hole: bool,
 ) -> Result<HeadlessMap, serde_json::Error> {
-    let style: Style = serde_json::from_value(serde_json::json!({
-        "version": 8, "projection": {"type":"globe"}, "terrain":{"source":"dem"},
-        "sources": {
-            "volumes":{"type":"vector","tiles":["https://zones.example/{z}/{x}/{y}.pbf"]},
-            "dem":{"type":"raster-dem","tiles":["https://dem.example/{z}/{x}/{y}.png"],"encoding":"terrarium"}
-        },
-        "layers":[
-            {"id":"bg","type":"background","paint":{"background-color":"#000000"}},
-            {"id":"shelf","type":"fill-extrusion","source":"volumes","source-layer":"volumes",
-                "paint":{
-                    "fill-extrusion-translucent": true,
-                    "fill-extrusion-translucent-profile":profile,
-                    "fill-extrusion-part":part,
-                    "fill-extrusion-color":"#0088ff", "fill-extrusion-opacity":0.32,
-                    "fill-extrusion-base":["get","lower_m"], "fill-extrusion-height":height,
-                    "fill-extrusion-base-datum":"msl", "fill-extrusion-height-datum":"msl"
-                }
-            }
-        ]
-    }))?;
+    let style = mask_style(profile, part, height)?;
     let mut feature = serde_json::json!({
         "type":"Feature","properties":{"lower_m":396.24,"class":"test"}, "geometry":{
             "type":"Polygon","coordinates":[[[0.020,0.020],[0.068,0.020],[0.068,0.068],[0.020,0.068],[0.020,0.020]]]
@@ -53,6 +34,70 @@ async fn render_mask(
     }
     let tile = WorldTileCoords::from((512, 511, ZoomLevel::new(10)));
     Ok(build_globe_map_at(style, SEA_LEVEL_DEM, &feature, "volumes", tile).await)
+}
+
+fn mask_style(profile: &str, part: &str, height: f64) -> Result<Style, serde_json::Error> {
+    serde_json::from_value(serde_json::json!({
+        "version": 8, "projection": {"type":"globe"}, "terrain":{"source":"dem"},
+        "sources": {
+            "volumes":{"type":"vector","tiles":["https://zones.example/{z}/{x}/{y}.pbf"]},
+            "dem":{"type":"raster-dem","tiles":["https://dem.example/{z}/{x}/{y}.png"],"encoding":"terrarium"}
+        },
+        "layers":[
+            {"id":"bg","type":"background","paint":{"background-color":"#000000"}},
+            {"id":"shelf","type":"fill-extrusion","source":"volumes","source-layer":"volumes",
+                "paint":{
+                    "fill-extrusion-translucent": true,
+                    "fill-extrusion-translucent-profile":profile,
+                    "fill-extrusion-part":part,
+                    "fill-extrusion-color":"#0088ff", "fill-extrusion-opacity":0.32,
+                    "fill-extrusion-base":["get","lower_m"], "fill-extrusion-height":height,
+                    "fill-extrusion-base-datum":"msl", "fill-extrusion-height-datum":"msl"
+                }
+            }
+        ]
+    }))
+}
+
+#[test]
+fn ground_density_covers_a_curved_globe_without_depth_holes() -> Result<(), serde_json::Error> {
+    use super::super::{render_frustum, EyeFrustum};
+    // One footprint spans hundreds of kilometres. The globe grid and the terrain
+    // mesh approximate its curvature with different triangles.
+    let feature = serde_json::json!({
+        "type":"Feature","properties":{"lower_m":0.0}, "geometry":{
+            "type":"Polygon","coordinates":[[[1.,1.],[9.,1.],[9.,9.],[1.,9.],[1.,1.]]]
+        }
+    });
+    for (profile, top, zoom, x) in [
+        ("open-density", 100_000., 5, 16),
+        ("density", 5486.4, 4, 8),
+        ("open-density", 100_000., 3, 4),
+    ] {
+        let tile = WorldTileCoords::from((x, x - 1, ZoomLevel::new(zoom)));
+        let style = mask_style(profile, "roof", top)?;
+        let mut map = futures::executor::block_on(build_globe_map_at(
+            style,
+            SEA_LEVEL_DEM,
+            &feature,
+            "volumes",
+            tile,
+        ));
+        let lens = EyeFrustum::symmetric(Rad(1.0), 1.0, 15., 1_000_000.);
+        let anchor = LatLon::new(5., 5.);
+        let camera = Matrix4::from_translation(Vector3::new(0., 0., 500_000.));
+        render_frustum(&mut map, camera, anchor, lens);
+        let pixels = read_blocking(&map);
+        let blue = pixels.as_chunks::<4>().0.iter().map(|[_, _, b, _]| *b);
+        let samples = blue.clone().count();
+        let dim = blue.clone().min().unwrap_or_default();
+        let bright = blue.max().unwrap_or_default();
+        assert!(
+            samples == 4096 && dim > 40 && bright.abs_diff(dim) <= 12,
+            "{profile} zoom={zoom} samples={samples} blue={dim}..{bright}"
+        );
+    }
+    Ok(())
 }
 
 fn view(map: &mut HeadlessMap, altitude: f64, pitch: f64) -> Vec<u8> {
@@ -110,12 +155,14 @@ fn translucent_wall_fades_continuously_above_the_base_band() -> Result<(), serde
 fn open_column_accumulates_color_even_inside_without_an_upper_cap() -> Result<(), serde_json::Error>
 {
     let mut map = futures::executor::block_on(render_shell("open-density", "roof", 100_000.0))?;
-    let levels = [380.0, 505.0, 2000.0, 18_288.0, 85_000.0, 110_000.0]
+    // The first sample inside is less than seven metres above the floor.
+    let levels = [380.0, 403.0, 505.0, 2000.0, 18_288.0, 85_000.0, 110_000.0]
         .map(|height| center_pixel(&view(&mut map, height, 0.0))[2]);
-    let [under, near_base, inside, cruise, high, beyond] = levels;
+    let [under, just_inside, near_base, inside, cruise, high, beyond] = levels;
     assert!(
         under < 3
-            && near_base > 4
+            && just_inside > under
+            && near_base > just_inside
             && inside > near_base
             && cruise > inside
             && high >= cruise

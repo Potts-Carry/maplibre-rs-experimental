@@ -41,8 +41,7 @@ fn shade_shell(color: vec4<f32>, shell: vec3<f32>, reciprocal_w: f32) -> vec4<f3
     }
     // Integrate only the column between the floor and the eye or published top.
     // An open column loses density with altitude and never draws a top surface.
-    let lift = min(12.0, shell.x * 0.05);
-    let depth = min(shell.x, lift + shell.y / max(reciprocal_w, 1e-12));
+    let depth = min(shell.x, shell.y / max(reciprocal_w, 1e-12));
     let finite = 0.9 * depth / (depth + 1600.0);
     let open = 1.3 * sqrt(depth / (depth + 5000.0));
     let alpha = 1.0 - exp(-color.a * select(finite, open, shell.z > 5.5));

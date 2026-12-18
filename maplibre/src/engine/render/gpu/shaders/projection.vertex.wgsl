@@ -20,6 +20,13 @@ struct ProjectedTilePosition {
     horizon_distance: f32,
 };
 
+// Terrain and overlays share reversed Z. Bias depth by a fraction of view
+// distance without changing the world height or the projected footprint.
+fn terrain_overlay_depth(clip: vec4<f32>) -> vec4<f32> {
+    let dz = max(abs(clip.z), 1e-8) * 2e-3;
+    return vec4<f32>(clip.xy, clip.z + dz, clip.w);
+}
+
 struct GlobeSurfacePoint {
     surface: vec3<f32>,
     sin_lon: f32,

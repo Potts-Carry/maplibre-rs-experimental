@@ -22,54 +22,25 @@ fn init_tessellator(
         LayerPaint::Line(_) => granularity_for_zoom(128, 0, zoom),
         _ => 1,
     };
-    let last_tile = crate::coords::ZOOM_BOUNDS
-        .get(usize::from(zoom))
-        .map_or_else(
-            || (1_i64 << zoom.min(30)) - 1,
-            |&bound| i64::from(bound) - 1,
-        );
+    let globe = request.projection.uses_globe_rendering(style_zoom);
     match paint {
         LayerPaint::Circle(circle) => ZeroTessellator::default().with_circles(CircleOptions {
             // A circle lying on the map follows the globe's curve.
-            grid: request.projection.uses_globe_rendering(style_zoom)
+            grid: globe
                 && circle.circle_pitch_alignment == crate::style::circle::CirclePitchAlignment::Map,
             ..CircleOptions::for_paint(circle, style_zoom)
         }),
         LayerPaint::Heatmap(heatmap) => ZeroTessellator::default().with_circles(CircleOptions {
-            grid: request.projection.uses_globe_rendering(style_zoom),
+            grid: globe,
             ..CircleOptions::for_heatmap(heatmap, style_zoom)
         }),
         LayerPaint::FillExtrusion(extrusion) => {
             let tessellator = ZeroTessellator::default().with_extrusion(
                 ExtrusionOptions::for_paint(extrusion, request.overscaling()),
             );
-            let min_grid = if extrusion.may_use_vertex_agl() {
-                32
-            } else {
-                2
-            };
-            if request.projection.uses_globe_rendering(style_zoom) {
-                // Roofs and the edges of walls follow the sphere as fills and lines do.
-                tessellator.with_globe_subdivision(
-                    granularity_for_zoom(128, min_grid, zoom),
-                    zoom == 0,
-                    request.coords.y == 0,
-                    i64::from(request.coords.y) == last_tile,
-                )
-            } else if extrusion.may_use_vertex_agl() {
-                tessellator.with_globe_subdivision(32, false, false, false)
-            } else {
-                tessellator
-            }
+            tessellator.with_extrusion_grid(request.coords, globe, extrusion)
         }
-        _ if request.projection.uses_globe_rendering(style_zoom) => ZeroTessellator::default()
-            .with_globe_subdivision(
-                granularity,
-                zoom == 0,
-                request.coords.y == 0,
-                i64::from(request.coords.y) == last_tile,
-            ),
-        _ => ZeroTessellator::default(),
+        _ => ZeroTessellator::default().with_projection_grid(request.coords, globe, granularity),
     }
 }
 
