@@ -119,6 +119,7 @@ fn perspective_density_layer_admits_pitched_foreground_and_orders_closest_first(
             text_colors: Vec::new(),
             fallback: false,
             repeat_key: None,
+            polygon: None,
             str: "KABE".into(),
             line: None,
         };
@@ -189,6 +190,7 @@ fn coarse_ancestor_does_not_outrank_or_duplicate_finer_tile_when_pitched() {
             text_colors: Vec::new(),
             fallback: false,
             repeat_key: None,
+            polygon: None,
             str: name.into(),
             line: None,
         };

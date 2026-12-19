@@ -61,6 +61,7 @@ fn make_feature(id: u64, label: &str) -> Feature {
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: None,
+        polygon: None,
         str: label.to_owned(),
         line: None,
     }

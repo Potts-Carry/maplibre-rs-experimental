@@ -111,7 +111,16 @@ fn centroid_cell(rings: &[Ring]) -> Cell {
 }
 
 /// The point of the polygon farthest from its edges, to within `precision`.
+#[cfg(test)]
 pub(super) fn pole_of_inaccessibility(rings: &[Ring], precision: f64) -> Option<[f64; 2]> {
+    pole_of_inaccessibility_with_radius(rings, precision).map(|(xy, _)| xy)
+}
+
+/// The pole of inaccessibility plus its signed distance to the nearest ring edge.
+pub(super) fn pole_of_inaccessibility_with_radius(
+    rings: &[Ring],
+    precision: f64,
+) -> Option<([f64; 2], f64)> {
     let outer = rings.first().filter(|ring| ring.len() > 2)?;
     let (mut min_x, mut min_y) = (f64::INFINITY, f64::INFINITY);
     let (mut max_x, mut max_y) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
@@ -124,7 +133,7 @@ pub(super) fn pole_of_inaccessibility(rings: &[Ring], precision: f64) -> Option<
     let (width, height) = (max_x - min_x, max_y - min_y);
     let cell_size = width.min(height);
     if cell_size == 0.0 {
-        return Some([min_x, min_y]);
+        return Some(([min_x, min_y], 0.0));
     }
     let mut half = cell_size / 2.0;
     let mut queue = BinaryHeap::new();
@@ -165,7 +174,7 @@ pub(super) fn pole_of_inaccessibility(rings: &[Ring], precision: f64) -> Option<
             ));
         }
     }
-    Some([best.x, best.y])
+    Some(([best.x, best.y], best.distance))
 }
 
 #[cfg(test)]

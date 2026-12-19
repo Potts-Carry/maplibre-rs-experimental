@@ -31,6 +31,7 @@ fn feature(anchor: f32) -> Feature {
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: None,
+        polygon: None,
         str: "Innsbruck".into(),
         line: None,
     }
@@ -230,6 +231,7 @@ fn line_feature(
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: None,
+        polygon: None,
         str: "Broadway".into(),
         line: Some(crate::sdf::LineLabel {
             polyline: std::sync::Arc::from([p0, p1]),

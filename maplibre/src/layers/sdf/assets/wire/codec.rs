@@ -289,6 +289,7 @@ pub(super) fn decode_feature(
         text_colors,
         fallback: (flags & (1 << 4)) != 0,
         repeat_key,
+        polygon: None,
         line,
     })
 }

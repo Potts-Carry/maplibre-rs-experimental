@@ -273,8 +273,9 @@ impl TextTessellator {
         source: layout::SourceFeature,
         props: &Arc<FeatureProperties>,
         line_context: (Option<layout::LineContext>, Option<&Arc<str>>),
+        polygon: Option<crate::sdf::PolygonFootprint>,
     ) {
-        self.collect_symbol(anchor, angle, source, props, line_context);
+        self.collect_symbol(anchor, angle, source, props, line_context, polygon);
     }
 
     fn anchor_is_too_close(
@@ -315,6 +316,7 @@ impl TextTessellator {
             vertical: None,
             fallback: false,
             repeat_key: None,
+            polygon: None,
         };
         let text_size = self
             .paint
@@ -390,6 +392,7 @@ impl TextTessellator {
                         Some((polyline.clone(), distance as f32)),
                         repeat_key.as_ref(),
                     ),
+                    None,
                 );
             }
         }
@@ -446,11 +449,21 @@ impl FeatureProcessor for TextTessellator {
                 (None, _) => {
                     let tile = 0.0..crate::coords::EXTENT;
                     let repeat = layout::polygon_repeat_key(&self.paint, source);
-                    for anchor in layout::anchors(&geometry)
+                    let keep_polygon = self.paint.fit_polygon();
+                    for (anchor, polygon) in layout::anchors_with_footprints(&geometry, keep_polygon)
                         .into_iter()
-                        .filter(|anchor| tile.contains(&anchor.x()) && tile.contains(&anchor.y()))
+                        .filter(|(anchor, _)| {
+                            tile.contains(&anchor.x()) && tile.contains(&anchor.y())
+                        })
                     {
-                        self.collect(anchor, 0.0, source, &props, (None, repeat.as_ref()));
+                        self.collect(
+                            anchor,
+                            0.0,
+                            source,
+                            &props,
+                            (None, repeat.as_ref()),
+                            polygon,
+                        );
                     }
                     if self.stream_point_runtime_keys.is_some() {
                         if let Ok(mut recycled) = Arc::try_unwrap(props) {

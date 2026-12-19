@@ -49,6 +49,28 @@ pub(super) fn avoid_edges_value(properties: &Map<String, Value>) -> bool {
         .unwrap_or(false)
 }
 
+pub(super) fn fit_polygon_value(properties: &Map<String, Value>) -> bool {
+    properties
+        .get("symbol-fit-polygon")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+pub(super) fn volume_bound_value(
+    paint: &super::SymbolPaint,
+    key: &str,
+    properties: &crate::style::expression::FeatureProperties,
+    zoom: f64,
+    terrain: f32,
+) -> Option<f32> {
+    if !paint.properties.contains_key(key) {
+        return None;
+    }
+    let mut context = crate::style::expression::EvaluationContext::for_feature(zoom, properties);
+    context.elevation = f64::from(terrain);
+    Some(paint.number_in(key, &context, 0.0))
+}
+
 fn join_font_values(fonts: &[Value]) -> String {
     fonts
         .iter()

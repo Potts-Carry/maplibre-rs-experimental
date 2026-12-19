@@ -24,6 +24,7 @@ fn label(at: [f32; 2], indices: std::ops::Range<usize>) -> Feature {
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: None,
+        polygon: None,
         str: String::new(),
         line: None,
     }

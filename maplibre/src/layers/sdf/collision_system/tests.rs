@@ -172,6 +172,7 @@ fn crossing_minzoom_fades_symbol_out_over_300ms_instead_of_snapping() {
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: None,
+        polygon: None,
         str: "Cafe".to_owned(),
         line: None,
     };

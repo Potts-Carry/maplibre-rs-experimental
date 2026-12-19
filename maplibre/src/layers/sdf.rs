@@ -341,6 +341,15 @@ pub struct LineLabel {
     pub text_offset_y: f32,
 }
 
+/// Tile-space polygon footprint kept for `symbol-fit-polygon` volume containment and occlusion.
+#[derive(Clone, Debug)]
+pub struct PolygonFootprint {
+    /// Exterior ring first, followed by any interior holes, in canonical tile coordinates.
+    pub rings: std::sync::Arc<[Vec<[f32; 2]>]>,
+    /// Approximate inscribed radius around the pole of inaccessibility, in tile units.
+    pub inscribed_radius: f32,
+}
+
 /// One label of a symbol bucket.
 pub struct Feature {
     /// Layout bounds for text, RGBA icon and SDF icon, respectively.
@@ -374,6 +383,8 @@ pub struct Feature {
     /// Lines group repeats by displayed text and images. Elevated polygon labels with
     /// explicit spacing group by source feature ID. Single placements have no key.
     pub repeat_key: Option<std::sync::Arc<str>>,
+    /// Source polygon rings retained only when `symbol-fit-polygon` is enabled on the layer.
+    pub polygon: Option<PolygonFootprint>,
 }
 
 /// Coordinates measured on the canonical tile grid.

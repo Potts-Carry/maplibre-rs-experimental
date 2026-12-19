@@ -36,6 +36,7 @@ fn shield(key: Option<&str>) -> Feature {
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: key.map(Arc::from),
+        polygon: None,
         str: "80".into(),
         line: None,
     }

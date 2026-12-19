@@ -51,6 +51,7 @@ fn label(id: u64, sort_key: f32, at: [f32; 2]) -> Feature {
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: None,
+        polygon: None,
         str: format!("label {id}"),
         line: None,
     }

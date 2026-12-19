@@ -40,6 +40,8 @@ const SYMBOL_RUNTIME_PROPERTIES: &[&str] = &[
     "icon-offset",
     "icon-text-fit",
     "symbol-height-offset",
+    "symbol-volume-base",
+    "symbol-volume-top",
     "text-height-offset",
     "icon-height-offset",
     "symbol-z-elevate",

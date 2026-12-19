@@ -142,6 +142,7 @@ impl SymbolFeature {
                 .collect(),
             fallback: self.fallback,
             repeat_key: self.repeat_key.map(Arc::from),
+            polygon: None,
             line: self.line.map(|line| crate::sdf::LineLabel {
                 polyline: line.polyline.into(),
                 anchor_distance: line.anchor_distance,

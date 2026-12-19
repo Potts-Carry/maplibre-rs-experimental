@@ -12,10 +12,9 @@ use crate::{
 
 mod ground;
 mod line_labels;
-#[cfg(test)]
-pub(in crate::layers::sdf) use ground::project;
 pub(in crate::layers::sdf) use ground::{
-    buried_in_terrain, canonical_tile, project_with, LabelGround, TileProjector,
+    buried_in_terrain, canonical_tile, elevation_at, project, project_with, LabelGround,
+    TileProjector,
 };
 pub(in crate::layers::sdf) use line_labels::{line_glyph_boxes, line_glyph_poses, LinePoses};
 

@@ -61,25 +61,46 @@ pub(super) fn repeat_key(
 /// Where the labels of a geometry go when they do not follow a line, as GL JS places them:
 /// at every point, at the first vertex of every line, and at the pole of inaccessibility of
 /// every polygon.
-pub(super) fn anchors(geometry: &Geometry<f64>) -> Vec<Point<f64>> {
+pub(super) fn anchors_with_footprints(
+    geometry: &Geometry<f64>,
+    keep_polygon: bool,
+) -> Vec<(Point<f64>, Option<crate::sdf::PolygonFootprint>)> {
     let polygon = |polygon: &geo_types::Polygon<f64>| {
         let rings: Vec<Vec<[f64; 2]>> = std::iter::once(polygon.exterior())
             .chain(polygon.interiors())
             .map(|ring| ring.coords().map(|c| [c.x, c.y]).collect())
             .collect();
-        super::pole::pole_of_inaccessibility(&rings, POLE_PRECISION).map(|[x, y]| Point::new(x, y))
+        let ([x, y], radius) =
+            super::pole::pole_of_inaccessibility_with_radius(&rings, POLE_PRECISION)?;
+        let footprint = keep_polygon.then(|| {
+            let rings_f32: std::sync::Arc<[Vec<[f32; 2]>]> = rings
+                .into_iter()
+                .map(|ring| {
+                    ring.into_iter()
+                        .map(|[rx, ry]| [rx as f32, ry as f32])
+                        .collect()
+                })
+                .collect();
+            crate::sdf::PolygonFootprint {
+                rings: rings_f32,
+                inscribed_radius: radius.max(0.0) as f32,
+            }
+        });
+        Some((Point::new(x, y), footprint))
     };
     let first = |line: &geo_types::LineString<f64>| {
-        line.0.first().map(|point| Point::new(point.x, point.y))
+        line.0
+            .first()
+            .map(|point| (Point::new(point.x, point.y), None))
     };
     match geometry {
-        Geometry::Point(point) => vec![*point],
-        Geometry::MultiPoint(points) => points.iter().copied().collect(),
+        Geometry::Point(point) => vec![(*point, None)],
+        Geometry::MultiPoint(points) => points.iter().copied().map(|p| (p, None)).collect(),
         Geometry::LineString(line) => first(line).into_iter().collect(),
         Geometry::MultiLineString(lines) => lines.iter().filter_map(first).collect(),
         Geometry::Polygon(shape) => polygon(shape).into_iter().collect(),
         Geometry::MultiPolygon(shapes) => shapes.iter().filter_map(polygon).collect(),
-        other => other.centroid().into_iter().collect(),
+        other => other.centroid().into_iter().map(|p| (p, None)).collect(),
     }
 }
 
@@ -225,6 +246,7 @@ fn push_symbol_feature(
         text_colors: laid.colors,
         fallback: symbol.fallback,
         repeat_key: symbol.repeat_key.clone(),
+        polygon: symbol.polygon.clone(),
         str: text,
         line: symbol
             .line

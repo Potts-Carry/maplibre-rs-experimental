@@ -32,6 +32,8 @@ pub(super) struct CollectedSymbol {
     pub fallback: bool,
     /// Groups line repeats and polygon fragments across tile boundaries.
     pub repeat_key: Option<std::sync::Arc<str>>,
+    /// Source polygon rings retained only when `symbol-fit-polygon` is enabled.
+    pub polygon: Option<crate::sdf::PolygonFootprint>,
 }
 
 /// The `[x, y]` offset a layout property gives one symbol, times `scale`; zero without one.

@@ -23,6 +23,7 @@ mod avoid_edges;
 pub(in crate::layers::sdf::collision_system) mod family;
 mod metadata;
 pub(super) mod slice;
+pub(in crate::layers::sdf::collision_system) mod volume_fit;
 use anchors::{
     beyond_perspective_cutoff_with_clip, label_boxes, local_zoom_visible_from_clip,
     perspective_horizon_fade,
@@ -50,6 +51,7 @@ struct LayerFrame<'a> {
     has_icon_text_fit: bool,
     constant_rules: Option<rules::PlacementRules>,
     visibility_policy: Option<&'a crate::sdf::visibility::SymbolVisibility>,
+    shelf_volumes: Option<&'a volume_fit::ShelfVolumeIndex>,
     repeat_distance: f64,
 }
 
@@ -352,7 +354,18 @@ impl LayerFrame<'_> {
                 &self.uniforms,
                 text_shift,
             );
+        let volume_blocked = self.shelf_volumes.is_some_and(|idx| {
+            idx.blocks_any(
+                layer,
+                self.style_layer_id,
+                feature,
+                self.paint,
+                (zoom, ground),
+                &rectangles,
+            )
+        });
         let (rectangles, glyph_boxes) = if edge_clipped
+            || volume_blocked
             || repeat
                 .as_ref()
                 .is_some_and(|repeat| history.repeat_too_close(repeat, was_visible))

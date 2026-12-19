@@ -61,6 +61,7 @@ fn make_layer(coords: WorldTileCoords, id: &str) -> SymbolLayerData {
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: None,
+        polygon: None,
         str: "401".to_owned(),
         line: None,
     };

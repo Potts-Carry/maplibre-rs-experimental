@@ -446,6 +446,7 @@ mod tests {
             source: Default::default(),
             fallback: false,
             repeat_key: None,
+            polygon: None,
         };
         let block = build_shaped_block(&symbol, &paint, 5.0, &atlas);
         assert!(block.is_some(), "vertical shaped block should build");

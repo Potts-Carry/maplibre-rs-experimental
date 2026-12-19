@@ -57,6 +57,7 @@ fn binary_symbol_wire_roundtrips_and_shares_polylines_and_repeat_keys() {
         text_colors: vec![(0..6, [0.1, 0.2, 0.3, 1.0])],
         fallback: true,
         repeat_key: Some(Arc::clone(&shared_key)),
+        polygon: None,
     };
 
     let input = vec![make_feature(15.0, 0), make_feature(45.0, 18)];

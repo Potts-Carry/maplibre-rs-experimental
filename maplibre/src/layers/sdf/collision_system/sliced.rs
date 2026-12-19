@@ -86,6 +86,7 @@ pub(super) struct ActiveEpoch {
     outcomes: HashMap<String, PinnedOutcome>,
     mirrored: VecDeque<MirroredLayerGroup>,
     pending_uploads: VecDeque<PendingMetadataUpload>,
+    shelf_volumes: Option<super::layer_pass::volume_fit::ShelfVolumeIndex>,
 }
 
 /// Shared frame resources and caches used while stepping a sliced collision epoch.
@@ -119,6 +120,9 @@ impl ActiveEpoch {
         let has_symbols = layers.iter().any(|(_, _, _, in_range)| *in_range);
         let groups = build_epoch_groups(style, layers);
         let gpu_vp = crate::sdf::covering::frame_gpu_view_projection(world, style, view_state);
+        let shelf_volumes = super::layer_pass::volume_fit::ShelfVolumeIndex::build(
+            world, style, view_state, gpu_vp, &projection, &groups,
+        );
 
         Self {
             style_revision: style.revision(),
@@ -139,6 +143,7 @@ impl ActiveEpoch {
             outcomes: HashMap::default(),
             mirrored: VecDeque::new(),
             pending_uploads: VecDeque::new(),
+            shelf_volumes,
         }
     }
 
@@ -286,6 +291,7 @@ impl ActiveEpoch {
                 perspective_density: group.perspective_density,
                 camera_filter: group.camera_filter.as_ref(),
                 promote_id_key: group.promote_id_key.as_deref(),
+                shelf_volumes: self.shelf_volumes.as_ref(),
             },
             SlicePlacementState {
                 boxes: &mut self.boxes,
@@ -467,6 +473,7 @@ impl ActiveEpoch {
             outcomes: HashMap::default(),
             mirrored: VecDeque::new(),
             pending_uploads: pending_uploads.into_iter().collect(),
+            shelf_volumes: None,
         }
     }
 }

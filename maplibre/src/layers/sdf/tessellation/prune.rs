@@ -70,6 +70,7 @@ impl TextTessellator {
         source: SourceFeature,
         props: &Arc<FeatureProperties>,
         (line, repeat_key): (Option<LineContext>, Option<&Arc<str>>),
+        polygon: Option<crate::sdf::PolygonFootprint>,
     ) {
         let ways = line
             .is_none()
@@ -100,6 +101,7 @@ impl TextTessellator {
                     vertical,
                     fallback: index == 1,
                     repeat_key: repeat_key.cloned(),
+                    polygon: polygon.clone(),
                 },
             );
         }
@@ -293,6 +295,7 @@ mod tests {
                 text_colors: Vec::new(),
                 fallback: false,
                 repeat_key: None,
+                polygon: None,
                 str: String::new(),
                 line: None,
             },
@@ -312,6 +315,7 @@ mod tests {
                 text_colors: Vec::new(),
                 fallback: false,
                 repeat_key: None,
+                polygon: None,
                 str: String::new(),
                 line: None,
             },

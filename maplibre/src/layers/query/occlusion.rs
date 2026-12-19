@@ -172,6 +172,7 @@ mod tests {
             text_colors: Vec::new(),
             fallback: false,
             repeat_key: None,
+            polygon: None,
             str: name.to_owned(),
             line: None,
         }

@@ -113,6 +113,7 @@ fn layer(count: usize, atlas: Arc<SymbolAtlas>, text: &str) -> SymbolLayerData {
             text_colors: Vec::new(),
             fallback: false,
             repeat_key: None,
+            polygon: None,
             str: text.into(),
             line: None,
         }],

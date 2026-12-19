@@ -88,6 +88,7 @@ fn worker_wire_roundtrip_preserves_exact_collision_ranges_and_anchor() {
         text_colors: Vec::new(),
         fallback: false,
         repeat_key: Some("Zürich\u{0}shield".into()),
+        polygon: None,
         str: "Zürich".into(),
         line: Some(crate::sdf::LineLabel {
             polyline: [[0.0, 0.0], [500.0, 0.0]].into(),

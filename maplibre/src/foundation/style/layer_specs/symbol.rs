@@ -137,6 +137,7 @@ pub(crate) fn property(name: &str) -> Option<SymbolPropertySpec> {
     }
     Some(match name {
         "symbol-height-offset" => S::Number(SymbolEval::FeatureElevation),
+        "symbol-volume-base" | "symbol-volume-top" => S::Number(SymbolEval::FeatureElevation),
         "text-color" | "text-halo-color" | "icon-color" | "icon-halo-color" => S::Color,
         "text-padding" | "icon-padding" | "symbol-spacing" | "text-max-angle" => S::Number(Zoom),
         "text-field" | "text-anchor" | "icon-anchor" | "text-justify" => S::Text,
@@ -148,7 +149,9 @@ pub(crate) fn property(name: &str) -> Option<SymbolPropertySpec> {
         | "text-optional"
         | "icon-optional" => S::BooleanExpression,
         "text-overlap" | "icon-overlap" => S::Enum(&["never", "always", "cooperative"]),
-        "text-keep-upright" | "icon-keep-upright" | "symbol-avoid-edges" => S::Boolean,
+        "text-keep-upright" | "icon-keep-upright" | "symbol-avoid-edges" | "symbol-fit-polygon" => {
+            S::Boolean
+        }
         "text-offset" | "icon-offset" => S::Pair(Feature),
         "text-font" => S::Font,
         "text-transform" => S::FeatureEnum(&["none", "uppercase", "lowercase"]),
@@ -392,6 +395,16 @@ impl SymbolPaint {
     /// Whether symbols crossing tile boundaries (`[0, 4096]`) are suppressed (`symbol-avoid-edges`).
     pub fn avoid_edges(&self) -> bool {
         shaping::avoid_edges_value(&self.properties)
+    }
+
+    /// Whether polygon labels must stay inside their own shelf volume (`symbol-fit-polygon`).
+    pub fn fit_polygon(&self) -> bool {
+        shaping::fit_polygon_value(&self.properties)
+    }
+
+    /// Evaluates optional `symbol-volume-base` or `symbol-volume-top` in metres at `terrain`.
+    pub(crate) fn volume_bound(&self, key: &str, props: &FeatureProperties, zoom: f64, terrain: f32) -> Option<f32> {
+        shaping::volume_bound_value(self, key, props, zoom, terrain)
     }
 
     /// Plain `text-transform`ed label without legacy `.pbf` presentation-form mapping, or `None`
