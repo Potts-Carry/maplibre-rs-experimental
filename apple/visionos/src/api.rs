@@ -374,6 +374,42 @@ pub unsafe extern "C" fn maplibre_visionos_height(map: *const MaplibreVisionOSMa
     unsafe { map.as_ref() }.map_or(0, |map| map.height)
 }
 
+/// Resizes the offscreen render attachments and logical viewport in-place without discarding
+/// loaded tiles, GPU buffer pools, sprites, chart packs, or the Tokio runtime.
+///
+/// Returns `false` when `map` is null, either dimension is zero, or `pixel_ratio` is not finite
+/// and positive.
+///
+/// # Safety
+///
+/// `map` must come from [`maplibre_visionos_create`] and not have been destroyed, or be null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn maplibre_visionos_resize(
+    map: *mut MaplibreVisionOSMap,
+    width: u32,
+    height: u32,
+    pixel_ratio: f32,
+) -> bool {
+    // SAFETY: the caller upholds the handle contract documented above.
+    let Some(handle) = (unsafe { map.as_mut() }) else {
+        return false;
+    };
+    let Some(size) = maplibre::window::PhysicalSize::new(width, height) else {
+        return false;
+    };
+    let ratio = f64::from(pixel_ratio);
+    if !ratio.is_finite() || ratio <= 0.0 {
+        return false;
+    }
+    let _runtime = handle.runtime.enter();
+    handle.map.set_pixel_ratio(ratio.max(0.25));
+    handle.map.resize(size);
+    handle.width = width;
+    handle.height = height;
+    handle.invalidate_camera_cache();
+    true
+}
+
 /// Replaces the inline GeoJSON document of a named GeoJSON source in-place without recreating
 /// the map or flushing loaded raster/vector/DEM tiles.
 ///

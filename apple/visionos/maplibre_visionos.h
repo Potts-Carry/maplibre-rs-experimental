@@ -47,6 +47,10 @@ MaplibreVisionOSMap *maplibre_visionos_create(const char *style_json, uint32_t w
 void maplibre_visionos_set_opaque_environment(MaplibreVisionOSMap *map, bool opaque);
 /** Set physical-to-logical display pixel ratio (e.g. 2.0 on Retina displays). */
 void maplibre_visionos_set_pixel_ratio(MaplibreVisionOSMap *map, double ratio);
+/** Resize offscreen render attachments and logical viewport in-place without discarding
+ * loaded tiles, GPU buffer pools, sprites, chart packs, or the worker runtime. */
+bool maplibre_visionos_resize(MaplibreVisionOSMap *map, uint32_t width, uint32_t height,
+                              float pixel_ratio);
 /** Explicitly configure the planetary body's mean radius and elevation bounds in metres. */
 void maplibre_visionos_set_body(MaplibreVisionOSMap *map, double radius_meters,
                                 double highest_ground_meters, double lowest_ground_meters);
