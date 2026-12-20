@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DRAPE_BASE_ANCESTOR_ZOOM"],"fn":["plan_drape_base_ancestors"]};
