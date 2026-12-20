@@ -341,93 +341,104 @@
 <a href=#341 id=341 data-nosnippet>341</a>    </span><span class="kw">pub </span>text_offset_y: f32,
 <a href=#342 id=342 data-nosnippet>342</a>}
 <a href=#343 id=343 data-nosnippet>343</a>
-<a href=#344 id=344 data-nosnippet>344</a><span class="doccomment">/// One label of a symbol bucket.
-<a href=#345 id=345 data-nosnippet>345</a></span><span class="kw">pub struct </span>Feature {
-<a href=#346 id=346 data-nosnippet>346</a>    <span class="doccomment">/// Layout bounds for text, RGBA icon and SDF icon, respectively.
-<a href=#347 id=347 data-nosnippet>347</a>    </span><span class="kw">pub </span>parts: [<span class="prelude-ty">Option</span>&lt;placement_geometry::SymbolBounds&gt;; <span class="number">3</span>],
-<a href=#348 id=348 data-nosnippet>348</a>    <span class="doccomment">/// Source identity and placement priority.
-<a href=#349 id=349 data-nosnippet>349</a>    </span><span class="kw">pub </span>data: SymbolFeatureData,
-<a href=#350 id=350 data-nosnippet>350</a>    <span class="doccomment">/// Pixel bounds relative to the anchor at the layout zoom.
-<a href=#351 id=351 data-nosnippet>351</a>    </span><span class="kw">pub </span>bbox: Box2D&lt;f32, TileSpace&gt;,
-<a href=#352 id=352 data-nosnippet>352</a>    <span class="doccomment">/// Positions in the bucket's index buffer that draw the label; empty when the layout does
-<a href=#353 id=353 data-nosnippet>353</a>    /// not attribute quads to labels.
-<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="kw">pub </span>indices: Range&lt;usize&gt;,
-<a href=#355 id=355 data-nosnippet>355</a>    <span class="doccomment">/// Where the label is anchored in tile space.
-<a href=#356 id=356 data-nosnippet>356</a>    </span><span class="kw">pub </span>text_anchor: Point2D&lt;f32, TileSpace&gt;,
-<a href=#357 id=357 data-nosnippet>357</a>    <span class="doccomment">/// The text of the label.
-<a href=#358 id=358 data-nosnippet>358</a>    </span><span class="kw">pub </span>str: String,
-<a href=#359 id=359 data-nosnippet>359</a>    <span class="doccomment">/// The line the label follows, when its glyphs are placed along one.
-<a href=#360 id=360 data-nosnippet>360</a>    </span><span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;LineLabel&gt;,
-<a href=#361 id=361 data-nosnippet>361</a>    <span class="doccomment">/// Shifts of the text, in layout pixels, that the other anchors of `text-variable-anchor`
-<a href=#362 id=362 data-nosnippet>362</a>    /// would give it relative to the laid-out one; empty for a label with a single anchor.
-<a href=#363 id=363 data-nosnippet>363</a>    </span><span class="kw">pub </span>anchor_shifts: Vec&lt;[f32; <span class="number">2</span>]&gt;,
-<a href=#364 id=364 data-nosnippet>364</a>    <span class="doccomment">/// Index range of the glyphs of each justification when the text justifies differently
-<a href=#365 id=365 data-nosnippet>365</a>    /// for its variable anchors; empty when it has one layout.
-<a href=#366 id=366 data-nosnippet>366</a>    </span><span class="kw">pub </span>text_sets: Vec&lt;std::ops::Range&lt;usize&gt;&gt;,
-<a href=#367 id=367 data-nosnippet>367</a>    <span class="doccomment">/// The entry of `text_sets` each variable anchor shows.
-<a href=#368 id=368 data-nosnippet>368</a>    </span><span class="kw">pub </span>anchor_sets: Vec&lt;u8&gt;,
-<a href=#369 id=369 data-nosnippet>369</a>    <span class="doccomment">/// Index ranges of glyphs that a `format` section colours, with the colour.
-<a href=#370 id=370 data-nosnippet>370</a>    </span><span class="kw">pub </span>text_colors: Vec&lt;(std::ops::Range&lt;usize&gt;, [f32; <span class="number">4</span>])&gt;,
-<a href=#371 id=371 data-nosnippet>371</a>    <span class="doccomment">/// Whether the label is the other way of writing the one before it, which shows only when
-<a href=#372 id=372 data-nosnippet>372</a>    /// that one finds no place.
-<a href=#373 id=373 data-nosnippet>373</a>    </span><span class="kw">pub </span>fallback: bool,
-<a href=#374 id=374 data-nosnippet>374</a>    <span class="doccomment">/// Lines group repeats by displayed text and images. Elevated polygon labels with
-<a href=#375 id=375 data-nosnippet>375</a>    /// explicit spacing group by source feature ID. Single placements have no key.
-<a href=#376 id=376 data-nosnippet>376</a>    </span><span class="kw">pub </span>repeat_key: <span class="prelude-ty">Option</span>&lt;std::sync::Arc&lt;str&gt;&gt;,
-<a href=#377 id=377 data-nosnippet>377</a>}
-<a href=#378 id=378 data-nosnippet>378</a>
-<a href=#379 id=379 data-nosnippet>379</a><span class="doccomment">/// Coordinates measured on the canonical tile grid.
-<a href=#380 id=380 data-nosnippet>380</a></span><span class="kw">pub struct </span>TileSpace;
-<a href=#381 id=381 data-nosnippet>381</a>
-<a href=#382 id=382 data-nosnippet>382</a><span class="doccomment">/// Text and icon geometry for one tile/style layer, with its atlas and placement features.
-<a href=#383 id=383 data-nosnippet>383</a></span><span class="kw">pub struct </span>SymbolLayerData {
-<a href=#384 id=384 data-nosnippet>384</a>    <span class="doccomment">/// Shared glyph and sprite atlas for this tile.
-<a href=#385 id=385 data-nosnippet>385</a>    </span><span class="kw">pub </span>atlas: <span class="prelude-ty">Option</span>&lt;std::sync::Arc&lt;assets::SymbolAtlas&gt;&gt;,
-<a href=#386 id=386 data-nosnippet>386</a>    <span class="doccomment">/// Tile-grid coordinates owning the symbol anchors and geometry.
-<a href=#387 id=387 data-nosnippet>387</a>    </span><span class="kw">pub </span>coords: WorldTileCoords,
-<a href=#388 id=388 data-nosnippet>388</a>    <span class="doccomment">/// Layer name inside the vector source, retained for feature queries.
-<a href=#389 id=389 data-nosnippet>389</a>    </span><span class="kw">pub </span>source_layer: String,
-<a href=#390 id=390 data-nosnippet>390</a>    <span class="doccomment">/// Style layer whose layout generated the symbols.
-<a href=#391 id=391 data-nosnippet>391</a>    </span><span class="kw">pub </span>style_layer_id: String,
-<a href=#392 id=392 data-nosnippet>392</a>    <span class="doccomment">/// Symbol quads and indices with an unpadded draw-index count.
-<a href=#393 id=393 data-nosnippet>393</a>    </span><span class="kw">pub </span>buffer: OverAlignedVertexBuffer&lt;ShaderSymbolVertex, IndexDataType&gt;,
-<a href=#394 id=394 data-nosnippet>394</a>    <span class="doccomment">/// Labels with collision bounds and ranges into this bucket's index buffer.
-<a href=#395 id=395 data-nosnippet>395</a>    </span><span class="kw">pub </span>features: Vec&lt;Feature&gt;,
-<a href=#396 id=396 data-nosnippet>396</a>}
-<a href=#397 id=397 data-nosnippet>397</a>
-<a href=#398 id=398 data-nosnippet>398</a><span class="doccomment">/// Symbol buckets retained on a tile while asset loading and GPU placement proceed.
-<a href=#399 id=399 data-nosnippet>399</a></span><span class="attr">#[derive(Default)]
-<a href=#400 id=400 data-nosnippet>400</a></span><span class="kw">pub struct </span>SymbolLayersDataComponent {
-<a href=#401 id=401 data-nosnippet>401</a>    <span class="doccomment">/// Keeps the worker in the request budget while its visible base geometry is ready.
-<a href=#402 id=402 data-nosnippet>402</a>    </span><span class="kw">pub </span>pending_assets: bool,
-<a href=#403 id=403 data-nosnippet>403</a>    <span class="doccomment">/// Worker-produced buckets available for atlas upload and collision placement.
-<a href=#404 id=404 data-nosnippet>404</a>    </span><span class="kw">pub </span>layers: Vec&lt;SymbolLayerData&gt;,
-<a href=#405 id=405 data-nosnippet>405</a>    <span class="doccomment">/// Cached `(style.revision(), symbol_pool.eviction_generation())` when all layers uploaded cleanly.
-<a href=#406 id=406 data-nosnippet>406</a>    </span><span class="kw">pub </span>uploaded_stamp: <span class="prelude-ty">Option</span>&lt;(u64, u64)&gt;,
-<a href=#407 id=407 data-nosnippet>407</a>    <span class="doccomment">/// Quantized view zoom (`(zoom * 32.0).round() as i32`) last applied to symbol atlas uniforms.
-<a href=#408 id=408 data-nosnippet>408</a>    </span><span class="kw">pub </span>atlas_zoom_q32: <span class="prelude-ty">Option</span>&lt;i32&gt;,
-<a href=#409 id=409 data-nosnippet>409</a>}
-<a href=#410 id=410 data-nosnippet>410</a>
-<a href=#411 id=411 data-nosnippet>411</a><span class="kw">impl </span>TileComponent <span class="kw">for </span>SymbolLayersDataComponent {}
-<a href=#412 id=412 data-nosnippet>412</a>
-<a href=#413 id=413 data-nosnippet>413</a><span class="doccomment">/// Whether symbol upload or atlas settling is still pending for the current frame.
-<a href=#414 id=414 data-nosnippet>414</a></span><span class="attr">#[derive(Default)]
-<a href=#415 id=415 data-nosnippet>415</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>SdfUploadPending(<span class="kw">pub </span>bool);
-<a href=#416 id=416 data-nosnippet>416</a>
-<a href=#417 id=417 data-nosnippet>417</a><span class="doccomment">/// Staged symbol buckets awaiting GPU upload before replacing committed symbol layers on a tile.
-<a href=#418 id=418 data-nosnippet>418</a></span><span class="attr">#[derive(Default)]
-<a href=#419 id=419 data-nosnippet>419</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>SymbolLayerReplacements {
-<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">pub </span>symbols: Vec&lt;SymbolLayerData&gt;,
-<a href=#421 id=421 data-nosnippet>421</a>    <span class="kw">pub </span>keep_symbols: bool,
-<a href=#422 id=422 data-nosnippet>422</a>    <span class="kw">pub </span>revision: u64,
-<a href=#423 id=423 data-nosnippet>423</a>    <span class="doccomment">/// Symbol style layers the request in flight was asked to build; those omitted when it
-<a href=#424 id=424 data-nosnippet>424</a>    /// finishes are dropped without disturbing other sources' symbols.
-<a href=#425 id=425 data-nosnippet>425</a>    </span><span class="kw">pub </span>requested: std::sync::Arc&lt;[String]&gt;,
-<a href=#426 id=426 data-nosnippet>426</a>    <span class="doccomment">/// Which of [`requested`](Self::requested) the request has delivered so far.
-<a href=#427 id=427 data-nosnippet>427</a>    </span><span class="kw">pub </span>delivered: Vec&lt;String&gt;,
-<a href=#428 id=428 data-nosnippet>428</a>}
-<a href=#429 id=429 data-nosnippet>429</a>
-<a href=#430 id=430 data-nosnippet>430</a><span class="kw">impl </span>TileComponent <span class="kw">for </span>SymbolLayerReplacements {}
-<a href=#431 id=431 data-nosnippet>431</a>
-<a href=#432 id=432 data-nosnippet>432</a><span class="kw">pub mod </span>query;
+<a href=#344 id=344 data-nosnippet>344</a><span class="doccomment">/// Tile-space polygon footprint kept for `symbol-fit-polygon` volume containment and occlusion.
+<a href=#345 id=345 data-nosnippet>345</a></span><span class="attr">#[derive(Clone, Debug)]
+<a href=#346 id=346 data-nosnippet>346</a></span><span class="kw">pub struct </span>PolygonFootprint {
+<a href=#347 id=347 data-nosnippet>347</a>    <span class="doccomment">/// Exterior ring first, followed by any interior holes, in canonical tile coordinates.
+<a href=#348 id=348 data-nosnippet>348</a>    </span><span class="kw">pub </span>rings: std::sync::Arc&lt;[Vec&lt;[f32; <span class="number">2</span>]&gt;]&gt;,
+<a href=#349 id=349 data-nosnippet>349</a>    <span class="doccomment">/// Approximate inscribed radius around the pole of inaccessibility, in tile units.
+<a href=#350 id=350 data-nosnippet>350</a>    </span><span class="kw">pub </span>inscribed_radius: f32,
+<a href=#351 id=351 data-nosnippet>351</a>}
+<a href=#352 id=352 data-nosnippet>352</a>
+<a href=#353 id=353 data-nosnippet>353</a><span class="doccomment">/// One label of a symbol bucket.
+<a href=#354 id=354 data-nosnippet>354</a></span><span class="kw">pub struct </span>Feature {
+<a href=#355 id=355 data-nosnippet>355</a>    <span class="doccomment">/// Layout bounds for text, RGBA icon and SDF icon, respectively.
+<a href=#356 id=356 data-nosnippet>356</a>    </span><span class="kw">pub </span>parts: [<span class="prelude-ty">Option</span>&lt;placement_geometry::SymbolBounds&gt;; <span class="number">3</span>],
+<a href=#357 id=357 data-nosnippet>357</a>    <span class="doccomment">/// Source identity and placement priority.
+<a href=#358 id=358 data-nosnippet>358</a>    </span><span class="kw">pub </span>data: SymbolFeatureData,
+<a href=#359 id=359 data-nosnippet>359</a>    <span class="doccomment">/// Pixel bounds relative to the anchor at the layout zoom.
+<a href=#360 id=360 data-nosnippet>360</a>    </span><span class="kw">pub </span>bbox: Box2D&lt;f32, TileSpace&gt;,
+<a href=#361 id=361 data-nosnippet>361</a>    <span class="doccomment">/// Positions in the bucket's index buffer that draw the label; empty when the layout does
+<a href=#362 id=362 data-nosnippet>362</a>    /// not attribute quads to labels.
+<a href=#363 id=363 data-nosnippet>363</a>    </span><span class="kw">pub </span>indices: Range&lt;usize&gt;,
+<a href=#364 id=364 data-nosnippet>364</a>    <span class="doccomment">/// Where the label is anchored in tile space.
+<a href=#365 id=365 data-nosnippet>365</a>    </span><span class="kw">pub </span>text_anchor: Point2D&lt;f32, TileSpace&gt;,
+<a href=#366 id=366 data-nosnippet>366</a>    <span class="doccomment">/// The text of the label.
+<a href=#367 id=367 data-nosnippet>367</a>    </span><span class="kw">pub </span>str: String,
+<a href=#368 id=368 data-nosnippet>368</a>    <span class="doccomment">/// The line the label follows, when its glyphs are placed along one.
+<a href=#369 id=369 data-nosnippet>369</a>    </span><span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;LineLabel&gt;,
+<a href=#370 id=370 data-nosnippet>370</a>    <span class="doccomment">/// Shifts of the text, in layout pixels, that the other anchors of `text-variable-anchor`
+<a href=#371 id=371 data-nosnippet>371</a>    /// would give it relative to the laid-out one; empty for a label with a single anchor.
+<a href=#372 id=372 data-nosnippet>372</a>    </span><span class="kw">pub </span>anchor_shifts: Vec&lt;[f32; <span class="number">2</span>]&gt;,
+<a href=#373 id=373 data-nosnippet>373</a>    <span class="doccomment">/// Index range of the glyphs of each justification when the text justifies differently
+<a href=#374 id=374 data-nosnippet>374</a>    /// for its variable anchors; empty when it has one layout.
+<a href=#375 id=375 data-nosnippet>375</a>    </span><span class="kw">pub </span>text_sets: Vec&lt;std::ops::Range&lt;usize&gt;&gt;,
+<a href=#376 id=376 data-nosnippet>376</a>    <span class="doccomment">/// The entry of `text_sets` each variable anchor shows.
+<a href=#377 id=377 data-nosnippet>377</a>    </span><span class="kw">pub </span>anchor_sets: Vec&lt;u8&gt;,
+<a href=#378 id=378 data-nosnippet>378</a>    <span class="doccomment">/// Index ranges of glyphs that a `format` section colours, with the colour.
+<a href=#379 id=379 data-nosnippet>379</a>    </span><span class="kw">pub </span>text_colors: Vec&lt;(std::ops::Range&lt;usize&gt;, [f32; <span class="number">4</span>])&gt;,
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="doccomment">/// Whether the label is the other way of writing the one before it, which shows only when
+<a href=#381 id=381 data-nosnippet>381</a>    /// that one finds no place.
+<a href=#382 id=382 data-nosnippet>382</a>    </span><span class="kw">pub </span>fallback: bool,
+<a href=#383 id=383 data-nosnippet>383</a>    <span class="doccomment">/// Lines group repeats by displayed text and images. Elevated polygon labels with
+<a href=#384 id=384 data-nosnippet>384</a>    /// explicit spacing group by source feature ID. Single placements have no key.
+<a href=#385 id=385 data-nosnippet>385</a>    </span><span class="kw">pub </span>repeat_key: <span class="prelude-ty">Option</span>&lt;std::sync::Arc&lt;str&gt;&gt;,
+<a href=#386 id=386 data-nosnippet>386</a>    <span class="doccomment">/// Source polygon rings retained only when `symbol-fit-polygon` is enabled on the layer.
+<a href=#387 id=387 data-nosnippet>387</a>    </span><span class="kw">pub </span>polygon: <span class="prelude-ty">Option</span>&lt;PolygonFootprint&gt;,
+<a href=#388 id=388 data-nosnippet>388</a>}
+<a href=#389 id=389 data-nosnippet>389</a>
+<a href=#390 id=390 data-nosnippet>390</a><span class="doccomment">/// Coordinates measured on the canonical tile grid.
+<a href=#391 id=391 data-nosnippet>391</a></span><span class="kw">pub struct </span>TileSpace;
+<a href=#392 id=392 data-nosnippet>392</a>
+<a href=#393 id=393 data-nosnippet>393</a><span class="doccomment">/// Text and icon geometry for one tile/style layer, with its atlas and placement features.
+<a href=#394 id=394 data-nosnippet>394</a></span><span class="kw">pub struct </span>SymbolLayerData {
+<a href=#395 id=395 data-nosnippet>395</a>    <span class="doccomment">/// Shared glyph and sprite atlas for this tile.
+<a href=#396 id=396 data-nosnippet>396</a>    </span><span class="kw">pub </span>atlas: <span class="prelude-ty">Option</span>&lt;std::sync::Arc&lt;assets::SymbolAtlas&gt;&gt;,
+<a href=#397 id=397 data-nosnippet>397</a>    <span class="doccomment">/// Tile-grid coordinates owning the symbol anchors and geometry.
+<a href=#398 id=398 data-nosnippet>398</a>    </span><span class="kw">pub </span>coords: WorldTileCoords,
+<a href=#399 id=399 data-nosnippet>399</a>    <span class="doccomment">/// Layer name inside the vector source, retained for feature queries.
+<a href=#400 id=400 data-nosnippet>400</a>    </span><span class="kw">pub </span>source_layer: String,
+<a href=#401 id=401 data-nosnippet>401</a>    <span class="doccomment">/// Style layer whose layout generated the symbols.
+<a href=#402 id=402 data-nosnippet>402</a>    </span><span class="kw">pub </span>style_layer_id: String,
+<a href=#403 id=403 data-nosnippet>403</a>    <span class="doccomment">/// Symbol quads and indices with an unpadded draw-index count.
+<a href=#404 id=404 data-nosnippet>404</a>    </span><span class="kw">pub </span>buffer: OverAlignedVertexBuffer&lt;ShaderSymbolVertex, IndexDataType&gt;,
+<a href=#405 id=405 data-nosnippet>405</a>    <span class="doccomment">/// Labels with collision bounds and ranges into this bucket's index buffer.
+<a href=#406 id=406 data-nosnippet>406</a>    </span><span class="kw">pub </span>features: Vec&lt;Feature&gt;,
+<a href=#407 id=407 data-nosnippet>407</a>}
+<a href=#408 id=408 data-nosnippet>408</a>
+<a href=#409 id=409 data-nosnippet>409</a><span class="doccomment">/// Symbol buckets retained on a tile while asset loading and GPU placement proceed.
+<a href=#410 id=410 data-nosnippet>410</a></span><span class="attr">#[derive(Default)]
+<a href=#411 id=411 data-nosnippet>411</a></span><span class="kw">pub struct </span>SymbolLayersDataComponent {
+<a href=#412 id=412 data-nosnippet>412</a>    <span class="doccomment">/// Keeps the worker in the request budget while its visible base geometry is ready.
+<a href=#413 id=413 data-nosnippet>413</a>    </span><span class="kw">pub </span>pending_assets: bool,
+<a href=#414 id=414 data-nosnippet>414</a>    <span class="doccomment">/// Worker-produced buckets available for atlas upload and collision placement.
+<a href=#415 id=415 data-nosnippet>415</a>    </span><span class="kw">pub </span>layers: Vec&lt;SymbolLayerData&gt;,
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="doccomment">/// Cached `(style.revision(), symbol_pool.eviction_generation())` when all layers uploaded cleanly.
+<a href=#417 id=417 data-nosnippet>417</a>    </span><span class="kw">pub </span>uploaded_stamp: <span class="prelude-ty">Option</span>&lt;(u64, u64)&gt;,
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="doccomment">/// Quantized view zoom (`(zoom * 32.0).round() as i32`) last applied to symbol atlas uniforms.
+<a href=#419 id=419 data-nosnippet>419</a>    </span><span class="kw">pub </span>atlas_zoom_q32: <span class="prelude-ty">Option</span>&lt;i32&gt;,
+<a href=#420 id=420 data-nosnippet>420</a>}
+<a href=#421 id=421 data-nosnippet>421</a>
+<a href=#422 id=422 data-nosnippet>422</a><span class="kw">impl </span>TileComponent <span class="kw">for </span>SymbolLayersDataComponent {}
+<a href=#423 id=423 data-nosnippet>423</a>
+<a href=#424 id=424 data-nosnippet>424</a><span class="doccomment">/// Whether symbol upload or atlas settling is still pending for the current frame.
+<a href=#425 id=425 data-nosnippet>425</a></span><span class="attr">#[derive(Default)]
+<a href=#426 id=426 data-nosnippet>426</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>SdfUploadPending(<span class="kw">pub </span>bool);
+<a href=#427 id=427 data-nosnippet>427</a>
+<a href=#428 id=428 data-nosnippet>428</a><span class="doccomment">/// Staged symbol buckets awaiting GPU upload before replacing committed symbol layers on a tile.
+<a href=#429 id=429 data-nosnippet>429</a></span><span class="attr">#[derive(Default)]
+<a href=#430 id=430 data-nosnippet>430</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>SymbolLayerReplacements {
+<a href=#431 id=431 data-nosnippet>431</a>    <span class="kw">pub </span>symbols: Vec&lt;SymbolLayerData&gt;,
+<a href=#432 id=432 data-nosnippet>432</a>    <span class="kw">pub </span>keep_symbols: bool,
+<a href=#433 id=433 data-nosnippet>433</a>    <span class="kw">pub </span>revision: u64,
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="doccomment">/// Symbol style layers the request in flight was asked to build; those omitted when it
+<a href=#435 id=435 data-nosnippet>435</a>    /// finishes are dropped without disturbing other sources' symbols.
+<a href=#436 id=436 data-nosnippet>436</a>    </span><span class="kw">pub </span>requested: std::sync::Arc&lt;[String]&gt;,
+<a href=#437 id=437 data-nosnippet>437</a>    <span class="doccomment">/// Which of [`requested`](Self::requested) the request has delivered so far.
+<a href=#438 id=438 data-nosnippet>438</a>    </span><span class="kw">pub </span>delivered: Vec&lt;String&gt;,
+<a href=#439 id=439 data-nosnippet>439</a>}
+<a href=#440 id=440 data-nosnippet>440</a>
+<a href=#441 id=441 data-nosnippet>441</a><span class="kw">impl </span>TileComponent <span class="kw">for </span>SymbolLayerReplacements {}
+<a href=#442 id=442 data-nosnippet>442</a>
+<a href=#443 id=443 data-nosnippet>443</a><span class="kw">pub mod </span>query;
 </code></pre></div></section></main></body></html>

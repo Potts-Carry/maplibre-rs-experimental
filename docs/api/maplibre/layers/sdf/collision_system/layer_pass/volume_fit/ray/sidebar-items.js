@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["LocalFrame"],"fn":["globe_reference_unit","point_in_rings","ray_hits_prism","rings_signed_area_abs"]};

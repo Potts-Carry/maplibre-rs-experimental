@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["empty_metadata"],"mod":["anchors","avoid_edges","family","metadata","slice"],"struct":["FeaturePlacement","LayerFrame"],"type":["CollisionInputs","PlacementFeatureContext","ResolvedCollision"]};
+window.SIDEBAR_ITEMS = {"fn":["empty_metadata"],"mod":["anchors","avoid_edges","family","metadata","slice","volume_fit"],"struct":["FeaturePlacement","LayerFrame"],"type":["CollisionInputs","PlacementFeatureContext","ResolvedCollision"]};

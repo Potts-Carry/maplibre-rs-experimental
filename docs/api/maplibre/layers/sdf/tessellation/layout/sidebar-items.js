@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["POLE_PRECISION"],"fn":["anchors","append","bounds","measure_symbol_parts","polygon_repeat_key","push_symbol_feature","repeat_key"],"mod":["avoid_edges","icon"],"type":["SymbolFeatureGeometry"]};
+window.SIDEBAR_ITEMS = {"constant":["POLE_PRECISION"],"fn":["anchors_with_footprints","append","bounds","measure_symbol_parts","polygon_repeat_key","push_symbol_feature","repeat_key"],"mod":["avoid_edges","icon"],"type":["SymbolFeatureGeometry"]};

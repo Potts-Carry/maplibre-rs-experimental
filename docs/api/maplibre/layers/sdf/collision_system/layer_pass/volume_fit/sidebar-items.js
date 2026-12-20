@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEPTH_BIAS_M","LABEL_PAD_PX","OBLIQUE_PITCH_DEG"],"fn":["build_prism","collect_layer_prisms","compute_shelf_id","feature_volume_bounds","rects_overlap","sample_points","symbol_layer","symbol_paint"],"mod":["ray"],"struct":["ShelfPrism","ShelfVolumeIndex"]};
