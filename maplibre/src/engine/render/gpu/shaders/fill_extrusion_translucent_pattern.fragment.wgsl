@@ -10,6 +10,9 @@ struct TranslucentPatternUniforms {
     flags: vec4<f32>,
     metrics: vec4<f32>,
     view: vec4<f32>,
+    barrier_origin: vec4<f32>,
+    barrier_vel: vec4<f32>,
+    barrier_env: vec4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> tpat: TranslucentPatternUniforms;
@@ -144,6 +147,51 @@ fn shade_face_pattern(
     return vec4<f32>(tint * alpha, alpha);
 }
 
+fn apply_soft_barrier_highlight(
+    color: vec4<f32>,
+    rel_enu: vec3<f32>,
+    face_normal: vec3<f32>,
+) -> vec4<f32> {
+    if tpat.barrier_vel.w <= 0.5 {
+        return color;
+    }
+    let stop_h = tpat.barrier_env.x;
+    let warn_h = max(tpat.barrier_env.y, stop_h + 1.0);
+    let stop_v = tpat.barrier_env.z;
+    let warn_v = max(tpat.barrier_env.w, stop_v + 1.0);
+    let vel = tpat.barrier_vel.xyz;
+    let d_h = length(rel_enu.xy);
+    let d_v = abs(rel_enu.z);
+    var u = 0.0;
+    if abs(face_normal.z) < 0.5 {
+        let v_band = 1.0 - smoothstep(0.0, warn_v, d_v);
+        let speed_h = length(vel.xy);
+        let closing = select(
+            0.55,
+            0.45 + 0.55 * clamp(dot(vel.xy / max(speed_h, 0.001), rel_enu.xy / max(d_h, 0.001)), 0.0, 1.0),
+            speed_h > 1.0 && d_h > 1.0,
+        );
+        u = (1.0 - smoothstep(0.0, warn_h - stop_h, max(d_h - stop_h, 0.0))) * v_band * closing;
+    } else {
+        let h_band = 1.0 - smoothstep(0.0, warn_h, d_h);
+        let sign_v = select(-1.0, 1.0, rel_enu.z >= 0.0);
+        let closing = select(
+            0.55,
+            0.45 + 0.55 * clamp(sign_v * vel.z / max(abs(vel.z), 1.0), 0.0, 1.0),
+            abs(vel.z) > 0.5,
+        );
+        u = (1.0 - smoothstep(0.0, warn_v - stop_v, max(d_v - stop_v, 0.0))) * h_band * closing;
+    }
+    if u <= 0.001 {
+        return color;
+    }
+    let base_rgb = color.rgb / max(color.a, 0.0001);
+    let max_alpha = max(select(tpat.wall_style.w, tpat.floor_style.w, abs(face_normal.z) >= 0.5), 0.52);
+    let out_alpha = mix(color.a, min(max_alpha + 0.34, 0.86), u);
+    let out_rgb = mix(base_rgb, vec3<f32>(1.0, 0.68, 0.16), u * 0.65);
+    return vec4<f32>(out_rgb * out_alpha, out_alpha);
+}
+
 @fragment
 fn main(
     @location(0) v_color: vec4<f32>,
@@ -151,6 +199,8 @@ fn main(
     @location(2) v_shell: vec3<f32>,
     @location(3) @interpolate(flat) v_lod_scale: f32,
     @location(4) horizon_distance: f32,
+    @location(5) v_rel_enu: vec3<f32>,
+    @location(6) @interpolate(flat) v_face_normal: vec3<f32>,
 ) -> Output {
     // Evaluate derivatives before diverging on face kind.
     let pixel = max(fwidth(v_shell.xy), vec2<f32>(0.00001));
@@ -168,6 +218,7 @@ fn main(
     } else if v_shell.z >= 4.5 {
         out_color = lit * 0.22;
     }
+    out_color = apply_soft_barrier_highlight(out_color, v_rel_enu, v_face_normal);
     if horizon_distance < 0.0 {
         discard;
     }

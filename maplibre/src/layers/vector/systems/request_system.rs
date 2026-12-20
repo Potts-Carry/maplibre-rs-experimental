@@ -20,7 +20,7 @@ use crate::{
 };
 
 mod dispatch;
-mod fallback;
+pub(super) mod fallback;
 mod group_tile;
 mod limiter;
 mod memo;
@@ -257,6 +257,11 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
             } else {
                 Vec::new()
             };
+            let drape_ancestors = if draped {
+                fallback::draped::plan_drape_base_ancestors(world, &drapes)
+            } else {
+                Vec::new()
+            };
             let mut deferred = false;
             let mut deferred_overscaled = false;
             let mut issued_any = false;
@@ -264,6 +269,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
             let mut frame_style = FrameStyle::new(style);
             for coords in overview
                 .into_iter()
+                .chain(drape_ancestors)
                 .chain(drapes.iter().copied())
                 .chain(coarse_fallbacks)
                 .chain(view_tiles.iter().copied().filter(|_| needs_view_tiles))

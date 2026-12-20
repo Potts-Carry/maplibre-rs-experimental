@@ -15,6 +15,8 @@ struct TranslucentPatternVertexOutput {
     @location(1) v_ao: vec3<f32>,
     @location(3) @interpolate(flat) v_lod_scale: f32,
     @location(4) horizon_distance: f32,
+    @location(5) v_rel_enu: vec3<f32>,
+    @location(6) @interpolate(flat) v_face_normal: vec3<f32>,
     @builtin(position) @invariant position: vec4<f32>,
 };
 
@@ -262,6 +264,9 @@ struct TranslucentPatternUniforms {
     flags: vec4<f32>,
     metrics: vec4<f32>,
     view: vec4<f32>,
+    barrier_origin: vec4<f32>,
+    barrier_vel: vec4<f32>,
+    barrier_env: vec4<f32>,
 };
 
 // Only the patterned translucent pipelines bind `@group(1)` with these uniforms.
@@ -489,12 +494,25 @@ fn shade_translucent_pattern_extrusion(
     let v_color = shade_extrusion_color(
         elev, normal, color, light_color, paint, light_position, translucent_shell,
     );
+    let vert_merc = tile_mercator_coords.xy + (position + layer_translate) * tile_mercator_coords.zw;
+    let mpm = tpat.barrier_origin.w;
+    let rel_enu = select(
+        vec3<f32>(0.0),
+        vec3<f32>(
+            (vert_merc.x - tpat.barrier_origin.x) * mpm,
+            (tpat.barrier_origin.y - vert_merc.y) * mpm,
+            elev.z - tpat.barrier_origin.z,
+        ),
+        tpat.barrier_vel.w > 0.5 && mpm > 0.0,
+    );
     return TranslucentPatternVertexOutput(
         translucent_pattern_shell_coords(translucent_shell, elev, normal, position, tile_mercator_coords),
         v_color,
         compute_extrusion_ao(elev, ao_params),
         translucent_pattern_lod_scale(translucent_shell, elev),
         projected.horizon_distance,
+        rel_enu,
+        normal,
         projected.clip_position,
     );
 }
@@ -592,12 +610,25 @@ fn shade_compact_translucent_pattern(
     let v_color = shade_extrusion_color(
         elev, normal, color, light_color, paint, light_position, translucent_shell,
     );
+    let vert_merc = tile_mercator_coords.xy + (position + layer_translate) * tile_mercator_coords.zw;
+    let mpm = tpat.barrier_origin.w;
+    let rel_enu = select(
+        vec3<f32>(0.0),
+        vec3<f32>(
+            (vert_merc.x - tpat.barrier_origin.x) * mpm,
+            (tpat.barrier_origin.y - vert_merc.y) * mpm,
+            elev.z - tpat.barrier_origin.z,
+        ),
+        tpat.barrier_vel.w > 0.5 && mpm > 0.0,
+    );
     return TranslucentPatternVertexOutput(
         translucent_pattern_shell_coords(translucent_shell, elev, normal, position, tile_mercator_coords),
         v_color,
         compute_extrusion_ao(elev, ao_params),
         translucent_pattern_lod_scale(translucent_shell, elev),
         projected.horizon_distance,
+        rel_enu,
+        normal,
         projected.clip_position,
     );
 }

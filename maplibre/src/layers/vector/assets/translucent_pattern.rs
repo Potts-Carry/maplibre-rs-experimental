@@ -270,7 +270,8 @@ impl TranslucentPatternResources {
             self.ensure_image_texture(device, queue, wall_name, style, active_fps);
         let floor_fp = floor_fp_opt.unwrap_or(0);
         let wall_fp = wall_fp_opt.unwrap_or(0);
-        let uniforms = TranslucentPatternUniforms::from_paint(paint, floor_img, wall_img, view);
+        let uniforms =
+            TranslucentPatternUniforms::from_paint(paint, floor_img, wall_img, view, style);
 
         if let Some(entry) = self.entries.get_mut(&layer_id)
             && entry.floor_fp == floor_fp
