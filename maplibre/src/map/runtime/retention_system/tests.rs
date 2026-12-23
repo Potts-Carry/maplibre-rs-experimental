@@ -6,6 +6,7 @@ use super::{evict_beyond, evict_stale_tiles, CacheBudget, MIN_CACHE_TILES};
 
 mod before_upload;
 mod bytes_cache;
+mod missing_raster;
 mod terrain;
 mod zoom_fallback;
 

@@ -294,6 +294,16 @@ fn tile_has_raster_data(tiles: &Tiles, source: &RasterSourceId, coords: WorldTil
             .is_some_and(|c| c.contains(source))
 }
 
+fn tile_raster_missing(tiles: &Tiles, source: &RasterSourceId, coords: WorldTileCoords) -> bool {
+    #[cfg(feature = "raster")]
+    let missing = tiles
+        .query::<&crate::raster::RasterLayersDataComponent>(coords)
+        .is_some_and(|c| c.source_is_missing(source));
+    #[cfg(not(feature = "raster"))]
+    let missing = false;
+    missing
+}
+
 fn tile_raster_settled(tiles: &Tiles, source: &RasterSourceId, coords: WorldTileCoords) -> bool {
     #[cfg(feature = "raster")]
     let settled = tiles
@@ -346,7 +356,10 @@ fn retain_raster_fallback_ancestors(
         if !visited.insert(parent) {
             break;
         }
-        if !is_settled(tiles, parent) {
+        // The request pass finds a stand-in by walking up through the ancestors whose source
+        // has said they are missing. It asks again for one whose answer was dropped, so a
+        // still view would drop and ask without end.
+        if !is_settled(tiles, parent) || tile_raster_missing(tiles, source, parent) {
             in_use.insert(parent);
         }
         current = parent;
