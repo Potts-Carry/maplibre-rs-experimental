@@ -35,7 +35,9 @@ use crate::{
 };
 
 mod assets;
+mod availability;
 pub(crate) use assets::{content, extrusion_elevation, line_dash, pattern, translucent_pattern};
+pub(crate) use availability::{DeepestVectorZoom, VectorTilesDone};
 pub mod feature_paint;
 pub use resource::{
     AllocationError, BackingBufferType, BufferPool, IndexEntry, LayerGeometryUpload, RingIndex,
@@ -224,53 +226,6 @@ pub struct VectorPlugin<T>(PhantomData<T>);
 impl<T: VectorTransferables> Default for VectorPlugin<T> {
     fn default() -> Self {
         Self(Default::default())
-    }
-}
-
-/// A vector tile counts as available once the worker has finished it; the frame's own tiles
-/// and their stand-ins are chosen from these, and uploaded from there.
-#[derive(Default)]
-pub(crate) struct VectorTilesDone;
-
-impl HasTile for VectorTilesDone {
-    fn has_tile(&self, coords: WorldTileCoords, world: &World) -> bool {
-        world
-            .tiles
-            .query::<&VectorLayerBucketComponent>(coords)
-            .is_some_and(|buckets| buckets.done && !buckets.failed)
-            && !content::has_evicted_cpu_released_vector_layers(coords, world)
-            && !crate::mesh::has_evicted_released_mesh_layers(coords, world)
-    }
-
-    fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
-        world
-            .tiles
-            .query::<&VectorLayerBucketComponent>(coords)
-            .is_some_and(|buckets| !buckets.done)
-    }
-
-    fn nearest_ancestor_candidate(
-        &self,
-        coords: WorldTileCoords,
-        world: &World,
-    ) -> Option<WorldTileCoords> {
-        world
-            .tiles
-            .pyramid_of::<VectorLayerBucketComponent>()
-            .nearest_ancestor(coords)
-            .map(|(ancestor, _)| ancestor)
-    }
-
-    fn has_descendant_candidates(
-        &self,
-        coords: WorldTileCoords,
-        max_depth: usize,
-        world: &World,
-    ) -> bool {
-        world
-            .tiles
-            .pyramid_of::<VectorLayerBucketComponent>()
-            .has_descendants(coords, max_depth)
     }
 }
 
