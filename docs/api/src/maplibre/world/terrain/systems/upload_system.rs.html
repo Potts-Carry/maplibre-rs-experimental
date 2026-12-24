@@ -148,7 +148,7 @@
 <a href=#148 id=148 data-nosnippet>148</a>            last_key: <span class="prelude-val">Some</span>(key),
 <a href=#149 id=149 data-nosnippet>149</a>            last_deferred: <span class="bool-val">true</span>,
 <a href=#150 id=150 data-nosnippet>150</a>        });
-<a href=#151 id=151 data-nosnippet>151</a>        <span class="kw">crate</span>::render::frame_signals::keep_animating(world);
+<a href=#151 id=151 data-nosnippet>151</a>        <span class="kw">crate</span>::render::frame_signals::defer_uploads(world);
 <a href=#152 id=152 data-nosnippet>152</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(());
 <a href=#153 id=153 data-nosnippet>153</a>    }
 <a href=#154 id=154 data-nosnippet>154</a>    <span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
@@ -214,7 +214,7 @@
 <a href=#214 id=214 data-nosnippet>214</a>        last_deferred: deferred,
 <a href=#215 id=215 data-nosnippet>215</a>    });
 <a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">if </span>deferred {
-<a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">crate</span>::render::frame_signals::keep_animating(world);
+<a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">crate</span>::render::frame_signals::defer_uploads(world);
 <a href=#218 id=218 data-nosnippet>218</a>    }
 <a href=#219 id=219 data-nosnippet>219</a>    <span class="prelude-val">Ok</span>(())
 <a href=#220 id=220 data-nosnippet>220</a>}

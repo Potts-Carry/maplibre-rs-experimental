@@ -3,15 +3,15 @@
 <a href=#3 id=3 data-nosnippet>3</a>//!
 <a href=#4 id=4 data-nosnippet>4</a>//! The map is dirty after data arrives or the style changes, stays animating while labels fade
 <a href=#5 id=5 data-nosnippet>5</a>//! or terrain drapes wait for their redraw budget, needs a frame while tile requests are in
-<a href=#6 id=6 data-nosnippet>6</a>//! flight, and needs one after the camera moves. A frame's statistics are gathered as its stages
-<a href=#7 id=7 data-nosnippet>7</a>//! run and closed at the end of the schedule.
+<a href=#6 id=6 data-nosnippet>6</a>//! flight or loaded tiles wait for their upload, and needs one after the camera moves. A frame's
+<a href=#7 id=7 data-nosnippet>7</a>//! statistics are gathered as its stages run and closed at the end of the schedule.
 <a href=#8 id=8 data-nosnippet>8</a>
 <a href=#9 id=9 data-nosnippet>9</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span><span class="kw">crate</span>::io::frame_signals::{
-<a href=#10 id=10 data-nosnippet>10</a>    count_drape_redraws, eye_index, host_frame_in_progress, keep_animating, mark_dirty,
-<a href=#11 id=11 data-nosnippet>11</a>    resource_ready, signals, FrameSignals,
+<a href=#10 id=10 data-nosnippet>10</a>    count_drape_redraws, defer_uploads, eye_index, host_frame_in_progress, keep_animating,
+<a href=#11 id=11 data-nosnippet>11</a>    mark_dirty, resource_ready, signals, FrameSignals,
 <a href=#12 id=12 data-nosnippet>12</a>};
 <a href=#13 id=13 data-nosnippet>13</a><span class="attr">#[cfg(feature = <span class="string">"headless"</span>)]
-<a href=#14 id=14 data-nosnippet>14</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span><span class="kw">crate</span>::io::frame_signals::{is_dirty, total_frame_stats};
+<a href=#14 id=14 data-nosnippet>14</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span><span class="kw">crate</span>::io::frame_signals::{total_frame_stats, FollowUp};
 <a href=#15 id=15 data-nosnippet>15</a><span class="kw">pub use </span><span class="kw">crate</span>::io::frame_signals::{EyeInFrame, FrameStats, RedrawReasons, ResourceReady};
 <a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span><span class="kw">crate</span>::tcs::world::World;
 <a href=#17 id=17 data-nosnippet>17</a>
