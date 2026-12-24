@@ -134,16 +134,20 @@ pub struct RedrawReasons {
     pub camera_moved: bool,
     /// Worker results wait to be applied; only a host that owns the worker transport sees it.
     pub worker_results: bool,
+    /// The last frame put uploads of loaded tiles off to stay within its budget, so the picture
+    /// still lacks tiles that no request is in flight for. Also counted in [`Self::changed`].
+    pub uploads_deferred: bool,
 }
 
 impl RedrawReasons {
+    /// Whether tiles are on their way into the picture: requested, arrived or loaded.
+    pub fn awaits_tiles(&self) -> bool {
+        self.loading || self.awaiting_images || self.worker_results || self.uploads_deferred
+    }
+
     /// Whether any reason asks for a frame.
     pub fn any(&self) -> bool {
-        self.changed
-            || self.loading
-            || self.awaiting_images
-            || self.camera_moved
-            || self.worker_results
+        self.changed || self.camera_moved || self.awaits_tiles()
     }
 }
 
@@ -156,6 +160,10 @@ pub struct FrameSignals {
     pub(crate) events: Vec<ResourceReady>,
     pub(crate) dirty: bool,
     pub(crate) animating: bool,
+    /// The frame being drawn put uploads off.
+    pub(crate) deferring_uploads: bool,
+    /// The last finished frame put uploads off, in any of its views.
+    pub(crate) uploads_deferred: bool,
     pub(crate) host_frame: u64,
     /// The camera each eye drew last, by eye index; a map without eyes is eye 0.
     pub(crate) cameras: Vec<[f64; 24]>,
@@ -210,13 +218,49 @@ pub(crate) fn keep_animating(world: &mut World) {
     signals(world).animating = true;
 }
 
-/// Whether the last finished pass left the map marked dirty for a follow-up frame.
+/// This frame's budget left loaded tiles without their upload, so the next frame goes on.
+pub(crate) fn defer_uploads(world: &mut World) {
+    let signals = signals(world);
+    signals.animating = true;
+    signals.deferring_uploads = true;
+}
+
+/// What a finished pass asks the next frame for. Each view of a host frame of several views
+/// closes its own pass, so the frame gathers these and leaves them together for its host.
 #[cfg(feature = "headless")]
-pub(crate) fn is_dirty(world: &World) -> bool {
-    world
-        .resources
-        .get::<FrameSignals>()
-        .is_some_and(|signals| signals.dirty)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FollowUp {
+    dirty: bool,
+    uploads_deferred: bool,
+}
+
+#[cfg(feature = "headless")]
+impl FollowUp {
+    /// What the last finished pass left.
+    pub(crate) fn of(world: &World) -> Self {
+        world
+            .resources
+            .get::<FrameSignals>()
+            .map_or_else(Self::default, |signals| Self {
+                dirty: signals.dirty,
+                uploads_deferred: signals.uploads_deferred,
+            })
+    }
+
+    /// Asks for what either pass asks for.
+    pub(crate) fn and(self, other: Self) -> Self {
+        Self {
+            dirty: self.dirty || other.dirty,
+            uploads_deferred: self.uploads_deferred || other.uploads_deferred,
+        }
+    }
+
+    /// Adds these requests to the signals the host reads.
+    pub(crate) fn leave(self, world: &mut World) {
+        let signals = signals(world);
+        signals.dirty |= self.dirty;
+        signals.uploads_deferred |= self.uploads_deferred;
+    }
 }
 
 /// Folds the cost of the views drawn earlier in a host frame of several views into the

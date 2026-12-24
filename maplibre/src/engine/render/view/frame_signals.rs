@@ -3,15 +3,15 @@
 //!
 //! The map is dirty after data arrives or the style changes, stays animating while labels fade
 //! or terrain drapes wait for their redraw budget, needs a frame while tile requests are in
-//! flight, and needs one after the camera moves. A frame's statistics are gathered as its stages
-//! run and closed at the end of the schedule.
+//! flight or loaded tiles wait for their upload, and needs one after the camera moves. A frame's
+//! statistics are gathered as its stages run and closed at the end of the schedule.
 
 pub(crate) use crate::io::frame_signals::{
-    count_drape_redraws, eye_index, host_frame_in_progress, keep_animating, mark_dirty,
-    resource_ready, signals, FrameSignals,
+    count_drape_redraws, defer_uploads, eye_index, host_frame_in_progress, keep_animating,
+    mark_dirty, resource_ready, signals, FrameSignals,
 };
 #[cfg(feature = "headless")]
-pub(crate) use crate::io::frame_signals::{is_dirty, total_frame_stats};
+pub(crate) use crate::io::frame_signals::{total_frame_stats, FollowUp};
 pub use crate::io::frame_signals::{EyeInFrame, FrameStats, RedrawReasons, ResourceReady};
 use crate::tcs::world::World;
 

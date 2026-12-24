@@ -60,6 +60,7 @@ impl MapContext {
                 signals.cameras.get(eye_index(&self.world)) != Some(&camera_of(&self.view_state))
             }),
             worker_results: false,
+            uploads_deferred: signals.is_some_and(|signals| signals.uploads_deferred),
         }
     }
 
