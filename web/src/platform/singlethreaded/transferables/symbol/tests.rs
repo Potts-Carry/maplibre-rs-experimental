@@ -49,6 +49,7 @@ fn parse_symbol_header_uses_total_len_and_roundtrips_bucket() {
         text_colors: vec![],
         fallback: false,
         repeat_key: None,
+        polygon: None,
     };
     let atlas = Arc::new(SymbolAtlas::with_wasm_staging([4, 1], vec![255; 16]));
     let layer = Layer {

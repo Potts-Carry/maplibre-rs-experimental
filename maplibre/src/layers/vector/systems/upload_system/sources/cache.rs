@@ -177,7 +177,12 @@ pub(super) fn terrain_sources(
     let drape_ancestors = world
         .resources
         .get::<DrapeRequests>()
-        .map(|requests| crate::vector::request_system::fallback::draped::plan_drape_base_ancestors(world, &requests.0))
+        .map(|requests| {
+            crate::vector::request_system::fallback::draped::plan_drape_base_ancestors(
+                world,
+                &requests.0,
+            )
+        })
         .unwrap_or_default();
     let targets = std::iter::once(WorldTileCoords::default())
         .chain(drape_ancestors)

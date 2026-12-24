@@ -295,8 +295,7 @@ pub(super) fn ray_hits_prism(
     bounds.push(tz_min);
     bounds.extend(ts.into_iter().filter(|&t| t > tz_min && t < tz_max));
     bounds.push(tz_max);
-    for pair in bounds.windows(2) {
-        let (t0, t1) = (pair[0], pair[1]);
+    for (&t0, &t1) in bounds.iter().zip(bounds.iter().skip(1)) {
         if t1 < 0.0 || t1 - t0 <= 1e-9 {
             continue;
         }

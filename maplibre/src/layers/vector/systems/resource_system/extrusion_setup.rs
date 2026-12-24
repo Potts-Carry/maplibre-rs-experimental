@@ -303,9 +303,9 @@ pub(super) fn sync_extrusion_elevation_resources(
             Some("fill_extrusion_elevation_layout"),
             &crate::vector::extrusion_elevation::layout_entries(),
         );
-        world.resources.insert(
-            crate::vector::extrusion_elevation::ExtrusionElevationResources::new(layout),
-        );
+        world
+            .resources
+            .insert(crate::vector::extrusion_elevation::ExtrusionElevationResources::new(layout));
     }
     if let Some(elevation_res) = world
         .resources
@@ -341,8 +341,8 @@ pub(super) fn sync_translucent_pattern_resources(
         crate::vector::translucent_pattern::TranslucentPatternView::from_view_state(view_state);
     if let Some(pattern_res) = world
         .resources
-        .get_mut::<crate::vector::translucent_pattern::TranslucentPatternResources>()
-    {
+        .get_mut::<crate::vector::translucent_pattern::TranslucentPatternResources>(
+    ) {
         pattern_res.update(device, queue, style, style_zoom, pattern_view);
     }
 }
