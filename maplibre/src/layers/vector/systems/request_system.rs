@@ -76,6 +76,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
         }: &mut MapContext,
     ) -> SystemResult {
         tile_retry::stop_cancelled(world, self.kernel.apc());
+        crate::vector::DeepestVectorZoom::follow(world, style);
         crate::io::tile_backpressure::set_vector_deferred(world, false);
         let vectors_disabled = renderer.settings.buffer_pools.is_empty();
         let symbols_disabled = renderer.settings.symbol_pools.is_empty();
