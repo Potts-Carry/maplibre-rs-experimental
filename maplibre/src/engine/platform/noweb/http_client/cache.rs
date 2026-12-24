@@ -5,7 +5,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+use http_cache_reqwest::CacheManager;
 use tokio::sync::Semaphore;
+
+use crate::io::source_client::HttpRequest;
 
 pub(super) const MEMORY_CACHE_CAP_BYTES: usize = 1024 * 1024;
 const MEMORY_CACHE_MAX_ITEM_BYTES: usize = 512 * 1024;
@@ -79,6 +82,13 @@ impl MemoryTileCacheState {
         self.compact_order_if_needed();
     }
 
+    pub(super) fn remove(&mut self, url: &str) {
+        if let Some((body, _)) = self.entries.remove(url) {
+            self.bytes = self.bytes.saturating_sub(body.len());
+            self.compact_order_if_needed();
+        }
+    }
+
     fn compact_order_if_needed(&mut self) {
         let limit = self.entries.len().saturating_mul(2).saturating_add(64);
         if self.order.len() <= limit {
@@ -117,6 +127,35 @@ impl SharedCacheFrontend {
     pub(super) fn insert(&self, url: &str, body: &[u8]) {
         if let Ok(mut guard) = self.memory.lock() {
             guard.insert(url, body);
+        }
+    }
+
+    fn remove(&self, url: &str) {
+        if let Ok(mut guard) = self.memory.lock() {
+            guard.remove(url);
+        }
+    }
+}
+
+/// The key the HTTP cache middleware files the answer to a `GET` of `url` under.
+pub(super) fn disk_key(url: &str) -> String {
+    let normalized =
+        reqwest::Url::parse(url).map_or_else(|_| url.to_owned(), |parsed| parsed.to_string());
+    format!("GET:{normalized}")
+}
+
+impl super::ReqwestHttpClient {
+    /// Drops the answer to `req` from the memory and the disk cache.
+    pub(super) async fn drop_stored(&self, req: &HttpRequest) {
+        if let Some(frontend) = &self.frontend {
+            frontend.remove(&super::format_cache_key(&req.url, req.range, &req.headers));
+        }
+        // Ranges are never filed on the disk.
+        let Some(manager) = self.cache_manager.as_ref().filter(|_| req.range.is_none()) else {
+            return;
+        };
+        if let Err(error) = manager.delete(&disk_key(&req.url)).await {
+            tracing::warn!(address = req.url.split('?').next(), %error, "an unusable answer stays in the disk cache");
         }
     }
 }

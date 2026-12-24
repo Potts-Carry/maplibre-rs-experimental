@@ -351,6 +351,10 @@ impl<HC: HttpClient> HttpClient for MbtilesClient<HC> {
         }
         self.inner.fetch_request_with_status(req, status).await
     }
+
+    async fn forget_response(&self, req: &HttpRequest) {
+        self.inner.forget_response(req).await;
+    }
 }
 
 #[cfg(test)]

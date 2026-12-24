@@ -4,7 +4,7 @@ use thiserror::Error;
 
 use crate::{
     coords::WorldTileCoords,
-    style::source::{GeoJsonSource, ImageSource, TileAddressingScheme},
+    style::source::{GeoJsonData, GeoJsonSource, ImageSource, TileAddressingScheme},
 };
 
 /// Tile coordinates that cannot be addressed by any tile URL.
@@ -218,6 +218,14 @@ impl SourceType {
             SourceType::Raster(raster_source) => raster_source.format(coords),
             SourceType::Tessellate(tessellate_source) => tessellate_source.format(coords),
         }
+    }
+
+    /// Whether the style holds the source's data itself, so asking again brings the same.
+    pub(crate) fn is_inline(&self) -> bool {
+        matches!(
+            self,
+            SourceType::GeoJson(geojson) if matches!(geojson.source.data, GeoJsonData::Inline(_))
+        )
     }
 
     /// Whether requests for this source opt out of persistent HTTP caching (`"volatile": true`).

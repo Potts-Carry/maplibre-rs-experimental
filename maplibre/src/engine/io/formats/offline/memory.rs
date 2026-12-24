@@ -344,6 +344,14 @@ impl OfflineStore for MemoryOfflineStore {
         Ok(())
     }
 
+    async fn remove_ambient_resource(&self, url: &str) -> Result<(), OfflineStoreError> {
+        let mut st = self.lock();
+        if st.resources.get(url).is_some_and(|res| res.ref_count == 0) {
+            st.resources.remove(url);
+        }
+        Ok(())
+    }
+
     async fn delete_region(&self, id: OfflineRegionId) -> Result<(), OfflineStoreError> {
         let mut st = self.lock();
         let removed = st

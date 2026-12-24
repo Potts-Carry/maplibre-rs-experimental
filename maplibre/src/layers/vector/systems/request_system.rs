@@ -274,7 +274,11 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 .chain(coarse_fallbacks)
                 .chain(view_tiles.iter().copied().filter(|_| needs_view_tiles))
                 .chain(prefetch.iter().copied().filter(|_| !motion.rapid_tilt))
-                .chain(lookahead_fallbacks.into_iter().filter(|_| !motion.rapid_tilt))
+                .chain(
+                    lookahead_fallbacks
+                        .into_iter()
+                        .filter(|_| !motion.rapid_tilt),
+                )
             {
                 // Past the deepest source zoom the ancestor tile is fetched once and the view
                 // pattern scales it into every descendant in view; a source that ends sooner
@@ -382,7 +386,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                     && !crate::sdf::provided::awaiting(world)
                     && crate::io::tile_backpressure::tiles_in_flight(world) == 0
                     && !tile_retry::needs_frame(world)
-                    && tile_retry::next_retry_delay(world).is_none();
+                    && !tile_retry::awaits_retry(world);
                 self.memo = Some(RequestMemo {
                     key,
                     computed: memo_computed,

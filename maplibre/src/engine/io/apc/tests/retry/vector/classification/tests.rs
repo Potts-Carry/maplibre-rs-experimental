@@ -28,9 +28,23 @@ async fn vector_transport_timeout_rate_limit_and_server_failures_retry() {
 }
 
 #[tokio::test]
-async fn vector_missing_client_and_decode_failures_remain_terminal() {
+async fn a_vector_tile_that_does_not_exist_is_asked_for_once() {
+    let mut test = Fixture::new(Kind::Vector, false).await;
+    test.source.set(Response::Status(404));
+    test.frame(0);
+    test.receive().await;
+    assert!(!test.loaded());
+    test.source.set(Response::Bytes(super::super::tile()));
+    for time in [1000, 30000, 60000] {
+        test.frame(time);
+        test.receive().await;
+    }
+    assert_eq!(test.source.requests(), 1);
+}
+
+#[tokio::test]
+async fn vector_client_and_decode_failures_are_asked_for_again_after_the_longest_pause() {
     for response in [
-        Response::Status(404),
         Response::Status(403),
         Response::Status(400),
         Response::Corrupt,
@@ -41,15 +55,18 @@ async fn vector_missing_client_and_decode_failures_remain_terminal() {
         test.receive().await;
         assert!(!test.loaded());
         test.source.set(Response::Bytes(super::super::tile()));
-        for time in [1000, 30000, 60000] {
+        for time in [1, 1000, 29999] {
             test.frame(time);
             test.receive().await;
+            assert_eq!(test.source.requests(), 1, "not before the pause ends");
         }
-        assert_eq!(
-            test.source.requests(),
-            1,
-            "terminal failures do not retry every frame"
-        );
+        test.frame(30000);
+        test.receive().await;
+        assert_eq!(test.source.requests(), 2);
+        assert!(test.loaded(), "a source that recovers reaches the map");
+        test.frame(60000);
+        test.receive().await;
+        assert_eq!(test.source.requests(), 2, "a tile that came is done");
     }
 }
 

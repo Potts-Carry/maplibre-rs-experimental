@@ -123,6 +123,13 @@ impl LruState {
         self.compact_if_needed();
     }
 
+    fn remove(&mut self, key_str: &str) {
+        if let Some(removed) = self.entries.remove(key_str) {
+            self.bytes = self.bytes.saturating_sub(removed.body.len());
+            self.compact_if_needed();
+        }
+    }
+
     fn compact_if_needed(&mut self) {
         let limit = self.entries.len().saturating_mul(2).saturating_add(64);
         if self.order.len() <= limit {
@@ -191,6 +198,11 @@ impl BrowserMemoryCache {
     /// Inserts `body` alongside an optional `etag` under `key`.
     pub(super) fn insert_with_etag(&self, key: &str, body: &[u8], etag: Option<&str>) {
         crate::util::sync::lock_unpoisoned(&self.0).insert(key, body, etag);
+    }
+
+    /// Drops what is held under `key`.
+    pub fn remove(&self, key: &str) {
+        crate::util::sync::lock_unpoisoned(&self.0).remove(key);
     }
 
     /// Current byte footprint held in the in-memory cache.
@@ -300,6 +312,13 @@ pub(super) async fn put_browser_cache(url: &str, body: &[u8]) {
         return;
     };
     drop(JsFuture::from(cache.put_with_str(url, &response)).await);
+}
+
+/// Deletes the payload stored for `url` from `"maplibre-rs-tiles-v1"`, if there is one.
+pub(super) async fn delete_browser_cache(url: &str) {
+    if let Some(cache) = open_tile_cache().await {
+        drop(JsFuture::from(cache.delete_with_str(url)).await);
+    }
 }
 
 #[cfg(target_feature = "atomics")]
