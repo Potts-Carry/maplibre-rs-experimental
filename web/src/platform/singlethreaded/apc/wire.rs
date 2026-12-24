@@ -378,6 +378,7 @@ fn encode_outcome(outcome: &TileRequestOutcome) -> Vec<u8> {
     out.push(match outcome.disposition {
         RequestDisposition::Complete => 0,
         RequestDisposition::Retry => 1,
+        RequestDisposition::Failed => 2,
     });
     out.push(u8::from(outcome.attempt.is_some()));
     out.extend_from_slice(&outcome.attempt.unwrap_or(0).to_le_bytes());
@@ -401,6 +402,7 @@ fn decode_outcome(slice: &[u8]) -> Option<TileRequestOutcome> {
     let disposition = match bytes[10] {
         0 => RequestDisposition::Complete,
         1 => RequestDisposition::Retry,
+        2 => RequestDisposition::Failed,
         _ => return None,
     };
     let attempt = match bytes[11] {

@@ -12,10 +12,10 @@ use async_trait::async_trait;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use self::ops::{
-    decode_resource_blob, encode_resource_blob, enforce_ambient_budget, gc_orphaned_non_ambient,
-    is_url_pinned, kind_to_i32, merge_database_sync, pinned_tile_count, query_region_status,
-    read_max_ambient_bytes, read_tile_limit, sql_err, SqliteInner, CFG_MAX_AMBIENT_BYTES,
-    CFG_TILE_COUNT_LIMIT, DEFAULT_AMBIENT_BYTES, SCHEMA_SQL,
+    decode_resource_blob, delete_unpinned, encode_resource_blob, enforce_ambient_budget,
+    gc_orphaned_non_ambient, is_url_pinned, kind_to_i32, merge_database_sync, pinned_tile_count,
+    query_region_status, read_max_ambient_bytes, read_tile_limit, sql_err, SqliteInner,
+    CFG_MAX_AMBIENT_BYTES, CFG_TILE_COUNT_LIMIT, DEFAULT_AMBIENT_BYTES, SCHEMA_SQL,
 };
 use super::{
     region::OfflineRegionDefinition,
@@ -394,6 +394,11 @@ impl OfflineStore for SqliteOfflineStore {
             Ok(())
         })
         .await?
+    }
+
+    async fn remove_ambient_resource(&self, url: &str) -> Result<(), OfflineStoreError> {
+        let (url, inner) = (url.to_owned(), Arc::clone(&self.inner));
+        run_cpu_bound(move || delete_unpinned(&inner.lock(), &url)).await?
     }
 
     async fn delete_region(&self, id: OfflineRegionId) -> Result<(), OfflineStoreError> {

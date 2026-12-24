@@ -65,21 +65,17 @@ pub fn fetch_raster_apc<K: OffscreenKernel, T: RasterTransferables, C: Context +
                 fetch_source::<T, _, _>(&client, group, dem_unpack, coords, &claim, context.clone())
             });
         let outcomes = crate::util::async_join::try_join_all_concurrent(fetches.collect()).await?;
-        let mut retry = false;
+        let mut disposition = RequestDisposition::Complete;
         let mut shared_slot = SharedTileSlot::default();
-        for (source_retry, slot) in outcomes {
-            retry |= source_retry;
+        for (of_source, slot) in outcomes {
+            disposition = disposition.max(of_source);
             shared_slot.merge(slot);
         }
         let outcome = IntoMessage::into(TileRequestOutcome {
             coords,
             kind: RequestKind::Raster,
             attempt: Some(attempt),
-            disposition: if retry {
-                RequestDisposition::Retry
-            } else {
-                RequestDisposition::Complete
-            },
+            disposition,
         });
         context
             .send_back(outcome.with_shared_slot(shared_slot))
@@ -88,7 +84,7 @@ pub fn fetch_raster_apc<K: OffscreenKernel, T: RasterTransferables, C: Context +
 }
 
 /// Fetches one source of the tile and sends back its pixels, or that it has none; returns
-/// whether a failed fetch is worth retrying.
+/// what is left to do for it.
 #[inline(never)]
 async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone + Send>(
     client: &SourceClient<HC>,
@@ -97,16 +93,15 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
     coords: WorldTileCoords,
     claim: &SharedTileClaim,
     context: C,
-) -> Result<(bool, SharedTileSlot), ProcedureError> {
-    let mut retry = false;
+) -> Result<(RequestDisposition, SharedTileSlot), ProcedureError> {
     if let SourceType::Image(image) = &group.source {
-        let retry = send_image_tile::<T, _, _>(
+        let disposition = send_image_tile::<T, _, _>(
             (client, &image.source),
             (coords, RasterSourceId::new(group.source_name.clone())),
             context,
         )
         .await?;
-        return Ok((retry, SharedTileSlot::default()));
+        return Ok((disposition, SharedTileSlot::default()));
     }
     if group.has_nothing_at(coords)
         || group
@@ -119,7 +114,7 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
                 RasterSourceId::new(group.source_name.clone()),
             ))
             .map_err(ProcedureError::Send)?;
-        return Ok((false, SharedTileSlot::default()));
+        return Ok((RequestDisposition::Complete, SharedTileSlot::default()));
     }
     if let Some(unpack) = dem_unpack {
         if group.source.format(&coords).is_some() {
@@ -129,15 +124,18 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
     }
     if group.source.format(&coords).is_some() {
         use crate::io::source_client::tile_cache::CachedTileFailure;
-        match super::tile_cache::load_raster_tile(
+        let loaded = super::tile_cache::load_raster_tile(
             client.assets(),
             client,
             &group.source,
             &coords,
             claim,
         )
-        .await
-        {
+        .await;
+        let disposition = loaded
+            .as_ref()
+            .map_or_else(RequestDisposition::from, |_| RequestDisposition::Complete);
+        match loaded {
             Ok((rgba, slot)) => {
                 let source = RasterSourceId::new(group.source_name.clone());
                 let owned_rgba =
@@ -162,7 +160,7 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
                             .map_err(ProcedureError::Send)?;
                     }
                 }
-                return Ok((retry, slot));
+                return Ok((RequestDisposition::Complete, slot));
             }
             Err(CachedTileFailure::Decode(error)) => {
                 tracing::warn!(%coords, source = ?group.source_name, %error, "invalid raster tile");
@@ -187,7 +185,6 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
                     .map_err(ProcedureError::Send)?;
             }
             Err(CachedTileFailure::Transport { retryable, message }) => {
-                retry |= retryable;
                 if retryable {
                     tracing::warn!(
                         %coords,
@@ -211,21 +208,20 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
                     .map_err(ProcedureError::Send)?;
             }
         }
-        return Ok((retry, SharedTileSlot::default()));
+        return Ok((disposition, SharedTileSlot::default()));
     }
 
     let data = match client.fetch(&coords, &group.source).await {
         Ok(data) => data,
         Err(error) => {
-            let retryable = error.is_retryable();
-            retry |= retryable;
-            if error.is_not_found() {
+            let disposition = RequestDisposition::after(&error);
+            if disposition == RequestDisposition::Complete {
                 tracing::debug!(
                     %coords,
                     source = ?group.source_name,
                     "no raster tile at the source; the layer is empty"
                 );
-            } else if retryable {
+            } else if disposition == RequestDisposition::Retry {
                 tracing::warn!(
                     %coords,
                     source = ?group.source_name,
@@ -247,7 +243,7 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
                     RasterSourceId::new(group.source_name.clone()),
                 ))
                 .map_err(ProcedureError::Send)?;
-            return Ok((retry, SharedTileSlot::default()));
+            return Ok((disposition, SharedTileSlot::default()));
         }
     };
     let request = RasterTileRequest {
@@ -262,7 +258,7 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
                 image::RgbaImage::new(0, 0),
             ))
             .map_err(ProcedureError::Send)?;
-        return Ok((retry, SharedTileSlot::default()));
+        return Ok((RequestDisposition::Complete, SharedTileSlot::default()));
     }
     #[cfg(not(target_arch = "wasm32"))]
     let processed = run_cpu_bound_replying(context.clone(), move |context| {
@@ -299,8 +295,8 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
     };
     #[cfg(not(target_arch = "wasm32"))]
     let fallback_slot = SharedTileSlot::default();
-    match processed {
-        Ok(()) => {}
+    let disposition = match processed {
+        Ok(()) => RequestDisposition::Complete,
         Err(ProcessRasterError::Send(source)) => return Err(ProcedureError::Send(source)),
         Err(error @ (ProcessRasterError::Decoding { .. } | ProcessRasterError::CpuWork(_))) => {
             tracing::warn!(%coords, source = ?group.source_name, %error, "invalid raster tile");
@@ -310,9 +306,10 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
                     RasterSourceId::new(group.source_name.clone()),
                 ))
                 .map_err(ProcedureError::Send)?;
+            RequestDisposition::Failed
         }
-    }
-    Ok((retry, fallback_slot))
+    };
+    Ok((disposition, fallback_slot))
 }
 
 /// Fetches, PNG-decodes, and despikes a `raster-dem` source tile on a worker through the shared
@@ -325,14 +322,14 @@ async fn fetch_dem_source<T: RasterTransferables, HC: HttpClient, C: Context>(
     coords: WorldTileCoords,
     claim: &SharedTileClaim,
     context: C,
-) -> Result<(bool, SharedTileSlot), ProcedureError> {
+) -> Result<(RequestDisposition, SharedTileSlot), ProcedureError> {
     use crate::{
         io::source_client::tile_cache::CachedTileFailure, projection::body::Body,
         raster::transferables::LayerRaster,
     };
     let source = RasterSourceId::new(group.source_name.clone());
     let circumference = Body::EARTH.circumference_meters();
-    match crate::terrain::dem::cache::load_dem_tile(
+    let loaded = crate::terrain::dem::cache::load_dem_tile(
         client.assets(),
         client,
         &group.source,
@@ -341,8 +338,11 @@ async fn fetch_dem_source<T: RasterTransferables, HC: HttpClient, C: Context>(
         circumference,
         claim,
     )
-    .await
-    {
+    .await;
+    let disposition = loaded
+        .as_ref()
+        .map_or_else(RequestDisposition::from, |_| RequestDisposition::Complete);
+    match loaded {
         Ok((entry, slot)) => {
             context
                 .send_back(T::LayerRaster::build_from_dem(
@@ -353,21 +353,21 @@ async fn fetch_dem_source<T: RasterTransferables, HC: HttpClient, C: Context>(
                     std::sync::Arc::clone(&entry.image),
                 ))
                 .map_err(ProcedureError::Send)?;
-            Ok((false, slot))
+            Ok((disposition, slot))
         }
         Err(CachedTileFailure::Decode(error)) => {
             tracing::warn!(%coords, source = ?group.source_name, %error, "invalid DEM raster tile");
             context
                 .send_back(T::LayerRasterMissing::build_from(coords, source))
                 .map_err(ProcedureError::Send)?;
-            Ok((false, SharedTileSlot::default()))
+            Ok((disposition, SharedTileSlot::default()))
         }
         Err(CachedTileFailure::NotFound) => {
             tracing::debug!(%coords, source = %group.source_name.as_deref().unwrap_or_default(), "no DEM raster tile at the source");
             context
                 .send_back(T::LayerRasterMissing::build_from(coords, source))
                 .map_err(ProcedureError::Send)?;
-            Ok((false, SharedTileSlot::default()))
+            Ok((disposition, SharedTileSlot::default()))
         }
         Err(CachedTileFailure::Transport { retryable, message }) => {
             if retryable {
@@ -378,13 +378,13 @@ async fn fetch_dem_source<T: RasterTransferables, HC: HttpClient, C: Context>(
             context
                 .send_back(T::LayerRasterMissing::build_from(coords, source))
                 .map_err(ProcedureError::Send)?;
-            Ok((retryable, SharedTileSlot::default()))
+            Ok((disposition, SharedTileSlot::default()))
         }
     }
 }
 
 /// Sends the tile of an image source back, empty where the picture does not reach it, and
-/// returns whether a failed fetch is worth retrying.
+/// returns what is left to do for it.
 async fn send_image_tile<
     T: RasterTransferables,
     HC: crate::io::source_client::HttpClient,
@@ -396,7 +396,7 @@ async fn send_image_tile<
     ),
     (coords, source): (WorldTileCoords, RasterSourceId),
     context: C,
-) -> Result<bool, ProcedureError> {
+) -> Result<RequestDisposition, ProcedureError> {
     use crate::raster::transferables::LayerRaster;
     match crate::raster::image_source::load_tile(client, image, coords).await {
         Ok(tile) => {
@@ -405,13 +405,13 @@ async fn send_image_tile<
             context
                 .send_back(T::LayerRaster::build_from(coords, source, tile))
                 .map_err(ProcedureError::Send)?;
-            Ok(false)
+            Ok(RequestDisposition::Complete)
         }
         Err(failure) => {
             context
                 .send_back(T::LayerRasterMissing::build_from(coords, source))
                 .map_err(ProcedureError::Send)?;
-            Ok(failure.is_retryable())
+            Ok(RequestDisposition::from(&failure))
         }
     }
 }

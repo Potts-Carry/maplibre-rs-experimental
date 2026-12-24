@@ -5,6 +5,7 @@ use std::{cell::Cell, collections::BTreeSet, rc::Rc, time::Duration};
 use serde::{Deserialize, Serialize};
 pub use state::RequestDisposition;
 use state::TileRequestRetries;
+pub(crate) use state::LONGEST_PAUSE;
 
 pub use super::tile_load::RequestKind;
 use crate::{
@@ -56,6 +57,7 @@ pub(crate) fn needs_frame_at(world: &World, external_now: Option<Duration>) -> b
 }
 
 /// Shortest wait until a scheduled retry deadline is due, or `None` when no retry waits.
+#[cfg(test)]
 pub(crate) fn next_retry_delay(world: &World) -> Option<Duration> {
     next_retry_delay_at(world, None)
 }
@@ -281,6 +283,15 @@ pub(crate) fn waiting(world: &World, coords: WorldTileCoords, kind: RequestKind)
         .is_some_and(|retries| retries.slot(kind).is_waiting())
 }
 
+/// Whether a source of the tile failed for good, and the tile waits out the longest pause.
+#[cfg(any(test, feature = "raster"))]
+pub(crate) fn has_failed(world: &World, coords: WorldTileCoords, kind: RequestKind) -> bool {
+    world
+        .tiles
+        .query::<&TileRequestRetries>(coords)
+        .is_some_and(|retries| retries.slot(kind).has_failed())
+}
+
 #[cfg(feature = "geojson")]
 pub(crate) fn is_out_of_view(world: &World, kind: RequestKind, coords: WorldTileCoords) -> bool {
     world
@@ -439,7 +450,9 @@ mod state;
 use clock::{now, observed_now, observed_now_at};
 #[cfg(test)]
 pub(crate) use index::cancel_unwanted;
-pub(crate) use index::{cancel_unwanted_with_kinds, queue_cancelled, stop_cancelled, want};
+pub(crate) use index::{
+    awaits_retry, cancel_unwanted_with_kinds, queue_cancelled, stop_cancelled, want,
+};
 pub(crate) use rejection::{backing_off, rejected};
 
 #[cfg(test)]

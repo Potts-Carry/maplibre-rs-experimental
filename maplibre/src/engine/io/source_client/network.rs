@@ -154,6 +154,27 @@ impl<HC: super::HttpClient> super::SourceClient<HC> {
         })
     }
 
+    /// Drops the stored body of a tile that could not be decoded, so the request made for it
+    /// after the pause does not get the same body again.
+    pub(crate) async fn forget_tile(
+        &self,
+        coords: &crate::coords::WorldTileCoords,
+        source: &crate::io::source_type::SourceType,
+    ) {
+        if let Some(req) = super::tile_request(coords, source) {
+            self.http.forget_response(req).await;
+        }
+    }
+
+    /// Like [`Self::forget_tile`], for a document fetched with [`Self::fetch_asset`].
+    #[cfg(feature = "geojson")]
+    pub(crate) async fn forget_asset(&self, url: &str) {
+        let kind = super::ResourceKind::infer_from_url(url);
+        self.http
+            .forget_response(super::HttpRequest::new(url, kind))
+            .await;
+    }
+
     /// Fetches raw tile bytes for `(coords, source)` and classifies errors for tile asset caching.
     pub(crate) async fn fetch_tile_raw(
         &self,

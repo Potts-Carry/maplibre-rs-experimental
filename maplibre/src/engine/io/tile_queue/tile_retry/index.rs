@@ -4,7 +4,7 @@ use std::{collections::HashSet, time::Duration};
 
 use rustc_hash::FxHashSet;
 
-use super::{observed_now, RequestKind, TileRequestRetries};
+use super::{observed_now, state::RetryState, RequestKind, TileRequestRetries};
 use crate::{coords::WorldTileCoords, tcs::world::World};
 
 /// Tracks only tiles with an in-flight attempt or an active retry deadline per [`RequestKind`],
@@ -120,6 +120,10 @@ fn has_pending_tile(world: &World, index: &RetryIndex) -> bool {
 }
 
 fn has_due_scheduled_tile(world: &World, index: &RetryIndex, now: Duration) -> bool {
+    any_scheduled(world, index, |state| state.retry_due(now))
+}
+
+fn any_scheduled(world: &World, index: &RetryIndex, is: impl Fn(&RetryState) -> bool) -> bool {
     REQUEST_KINDS
         .into_iter()
         .zip(&index.scheduled)
@@ -128,9 +132,18 @@ fn has_due_scheduled_tile(world: &World, index: &RetryIndex, now: Duration) -> b
                 world
                     .tiles
                     .query::<&TileRequestRetries>(coords)
-                    .is_some_and(|retries| retries.slot(kind).retry_due(now))
+                    .is_some_and(|retries| is(retries.slot(kind)))
             })
         })
+}
+
+/// Whether a tile in view waits for a retry that is likely to bring it, which one that failed
+/// for good does not.
+pub(crate) fn awaits_retry(world: &World) -> bool {
+    world
+        .resources
+        .get::<RetryIndex>()
+        .is_some_and(|index| any_scheduled(world, index, RetryState::awaits_visible_retry))
 }
 
 pub(super) fn needs_frame_indexed(world: &World, now: Option<Duration>) -> bool {

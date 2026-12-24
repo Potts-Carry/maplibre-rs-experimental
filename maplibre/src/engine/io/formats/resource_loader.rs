@@ -72,6 +72,10 @@ pub trait ResourceLoader: Send + Sync + 'static {
             self.load_request_with_status(req, status).await?,
         ))
     }
+
+    /// Drops the answer to `req` from whatever this loader keeps; see
+    /// [`HttpClient::forget_response`].
+    async fn forget(&self, _req: &HttpRequest) {}
 }
 
 #[cfg_attr(not(feature = "thread-safe-futures"), async_trait(?Send))]
@@ -103,6 +107,10 @@ impl<T: HttpClient> ResourceLoader for T {
         status: NetworkStatus,
     ) -> Result<HttpResponse, SourceFetchError> {
         self.fetch_response_with_status(req, status).await
+    }
+
+    async fn forget(&self, req: &HttpRequest) {
+        self.forget_response(req).await;
     }
 }
 
@@ -406,6 +414,10 @@ impl HttpClient for SharedLoader {
                 .map(HttpResponse::from_bytes);
         }
         self.0.load_response(req, status).await
+    }
+
+    async fn forget_response(&self, req: &HttpRequest) {
+        self.0.loader.forget(req).await;
     }
 }
 

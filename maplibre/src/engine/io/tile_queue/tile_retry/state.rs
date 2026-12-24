@@ -5,16 +5,67 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use super::RequestKind;
-use crate::tcs::tiles::TileComponent;
+use crate::{
+    io::{
+        source_client::{tile_cache::CachedTileFailure, AssetFailure, SourceFetchError},
+        source_type::InvalidTileCoords,
+    },
+    tcs::tiles::TileComponent,
+};
 
-/// Disposition after all sources in one tile request have completed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Disposition after all sources in one tile request have completed. The greater of two is
+/// the one for a tile whose sources ended differently.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum RequestDisposition {
-    /// Every source completed without a transient failure.
+    /// Every source answered, if only that it has no such tile.
     Complete,
+    /// At least one source failed in a way that asking again soon does not mend: it refused
+    /// the request, or sent a body that is no tile. Asked again at the longest pause.
+    Failed,
     /// At least one source failed temporarily and can be requested again.
     Retry,
 }
+
+impl RequestDisposition {
+    /// What a source's failure to deliver a tile leaves to do.
+    pub(crate) fn after(error: &SourceFetchError) -> Self {
+        if error.is_retryable() {
+            Self::Retry
+        } else if error.is_not_found() || error.0.is::<InvalidTileCoords>() {
+            Self::Complete
+        } else {
+            Self::Failed
+        }
+    }
+}
+
+impl From<&CachedTileFailure> for RequestDisposition {
+    fn from(failure: &CachedTileFailure) -> Self {
+        match failure {
+            CachedTileFailure::NotFound => Self::Complete,
+            CachedTileFailure::Decode(_)
+            | CachedTileFailure::Transport {
+                retryable: false, ..
+            } => Self::Failed,
+            CachedTileFailure::Transport {
+                retryable: true, ..
+            } => Self::Retry,
+        }
+    }
+}
+
+impl From<&AssetFailure> for RequestDisposition {
+    fn from(failure: &AssetFailure) -> Self {
+        match failure {
+            AssetFailure::NotFound => Self::Complete,
+            AssetFailure::Terminal(_) => Self::Failed,
+            AssetFailure::Retryable(_) => Self::Retry,
+        }
+    }
+}
+
+/// The longest wait before a failed tile is requested again.
+pub(crate) const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 pub(super) struct RetryState {
@@ -22,6 +73,9 @@ pub(super) struct RetryState {
     pending: bool,
     delay: Duration,
     deadline: Option<Duration>,
+    /// The deadline is for a tile that failed for good. It counts as answered until then:
+    /// nothing waits for it, and any other reason to request it stands.
+    failed: bool,
     /// The style changed while this request was in flight, so its result is refetched.
     stale: bool,
     /// The sources the attempt was limited to, so that a retry of it is for them again;
@@ -61,7 +115,24 @@ impl RetryState {
 
     #[inline]
     pub(super) fn is_waiting(&self) -> bool {
-        self.pending || self.deadline.is_some()
+        self.pending || self.awaits_retry()
+    }
+
+    /// Whether a retry is scheduled that is likely to bring the tile.
+    #[inline]
+    fn awaits_retry(&self) -> bool {
+        self.deadline.is_some() && !self.failed
+    }
+
+    #[inline]
+    pub(super) fn awaits_visible_retry(&self) -> bool {
+        !self.out_of_view && self.awaits_retry()
+    }
+
+    #[cfg(any(test, feature = "raster"))]
+    #[inline]
+    pub(super) fn has_failed(&self) -> bool {
+        self.failed
     }
 
     #[inline]
@@ -76,11 +147,11 @@ impl RetryState {
 
     #[inline]
     pub(super) fn is_backing_off(&self, now: Duration) -> bool {
-        !self.pending && self.deadline.is_some_and(|due| due > now)
+        !self.pending && !self.failed && self.deadline.is_some_and(|due| due > now)
     }
 
     pub(super) fn sync_view_presence(&mut self, in_view: bool) -> bool {
-        if !self.is_waiting() {
+        if !self.pending && self.deadline.is_none() {
             return false;
         }
         self.out_of_view = !in_view;
@@ -92,8 +163,9 @@ impl RetryState {
         self.delay = if self.delay.is_zero() {
             Duration::from_secs(1)
         } else {
-            self.delay.saturating_mul(2).min(Duration::from_secs(30))
+            self.delay.saturating_mul(2).min(LONGEST_PAUSE)
         };
+        self.failed = false;
         self.deadline = Some(now.saturating_add(self.delay));
     }
 
@@ -103,6 +175,7 @@ impl RetryState {
             return false;
         }
         self.deadline = None;
+        self.failed = false;
         self.delay = Duration::ZERO;
         self.stale = false;
         true
@@ -117,6 +190,7 @@ impl RetryState {
         if self.is_waiting() {
             return false;
         }
+        self.failed = false;
         self.deadline = Some(now.saturating_add(delay));
         self.out_of_view = out_of_view;
         true
@@ -131,6 +205,7 @@ impl RetryState {
         self.attempt = Some(attempt);
         self.pending = true;
         self.deadline = None;
+        self.failed = false;
         self.stale = false;
         self.out_of_view = out_of_view;
         self.issued_for = only_sources.map(<[String]>::to_vec);
@@ -143,8 +218,9 @@ impl RetryState {
         if self.pending {
             self.stale = true;
             false
-        } else if self.deadline.is_none() {
+        } else if !self.awaits_retry() {
             // A tile already backing off retries at its deadline with the new data.
+            self.failed = false;
             self.delay = Duration::ZERO;
             self.deadline = Some(now);
             self.out_of_view = out_of_view;
@@ -173,6 +249,17 @@ impl RetryState {
                 self.delay = Duration::ZERO;
                 self.deadline = stale.then_some(now);
                 None
+            }
+            RequestDisposition::Failed => {
+                self.delay = Duration::ZERO;
+                // Data that changed since the request was made is asked for at once.
+                self.failed = !stale;
+                self.deadline = Some(if stale {
+                    now
+                } else {
+                    now.saturating_add(LONGEST_PAUSE)
+                });
+                Some(self.issued_for.clone())
             }
             RequestDisposition::Retry => {
                 self.back_off(now);
@@ -204,6 +291,7 @@ impl RetryState {
         self.pending = false;
         self.stale = false;
         self.delay = Duration::ZERO;
+        self.failed = false;
         self.deadline = Some(now);
         self.out_of_view = true;
         self.issued_for = None;
