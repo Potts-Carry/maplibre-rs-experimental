@@ -25,33 +25,29 @@ impl DeepestVectorZoom {
         }
     }
 
-    fn reaches(world: &World, coords: WorldTileCoords) -> bool {
-        world
-            .resources
-            .get::<Self>()
-            .and_then(|deepest| deepest.0)
-            .is_none_or(|deepest| u8::from(coords.z) <= deepest)
+    /// The tile at the deepest zoom that holds all there is for the deeper `coords`.
+    fn last_tile_above(world: &World, coords: WorldTileCoords) -> Option<WorldTileCoords> {
+        let deepest = world.resources.get::<Self>()?.0?;
+        (u8::from(coords.z) > deepest)
+            .then(|| std::iter::successors(Some(coords), WorldTileCoords::get_parent))?
+            .find(|above| u8::from(above.z) == deepest)
     }
 }
 
 /// A vector tile counts as available once the worker has finished it; the frame's own tiles
 /// and their stand-ins are chosen from these, and uploaded from there.
 ///
-/// One past the sources' last zoom never is. It was finished for a style without sources or
-/// with deeper ones, holds nothing of the present ones and is not requested for them, while
-/// the ancestor at their last zoom holds it all.
+/// One past the sources' last zoom is only until its ancestor there is finished. It was made for
+/// a style without sources or with deeper ones and is not requested for the present ones, while
+/// that ancestor holds all of them. Until the ancestor arrives it may hold what there is to see.
 #[derive(Default)]
 pub(crate) struct VectorTilesDone;
 
 impl HasTile for VectorTilesDone {
     fn has_tile(&self, coords: WorldTileCoords, world: &World) -> bool {
-        DeepestVectorZoom::reaches(world, coords)
-            && world
-                .tiles
-                .query::<&VectorLayerBucketComponent>(coords)
-                .is_some_and(|buckets| buckets.done && !buckets.failed)
-            && !content::has_evicted_cpu_released_vector_layers(coords, world)
-            && !crate::mesh::has_evicted_released_mesh_layers(coords, world)
+        is_finished(world, coords)
+            && !DeepestVectorZoom::last_tile_above(world, coords)
+                .is_some_and(|last| is_finished(world, last))
     }
 
     fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
@@ -84,6 +80,15 @@ impl HasTile for VectorTilesDone {
             .pyramid_of::<VectorLayerBucketComponent>()
             .has_descendants(coords, max_depth)
     }
+}
+
+fn is_finished(world: &World, coords: WorldTileCoords) -> bool {
+    world
+        .tiles
+        .query::<&VectorLayerBucketComponent>(coords)
+        .is_some_and(|buckets| buckets.done && !buckets.failed)
+        && !content::has_evicted_cpu_released_vector_layers(coords, world)
+        && !crate::mesh::has_evicted_released_mesh_layers(coords, world)
 }
 
 #[cfg(test)]

@@ -49,7 +49,11 @@ fn a_tile_finished_before_the_source_was_known_does_not_hide_its_last_zoom() {
             ]
         })),
     );
-    assert_eq!(VectorTilesDone.get_available_parent(deep, &world), None);
+    assert_eq!(
+        VectorTilesDone.get_available_parent(deep, &world),
+        Some(deep),
+        "what the map shows stays until there is something to take its place"
+    );
     finish(&mut world, last);
     assert_eq!(
         VectorTilesDone.get_available_parent(deep, &world),
