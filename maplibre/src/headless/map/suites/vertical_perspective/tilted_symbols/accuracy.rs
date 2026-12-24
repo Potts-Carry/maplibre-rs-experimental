@@ -30,7 +30,7 @@ fn find_color_centroid(
             }
         }
     }
-    (count > 0).then(|| (sx / count as f64, sy / count as f64, count))
+    (count > 0).then_some((sx / count as f64, sy / count as f64, count))
 }
 
 pub(super) fn assert_placed_symbols_accurate(
