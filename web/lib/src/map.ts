@@ -117,6 +117,7 @@ export interface ArenaFrameTelemetry {
         awaitingImages: boolean
         cameraMoved: boolean
         workerResults: boolean
+        uploadsDeferred: boolean
     }
     stages: Array<{ name: string; ms: number }>
 }
