@@ -10,9 +10,13 @@ use std::{collections::VecDeque, time::Duration};
 
 use rustc_hash::FxHashMap as HashMap;
 
+mod lookup;
 mod mirror;
 
-use self::mirror::{process_mirrored_group, MirrorOutputs, PinnedOutcome};
+use self::{
+    lookup::{resolve_layer, resolve_paint_by_idx},
+    mirror::{process_mirrored_group, MirrorOutputs, PinnedOutcome},
+};
 use super::{
     layer_pass::slice::{LayerSliceProgress, SlicePlacementState, SliceStepContext},
     signatures::{build_epoch_groups, populate_obstructed_grid, EpochGroup, EpochLayer},
@@ -25,14 +29,8 @@ use crate::{
         eventually::Eventually, projection::ShaderProjectionData, upload_queue::UploadQueue,
         view_state::ViewState,
     },
-    sdf::{
-        collision_grid::CollisionGrid, query::PlacedSymbols, SymbolBufferPool, SymbolLayerData,
-        SymbolLayersDataComponent,
-    },
-    style::{
-        layer::{LayerPaint, SymbolPaint},
-        Style, StyleLayerId,
-    },
+    sdf::{collision_grid::CollisionGrid, query::PlacedSymbols, SymbolBufferPool, SymbolLayerData},
+    style::{layer::SymbolPaint, Style, StyleLayerId},
     tcs::world::World,
 };
 
@@ -481,24 +479,4 @@ impl ActiveEpoch {
             shelf_volumes: None,
         }
     }
-}
-
-fn resolve_layer<'a>(
-    world: &'a World,
-    coords: WorldTileCoords,
-    style_layer_id: &str,
-) -> Option<&'a SymbolLayerData> {
-    world
-        .tiles
-        .query::<&SymbolLayersDataComponent>(coords)?
-        .layers
-        .iter()
-        .find(|layer| layer.style_layer_id == style_layer_id)
-}
-
-fn resolve_paint_by_idx(style: &Style, idx: Option<usize>) -> Option<&SymbolPaint> {
-    style.layers.get(idx?).and_then(|l| match l.paint.as_ref() {
-        Some(LayerPaint::Symbol(paint)) => Some(paint),
-        _ => None,
-    })
 }
