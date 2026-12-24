@@ -12,7 +12,8 @@ use wasm_bindgen_futures::JsFuture;
 use web_sys::{Request, RequestCache, RequestInit, Response, WorkerGlobalScope};
 
 use self::cache::{
-    match_browser_cache, memory_cache_key, put_browser_cache, should_store_in_browser_cache,
+    delete_browser_cache, match_browser_cache, memory_cache_key, put_browser_cache,
+    should_store_in_browser_cache,
 };
 pub use self::cache::{
     BrowserMemoryCache, BROWSER_MEMORY_CACHE_CAP_BYTES, BROWSER_TILE_CACHE_NAME,
@@ -445,5 +446,13 @@ impl HttpClient for WHATWGFetchHttpClient {
         status: NetworkStatus,
     ) -> Result<HttpResponse, SourceFetchError> {
         self.execute(req, status).await
+    }
+
+    async fn forget_response(&self, req: &HttpRequest) {
+        self.memory
+            .remove(&memory_cache_key(&req.url, req.range, &req.headers));
+        if req.range.is_none() {
+            delete_browser_cache(&req.url).await;
+        }
     }
 }

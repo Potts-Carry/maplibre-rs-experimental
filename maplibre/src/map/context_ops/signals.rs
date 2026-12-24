@@ -8,13 +8,19 @@ use crate::{
 };
 
 impl MapContext {
-    /// Whether a failed tile request waits to be retried. Its deadline is noticed by a frame,
-    /// so a host that draws only on demand wakes when [`Self::next_retry_delay`] elapses.
+    /// Whether a tile request that failed temporarily waits to be retried. Its deadline is
+    /// noticed by a frame, so a host that draws only on demand wakes when
+    /// [`Self::next_retry_delay`] elapses.
+    ///
+    /// A tile that failed for good, because its source refuses the request or sends what is no
+    /// tile, is not counted: nothing says that it will ever come.
     pub fn has_scheduled_retries(&self) -> bool {
-        crate::io::tile_retry::next_retry_delay(&self.world).is_some()
+        crate::io::tile_retry::awaits_retry(&self.world)
     }
 
-    /// Shortest wait until a scheduled tile retry is due, or `None` when none waits.
+    /// Shortest wait until a failed tile is requested again, or `None` when none waits. Tiles
+    /// that failed for good count too. They are asked for again after 30 seconds, and after a
+    /// longer pause each time that they fail once more, up to 5 minutes.
     pub fn next_retry_delay(&self) -> Option<Duration> {
         self.next_retry_delay_at(None)
     }

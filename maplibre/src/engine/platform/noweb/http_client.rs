@@ -245,11 +245,7 @@ impl ReqwestHttpClient {
             Some(frontend) => frontend.acquire_io_permit().await,
             None => None,
         };
-        let normalized = reqwest::Url::parse(url)
-            .map(|parsed| parsed.to_string())
-            .unwrap_or_else(|_| url.to_owned());
-        let disk_key = format!("GET:{normalized}");
-        let Ok(Some((cached, _))) = manager.get(&disk_key).await else {
+        let Ok(Some((cached, _))) = manager.get(&cache::disk_key(url)).await else {
             return None;
         };
         if cached.status == StatusCode::NOT_FOUND.as_u16() {
@@ -485,6 +481,10 @@ impl HttpClient for ReqwestHttpClient {
         status: NetworkStatus,
     ) -> Result<HttpResponse, SourceFetchError> {
         self.execute(req, status).await
+    }
+
+    async fn forget_response(&self, req: &HttpRequest) {
+        self.drop_stored(req).await;
     }
 }
 

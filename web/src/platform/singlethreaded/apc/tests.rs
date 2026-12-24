@@ -71,7 +71,11 @@ fn dem_reply_outside_a_worker_returns_a_transport_error() {
 fn final_outcomes_round_trip_with_attempt_and_retry_state() {
     use maplibre::io::tile_retry::RequestDisposition;
     for kind in [RequestKind::Raster, RequestKind::Dem, RequestKind::Vector] {
-        for disposition in [RequestDisposition::Complete, RequestDisposition::Retry] {
+        for disposition in [
+            RequestDisposition::Complete,
+            RequestDisposition::Failed,
+            RequestDisposition::Retry,
+        ] {
             let expected = TileRequestOutcome {
                 coords: Default::default(),
                 kind,

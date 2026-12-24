@@ -36,7 +36,8 @@ impl HeadlessMap {
         }
     }
 
-    /// Whether any failed tile request has a scheduled backoff retry waiting.
+    /// Whether a tile request that failed temporarily waits to be retried; see
+    /// [`crate::context::MapContext::has_scheduled_retries`].
     pub fn has_scheduled_retries(&self) -> bool {
         self.map_context.has_scheduled_retries()
     }

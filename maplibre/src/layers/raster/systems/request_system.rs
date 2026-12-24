@@ -142,13 +142,22 @@ fn pending_sources_for_coord<'a>(
     target_sources: &'a [RasterSourceId],
     retry_due: bool,
 ) -> Vec<&'a RasterSourceId> {
-    target_sources
+    let pending: Vec<_> = target_sources
         .iter()
         .filter(|source| {
             !source_ready_at(world, source, coords)
                 || (retry_due && tile_retry::source_pending_refresh(world, coords, source.name()))
         })
-        .collect()
+        .collect();
+    // A request ends the tile's pause, so one for a source that is new to it also asks again
+    // for those that failed.
+    if !retry_due
+        && !pending.is_empty()
+        && tile_retry::has_failed(world, coords, RequestKind::Raster)
+    {
+        return target_sources.iter().collect();
+    }
+    pending
 }
 
 impl<E: Environment, T: RasterTransferables> RequestSystem<E, T> {

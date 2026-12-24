@@ -144,3 +144,108 @@ fn cancelled_kept_resident_tile_stays_quiet_offscreen_and_is_due_on_reentry() {
     refresh_tiles(&mut world, RequestKind::Vector, &[coords]);
     assert!(due(&mut world, coords, RequestKind::Vector));
 }
+
+/// Asks for the tile and lets the request end; returns the time until it is asked for again.
+fn pause_after(world: &mut World, disposition: RequestDisposition) -> Option<Duration> {
+    let (coords, kind) = (WorldTileCoords::default(), RequestKind::Raster);
+    let attempt = next_attempt(world);
+    started(world, coords, kind, attempt, None);
+    completed(
+        world,
+        TileRequestOutcome {
+            coords,
+            kind,
+            attempt: Some(attempt),
+            disposition,
+        },
+    );
+    next_retry_delay(world)
+}
+
+/// Moves the clock that the host hands in.
+fn pass(world: &mut World, time: Duration) {
+    world
+        .resources
+        .get_or_init_mut::<crate::tcs::frame_input::FrameInput>()
+        .timestamp += time;
+}
+
+/// The pauses in seconds after each of so many refusals in a row, each waited out.
+fn pauses_after_refusals(world: &mut World, refusals: usize) -> Vec<u64> {
+    (0..refusals)
+        .map(|_| {
+            let pause = pause_after(world, RequestDisposition::Failed).expect("a time to ask");
+            pass(world, pause);
+            assert!(due(world, WorldTileCoords::default(), RequestKind::Raster));
+            pause.as_secs()
+        })
+        .collect()
+}
+
+#[test]
+fn a_tile_that_is_refused_again_and_again_is_asked_for_less_and_less() {
+    let mut world = World::default();
+    pass(&mut world, Duration::from_secs(7));
+    assert_eq!(
+        pauses_after_refusals(&mut world, 6),
+        [30, 60, 120, 240, 300, 300]
+    );
+    assert_eq!(
+        pause_after(&mut world, RequestDisposition::Complete),
+        None,
+        "a tile that came is done"
+    );
+    assert_eq!(
+        pauses_after_refusals(&mut world, 2),
+        [30, 60],
+        "a tile that came is refused for the first time again"
+    );
+}
+
+#[test]
+fn only_what_can_mend_a_refusal_shortens_its_pause() {
+    let mut world = World::default();
+    pass(&mut world, Duration::from_secs(7));
+    assert_eq!(pauses_after_refusals(&mut world, 2), [30, 60]);
+    for seconds in [1, 2] {
+        assert_eq!(
+            pause_after(&mut world, RequestDisposition::Retry),
+            Some(Duration::from_secs(seconds)),
+            "a temporary failure has its own pause"
+        );
+    }
+    assert_eq!(
+        pauses_after_refusals(&mut world, 1),
+        [120],
+        "a temporary failure in between mends nothing"
+    );
+
+    let refreshed = [WorldTileCoords::default()];
+    refresh_tiles(&mut world, RequestKind::Raster, &refreshed);
+    assert_eq!(next_retry_delay(&world), Some(Duration::ZERO));
+    assert_eq!(
+        pauses_after_refusals(&mut world, 2),
+        [30, 60],
+        "the data changed while the tile waited"
+    );
+
+    let attempt = next_attempt(&mut world);
+    let [coords] = refreshed;
+    started(&mut world, coords, RequestKind::Raster, attempt, None);
+    refresh_tiles(&mut world, RequestKind::Raster, &refreshed);
+    completed(
+        &mut world,
+        TileRequestOutcome {
+            coords,
+            kind: RequestKind::Raster,
+            attempt: Some(attempt),
+            disposition: RequestDisposition::Failed,
+        },
+    );
+    assert_eq!(next_retry_delay(&world), Some(Duration::ZERO));
+    assert_eq!(
+        pauses_after_refusals(&mut world, 1),
+        [30],
+        "the data changed while the request was under way"
+    );
+}

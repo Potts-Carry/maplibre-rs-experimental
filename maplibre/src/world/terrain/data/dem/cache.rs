@@ -54,11 +54,25 @@ pub(crate) async fn load_dem_tile<HC: HttpClient>(
     circumference_meters: f64,
     claim: &SharedTileClaim,
 ) -> Result<(Arc<CachedDemEntry>, SharedTileSlot), CachedTileFailure> {
+    let encoding = (unpack, circumference_meters);
+    let loaded = load_or_reuse(cache, client, source, coords, encoding, claim).await;
+    if matches!(loaded, Err(CachedTileFailure::Decode(_))) {
+        client.forget_tile(coords, source).await;
+    }
+    loaded
+}
+
+async fn load_or_reuse<HC: HttpClient>(
+    cache: &AssetCache,
+    client: &SourceClient<HC>,
+    source: &SourceType,
+    coords: &WorldTileCoords,
+    (unpack, circumference_meters): ([f64; 4], f64),
+    claim: &SharedTileClaim,
+) -> Result<(Arc<CachedDemEntry>, SharedTileSlot), CachedTileFailure> {
     let Some(url) = source.format(coords) else {
-        return Err(CachedTileFailure::Transport {
-            retryable: false,
-            message: format!("tile coordinates {coords} are outside the addressable range"),
-        });
+        // No source has a tile outside the addressable range.
+        return Err(CachedTileFailure::NotFound);
     };
     let is_mock =
         url.contains("127.0.0.1") || url.contains("localhost") || url.contains("/unstable/");

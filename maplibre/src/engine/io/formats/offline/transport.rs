@@ -102,4 +102,11 @@ impl<HC: HttpClient, S: OfflineStore> HttpClient for OfflineHttpClient<HC, S> {
         }
         Ok(body)
     }
+
+    async fn forget_response(&self, req: &HttpRequest) {
+        if let Err(error) = self.store.remove_ambient_resource(&req.url).await {
+            tracing::warn!(address = req.url.split('?').next(), %error, "an unusable answer stays in the offline store");
+        }
+        self.inner.forget_response(req).await;
+    }
 }
