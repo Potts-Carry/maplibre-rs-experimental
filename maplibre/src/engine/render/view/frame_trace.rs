@@ -308,10 +308,13 @@ pub(crate) fn record_finished_frame(
     finished.draws = draws;
     signals.last = finished;
     let animating = std::mem::take(&mut signals.animating);
+    let deferring_uploads = std::mem::take(&mut signals.deferring_uploads);
     if eye == 0 {
         signals.dirty = animating;
+        signals.uploads_deferred = deferring_uploads;
     } else {
         signals.dirty |= animating;
+        signals.uploads_deferred |= deferring_uploads;
     }
     if eye == 0 && signals.cameras.first() != Some(&drawn) {
         signals.camera_revision = signals.camera_revision.wrapping_add(1);

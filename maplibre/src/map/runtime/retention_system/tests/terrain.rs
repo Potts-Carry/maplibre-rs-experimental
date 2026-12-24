@@ -13,6 +13,8 @@ use crate::{
     vector::VectorLayerBucketComponent,
 };
 
+mod missing_heights;
+
 fn spawn_settled_vector(world: &mut World, coords: WorldTileCoords) {
     world
         .tiles
