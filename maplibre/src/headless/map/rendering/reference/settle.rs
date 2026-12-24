@@ -7,7 +7,6 @@ use crate::{
     render::{
         camera::EyeFrustum,
         eye_covering::ReferenceDetailMode,
-        view_state::ViewStatePadding,
         xr::{EyeTarget, XrEye},
     },
 };
@@ -68,7 +67,7 @@ pub(super) fn reference_missing_tiles(map: &mut HeadlessMap) -> usize {
         &map.map_context.style,
         &map.map_context.view_state,
         &map.map_context.world,
-        ViewStatePadding::Tight,
+        crate::render::view_state::ViewStatePadding::Tight,
     ) {
         let resources = map
             .map_context

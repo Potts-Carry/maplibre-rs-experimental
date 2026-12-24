@@ -3,9 +3,10 @@
 use super::{
     group_state::{valid_entry, VectorGroupResources, VectorGroupState},
     line_mode_for_entry, overlaps, resolve_circle_pipeline, resolve_extrusion_elevation,
-    resolve_extrusion_pipeline, resolve_line_dashes, resolve_line_pipeline, resolve_pattern_resources,
-    resolve_terrain_active, resolve_terrain_resources, resolve_translucent_pattern,
-    resolve_vector_pipeline, resolve_vector_pool, terrain_tile_has_finer_vector_cover, LineMode,
+    resolve_extrusion_pipeline, resolve_line_dashes, resolve_line_pipeline,
+    resolve_pattern_resources, resolve_terrain_active, resolve_terrain_resources,
+    resolve_translucent_pattern, resolve_vector_pipeline, resolve_vector_pool,
+    terrain_tile_has_finer_vector_cover, LineMode,
 };
 use crate::{
     render::{

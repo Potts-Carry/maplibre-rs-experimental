@@ -252,9 +252,9 @@ fn external_eye_roll_preserves_world_label_orientation_and_readability() {
         map.run_xr_frame(frame(90.0)).expect("rolled eye");
         let (rolled_count, rolled) = colored_bounds(&read_blocking(&map), 0);
         assert!(
-        rolled_count > 70 && rolled[3] - rolled[1] > rolled[2] - rolled[0],
-        "a world-fixed word rotates in the eye image, rather than following head roll: {rolled:?}"
-    );
+            rolled_count > 70 && rolled[2] - rolled[0] > rolled[3] - rolled[1],
+            "straight down, where the ground has no up, a word stands along the screen: {rolled:?}"
+        );
         for roll in [0.01, -0.01, 0.02, -0.02, 0.0] {
             map.run_xr_frame(frame(roll)).expect("head motion");
             assert!(
