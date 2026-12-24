@@ -231,7 +231,9 @@ pub fn upload_system(
         queue,
         &upload_sources.active_painted_tiles,
     );
-    if deferred || paint_settle_pending || spatial_deferred {
+    if deferred || spatial_deferred {
+        crate::render::frame_signals::defer_uploads(world);
+    } else if paint_settle_pending {
         crate::render::frame_signals::keep_animating(world);
     }
     super::request_system::reconcile_upload_permits(
