@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["PrepackStorage"],"fn":["push_half_compact","push_quarter_compact_fill","upgrade_fill_to_standard","upgrade_half_to_standard"],"struct":["StreamingPrepack"]};

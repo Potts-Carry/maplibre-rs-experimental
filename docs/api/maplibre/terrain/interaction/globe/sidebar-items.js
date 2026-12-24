@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["globe_pose","keep_globe_camera_above_terrain","place_anchor_at_pixel","recalculate_globe_zoom_and_center","terrain_anchor_at","zoom_globe_keeping_anchor"],"struct":["TerrainAnchor"]};

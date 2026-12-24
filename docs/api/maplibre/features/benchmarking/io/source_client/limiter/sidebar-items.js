@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["acquire_heavy_tile_slot","acquire_slot","current_heavy_tile_limit","release_slot"],"static":["LIMITER"],"struct":["HeavyTileSlot","PendingUploadPermits","PermitState","SharedTileClaim","SharedTileSlot"]};

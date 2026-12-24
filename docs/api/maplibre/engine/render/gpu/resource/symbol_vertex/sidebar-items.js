@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["clamp_sym_i16","clamp_sym_u16","decode_sym_angle_rad","encode_sym_angle_u16","is_canonical_symbol_quad_indices","pack_line_centre_in_word","quantize_sym_radius_q4"],"struct":["GpuSymbolQuad","ShaderSymbolVertex","SymbolTileUniform"]};

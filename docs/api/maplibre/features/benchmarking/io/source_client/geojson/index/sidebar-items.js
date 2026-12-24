@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["EXTENT"],"enum":["GeoJsonError"],"fn":["build_clusters","feature_ids_with","integer_id","is_single_point","numeric_feature_id","source_filter"],"mod":["clip","coverage","encode","line_metrics","read","simplify","tiling"],"struct":["Entry","GeoJsonIndex","Geometry","IndexBuilder","IndexedFeature"],"type":["Point","Ring"]};

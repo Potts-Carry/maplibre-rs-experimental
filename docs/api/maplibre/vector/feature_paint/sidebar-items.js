@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["BucketEntryKind"],"fn":["pack_circle_colors"],"mod":["wire"],"struct":["BucketFeatureEntry","TileFeaturePaintComponent"]};

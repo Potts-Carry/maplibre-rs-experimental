@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["clip_metrics","corner_miter_ratio","joins_within_round_limit","path_length"],"mod":["clip"]};

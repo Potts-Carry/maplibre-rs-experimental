@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_PAGE_FEATURE_META","DEFAULT_PAGE_INDICES","DEFAULT_PAGE_LAYER_META","DEFAULT_PAGE_VERTICES","NO_SLAB"],"enum":["FmStorageKind"],"fn":["default_page_vertices_for_stride"],"struct":["BufferSlab","ElementStrides","PageFactory","SharedVertexAlloc","SlabAllocation","SlabDestroyer","SlabRequest","VertexSlab"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["MAX_TILES_IN_FLIGHT"],"fn":["request_budget","tiles_in_flight","total_tile_requests"]};

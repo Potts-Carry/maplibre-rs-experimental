@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["MeshDecodeError","MeshMValueScope"],"fn":["collect_m_value_spans","height_mode_from_mlt","m_values_atom_at","validate_mesh_topology"],"struct":["DecodedMeshLayer"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"macro":[["define_label",1]],"trait":["DynEq","DynHash"]};

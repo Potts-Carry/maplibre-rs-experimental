@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"struct":["HttpCacheFrontend","InProcessRoutes","ReqwestHttpClient"],"type":["InProcessHandler"]};

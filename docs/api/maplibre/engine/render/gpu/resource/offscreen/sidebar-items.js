@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["offscreen_texture_descriptor","offscreen_texture_usage"],"struct":["BufferedTextureHead"]};

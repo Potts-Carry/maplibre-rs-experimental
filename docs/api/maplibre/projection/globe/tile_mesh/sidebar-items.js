@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["NORTH_POLE_Y","SOUTH_POLE_Y"],"enum":["TileIndexType","TileMeshError","TileMeshIndices","TileMeshIndicesRef"],"fn":["create_tile_mesh","create_tile_mesh_into"],"struct":["TileMesh","TileMeshOptions","TileMeshScratch","TileMeshVertex","TileMeshViews"]};

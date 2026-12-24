@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_BUDGET_BYTES","NEGATIVE_TTL"],"enum":["AssetFailure","Claim","Slot"],"fn":["is_stale_failure","take_waiters","wake"],"struct":["AssetCache","Entry","Flight","Shared","State"]};

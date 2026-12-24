@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["into_descendant","slice_descendant"]};

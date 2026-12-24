@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"mod":["render_bundle"],"struct":["DrawCapabilities","PassStats","RenderStats","TrackedRenderPass"]};

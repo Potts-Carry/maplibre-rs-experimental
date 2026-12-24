@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["DRAPE_SIZE","MIN_DRAPE_SIZE","UNIFORM_STRIDE"],"struct":["DrapeScratch","TerrainDraw","TerrainFog","TerrainResources","TerrainTileUniforms"]};

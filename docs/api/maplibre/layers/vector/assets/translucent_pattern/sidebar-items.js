@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["create_layer_bind_group","image_fingerprint","layout_entries","upload_texture"],"mod":["uniforms"],"struct":["CachedTexture","LayerEntry","TranslucentPatternResources"]};
+window.SIDEBAR_ITEMS = {"fn":["create_layer_bind_group","image_fingerprint","layout_entries","upload_texture"],"mod":["uniforms"],"struct":["CachedTexture","LayerEntry","PatternUpdate","TranslucentPatternResources"]};

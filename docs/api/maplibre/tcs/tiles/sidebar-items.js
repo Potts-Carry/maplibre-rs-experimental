@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"struct":["Tile","TileSpawnResult"],"trait":["ComponentQuery","ComponentQueryMut","TileComponent","TileGeometryStore"],"type":["Tiles"]};

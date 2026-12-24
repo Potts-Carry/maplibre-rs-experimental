@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"mod":["asset_cache","geojson","image_providers","limiter","network","request","tile_cache"],"struct":["HttpResponseError","HttpSourceClient","SourceClient","SourceFetchError","TemporarySourceError","TileNotFound"],"trait":["HttpClient"],"type":["HTTPClientFactory"]};

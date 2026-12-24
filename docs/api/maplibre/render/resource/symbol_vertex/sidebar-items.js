@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["is_canonical_symbol_quad_indices"],"struct":["GpuSymbolQuad","ShaderSymbolVertex","SymbolTileUniform"]};

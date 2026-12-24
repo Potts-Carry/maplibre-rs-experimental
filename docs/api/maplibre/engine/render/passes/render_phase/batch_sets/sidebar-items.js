@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["BinnedRenderPhaseBatchSet","BinnedRenderPhaseBatchSets","FallbackInstanceBufferMode"],"struct":["BinnedRenderPhaseBatch"]};

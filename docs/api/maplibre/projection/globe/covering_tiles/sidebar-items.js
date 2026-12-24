@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["GlobeCoveringError","ZoomRounding"],"fn":["covering_tiles","elevation_for_tile_culling"],"struct":["GlobeCoveringOptions","SourceZoomRange"]};

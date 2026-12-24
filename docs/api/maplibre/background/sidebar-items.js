@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"mod":["altitude","buffers","globe_sky","queue_system","render_commands","resource_system"],"struct":["BackgroundPlugin"]};

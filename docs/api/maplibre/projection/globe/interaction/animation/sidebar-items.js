@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["jump_to_target"],"struct":["GlobeCameraTarget","GlobeEase","GlobeFly"]};

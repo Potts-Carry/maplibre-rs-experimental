@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["ProjectionBinding","ProjectionStateError"],"fn":["covering_region","globe_camera_for_view","projection_data_for_view","terrain_region","view_region_for_projection"],"struct":["CoveringRequest","ElevationBoundsView","ProjectionGpuResources","ShaderProjectionData","TerrainElevationBridge"],"trait":["TerrainElevationSource"]};

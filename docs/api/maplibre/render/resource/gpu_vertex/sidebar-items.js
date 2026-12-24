@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["CompactVertexFormat"],"fn":["can_encode_compact_extrusion","can_encode_compact_fill","encode_prepacked_vertices","unpack_compact_extrusion_vertices","unpack_compact_fill_vertices","unpack_compact_outlined_fill_vertices"],"struct":["EmptyLayerMetadata","GpuShaderVertex"],"trait":["PoolVertex"]};

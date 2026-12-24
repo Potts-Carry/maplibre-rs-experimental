@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["MeshHeightMode"],"mod":["build","transferables"],"struct":["AvailableMeshLayerBucket","DefaultMeshLayerTessellated","MeshFeatureSpan","MeshLayerBucketComponent","MeshLayerPayload","MeshPlugin"],"trait":["MeshLayerTessellated","MeshTransferables"],"type":["MeshBufferPool"]};

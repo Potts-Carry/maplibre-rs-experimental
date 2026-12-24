@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["key_of_value","pattern_key","pattern_value"]};

@@ -1,2 +1,2 @@
-window.ALL_CRATES = ["maplibre"];
-//{"start":21,"fragment_lengths":[10]}
+window.ALL_CRATES = [{"c":"maplibre"}];
+//{"start":21,"fragment_lengths":[16]}

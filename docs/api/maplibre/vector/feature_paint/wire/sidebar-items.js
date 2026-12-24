@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["decode_feature_paint","encode_feature_paint"]};

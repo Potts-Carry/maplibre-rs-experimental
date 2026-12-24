@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["AltitudeReference"],"struct":["Orientation3d","Placement3d","ViewSlotMask"]};

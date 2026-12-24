@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["RequestKind","ResourceReady"],"fn":["count_drape_redraws","eye_index","host_frame_in_progress","is_later_eye","keep_animating","last_host_frame","mark_dirty","resource_ready","saturating_add_usize","signals"],"struct":["EyeInFrame","FrameSignals","FrameStats","RedrawReasons"]};

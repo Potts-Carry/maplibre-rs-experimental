@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["ProjectionDataError"],"fn":["compose_projection_data","compute_globe_clipping_plane","tile_mercator_coordinates"],"struct":["GlobeViewGeometry","ProjectionDataParams","ProjectionMatrices","RendererProjectionData"]};

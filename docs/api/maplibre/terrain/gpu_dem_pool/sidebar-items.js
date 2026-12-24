@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["MAX_GPU_DEM_TEXTURES"],"struct":["GpuDemEntry","GpuDemPool"]};

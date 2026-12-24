@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["compact_sliced_layer","slice_descendant","slice_layer"]};

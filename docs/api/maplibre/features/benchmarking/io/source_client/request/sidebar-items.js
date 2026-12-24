@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["CachePolicy","ResourceKind"],"fn":["cache_control_forbids_store","decode_base64","decode_data_url","is_remote_http_url","looks_like_glyph_range","percent_decode_bytes"],"struct":["ByteRange","DataUrlError","HttpRequest","HttpResponse","RangeOutOfBounds","TransformSlot"],"type":["RequestTransform"]};

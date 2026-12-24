@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"struct":["SetDemLayerBindGroup","SetDemPipeline","SetDemViewBindGroup"],"type":["DrawDemTiles"]};

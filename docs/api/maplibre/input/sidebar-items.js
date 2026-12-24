@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["ButtonState","InputEvent","MouseScrollDelta","NavKey","PointerButton","TouchPhase"],"fn":["apply_north_detent","elastic_clamp","normalize_angle_deg","rubber_band","spring_step"],"mod":["projection"],"struct":["CameraElasticConfig","CameraElasticState","InputController","ModifiersState","PanInertia"],"trait":["UpdateState"]};

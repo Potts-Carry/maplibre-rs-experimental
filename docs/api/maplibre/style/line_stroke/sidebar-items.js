@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["DEFAULT_ROUND_LIMIT","STROKE_LAYOUT"],"enum":["LineCap","LineJoin"],"struct":["LineStroke"]};

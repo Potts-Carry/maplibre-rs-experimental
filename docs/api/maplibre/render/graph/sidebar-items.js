@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["RenderGraphError"],"mod":["draw_graph"],"struct":["EmptyNode","RenderContext","RenderGraph"],"trait":["Node"]};

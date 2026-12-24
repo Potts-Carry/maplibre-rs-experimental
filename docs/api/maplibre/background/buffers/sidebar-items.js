@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["background_color","globe_tile_metadata","globe_tile_metadata_with_vp","globe_tiles","sky_metadata","sky_metadata_with_camera","world_rows"],"struct":["BackgroundBuffers","BackgroundGpuBuffers"]};

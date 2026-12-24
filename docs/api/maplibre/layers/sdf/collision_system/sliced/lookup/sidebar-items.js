@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["resolve_layer","resolve_paint_by_idx"]};

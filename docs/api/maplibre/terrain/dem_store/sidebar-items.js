@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["backfill_source_neighbours","canonical_dem_source","decode_image_to_dem","dem_unpack_for_source","equivalent_dem_sources","ingest_source_dem","ingest_source_dem_with_style","is_terrain_source","release_terrain_store_mirrors","sync_terrain_dem_to_store"],"struct":["DemLayersComponent"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["OPENGL_TO_WGPU_MATRIX","REVERSED_Z"],"enum":["ExternalViewError"],"struct":["ExternalAnchor","ExternalView","EyeFrustum","ViewProjectionError"]};

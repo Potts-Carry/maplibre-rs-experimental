@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["ProjectionMode"],"struct":["ProjectedWindowPoint","ResolvedFrameView","ShaderProjectionData"]};

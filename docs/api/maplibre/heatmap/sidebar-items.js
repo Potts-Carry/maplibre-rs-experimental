@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"mod":["render_commands","resources"],"struct":["HeatmapDensityPhase","HeatmapPlugin","HeatmapResources"]};

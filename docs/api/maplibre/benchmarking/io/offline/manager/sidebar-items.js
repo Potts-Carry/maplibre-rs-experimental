@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["OfflineDownloadError","OfflineDownloadState"],"struct":["OfflineCancellationToken","OfflineDownloadProgress","OfflineHttpClient","OfflineManager"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["FlightOutcome"],"struct":["FlightId","MapContext"]};

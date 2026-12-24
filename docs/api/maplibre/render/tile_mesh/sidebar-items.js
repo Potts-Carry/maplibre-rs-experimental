@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["GpuTileMeshError","TileMeshUsage"],"struct":["GlobeTileMeshCache","GpuTileMesh","GpuTileMeshVertex","MaskPipeline"]};

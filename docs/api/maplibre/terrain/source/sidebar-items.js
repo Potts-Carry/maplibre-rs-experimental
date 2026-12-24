@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["dem_source"],"struct":["DemSource"]};

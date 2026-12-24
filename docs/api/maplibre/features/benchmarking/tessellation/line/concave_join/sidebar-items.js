@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["collect_concave_splits","emit_split_vertices","recover_closed_start_normals","rewrite_split_indices","split_unclipped_concave_joins"],"struct":["SplitJoin"]};

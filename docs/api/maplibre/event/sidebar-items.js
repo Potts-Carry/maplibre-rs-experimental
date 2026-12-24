@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["MapErrorKind","MapEvent"],"struct":["ListenerId","MapEventBus","MapEventReceiver"]};

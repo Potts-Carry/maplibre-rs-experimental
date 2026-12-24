@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["MbtilesFormatError","MbtilesUrl"],"struct":["MbtilesClient","MbtilesError","MbtilesReader"]};

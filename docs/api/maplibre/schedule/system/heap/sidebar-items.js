@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["live_bytes"],"struct":["HeapSampler"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"mod":["grid","json","label","math"],"struct":["ChangeObserver","FPSMeter"],"trait":["SignificantlyDifferent"]};

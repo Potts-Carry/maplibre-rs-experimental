@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["ASSUMED_DRAPE_COST"],"struct":["DrapeCost","DrapeTimerSlot"]};

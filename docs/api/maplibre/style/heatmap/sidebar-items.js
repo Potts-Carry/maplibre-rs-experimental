@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["RAMP_TEXELS"],"struct":["HeatmapPaint"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["OfflineStoreError"],"struct":["OfflineRegionId","OfflineRegionStatus","OfflineRegionSummary"],"trait":["OfflineStore"]};

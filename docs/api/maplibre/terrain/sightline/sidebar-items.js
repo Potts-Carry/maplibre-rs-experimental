@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["LoadedGroundError","TargetAltitude","TerrainPick","Visibility"],"fn":["pick_globe_terrain","target_view"],"struct":["DrawnTerrain","LoadedGround","TargetView","TerrainHit","TerrainUnknown"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["NetworkStatus"],"struct":["NetworkState","OfflineError"],"type":["Connectivity"]};

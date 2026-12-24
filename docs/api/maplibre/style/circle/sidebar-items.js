@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["CirclePitchAlignment","CirclePitchScale"],"struct":["CirclePaint"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["build_feature_props","decode_columnar_layer","decode_columnar_parsed","geometry_type_of","mlt_geom_type_to_filter","props_for_style","props_with_geometry","props_without_geometry","stream_layer_slice","stream_linestring","stream_mlt_geometry","stream_polygon","stream_ring"],"struct":["ColumnarLayer"]};

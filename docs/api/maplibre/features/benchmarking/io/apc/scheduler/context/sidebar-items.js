@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["invoke_optional_waker","load_optional_flag","mark_optional_flag","send_on_channel"],"struct":["SchedulerContext"]};

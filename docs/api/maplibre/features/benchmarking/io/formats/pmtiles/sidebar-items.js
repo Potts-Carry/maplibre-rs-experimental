@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_DEPTH"],"enum":["LeafFetch","LocateOutcome"],"fn":["build_range_request","etag_mismatch","is_stale_revision_error","notify_host_invalidation","parse_dir","parse_header","range_response"],"mod":["cache","client","format"],"struct":["ArchiveRequest","PmtilesReader"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["emit_shared_group_layers","eval_sort_key","intersect_spans","tessellate_union","tessellate_union_with_fallback"],"static":["NEXT_SHARED_GEOMETRY_KEY"],"struct":["FeatureSpan"]};

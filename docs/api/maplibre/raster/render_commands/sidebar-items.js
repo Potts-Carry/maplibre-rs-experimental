@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"struct":["DrawRasterTile","DrawRasterTiles","SetRasterPaintBindGroup","SetRasterTilePipeline","SetRasterViewBindGroup"]};

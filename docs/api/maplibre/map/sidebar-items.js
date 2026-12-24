@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["CurrentMapContext","MapError"],"mod":["camera","context_ops","custom_layers","frame","handle","init","prewarm","runtime","sources","terrain_drape"],"struct":["BinnedRenderPhasePlugin","Map","PendingMapContext","RenderPlugin","TerrainPlugin"]};
+window.SIDEBAR_ITEMS = {"enum":["CurrentMapContext"],"mod":["camera","context_ops","custom_layers","frame","handle","init","prewarm","runtime","sources","terrain_drape"],"struct":["Map","PendingMapContext"]};

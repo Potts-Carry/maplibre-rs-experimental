@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["GeometryBucketKey","SelectedSet"],"fn":["bucket_key","build_shared_layer_indices","collect_active_selections","collect_group_bucket_keys","dispatch_source_layer_groups","process_ordered_layers","process_shared_group","process_source_layer_group","union_selected_indices"],"mod":["fill_outlined","union"],"struct":["SourceLayerGroupArgs"]};

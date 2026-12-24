@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["append_floor_from_roof","extrude_caps","extrude_walls","orient_cap_triangles","push_wall_steps"]};

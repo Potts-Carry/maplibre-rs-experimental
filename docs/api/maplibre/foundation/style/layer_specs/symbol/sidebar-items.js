@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["FEATURE_NUMBER_PROPERTIES","ZOOM_ONLY_ENUMS","ZOOM_ONLY_PAINT_ENUMS"],"enum":["SymbolEval","SymbolPropertySpec","TextWritingMode"],"fn":["is_layout","property","supports"],"mod":["shaping"],"struct":["CompiledEntry","CompiledProperties","SymbolPaint"]};
+window.SIDEBAR_ITEMS = {"constant":["FEATURE_NUMBER_PROPERTIES","ZOOM_ONLY_ENUMS","ZOOM_ONLY_PAINT_ENUMS"],"enum":["SymbolEval","SymbolPropertySpec","TextWritingMode"],"fn":["is_layout","property","supports"],"mod":["compiled","shaping"],"struct":["SymbolPaint"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["MERCATOR_LATITUDE_LIMIT"],"fn":["radius_pixels","style_zoom"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["decode_octahedral_normal","encode_octahedral_normal"],"struct":["MeshVertex"]};

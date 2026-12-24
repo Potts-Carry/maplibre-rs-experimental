@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["bounds_from_points","div_away","div_ceil","div_floor"],"struct":["Aabb2","Aabb3","FloatOrd","Plane"]};

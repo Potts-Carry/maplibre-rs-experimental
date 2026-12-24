@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["all_work_finished","drain_batch_queue","drain_single_queue","has_buffered_items","is_attempt_cancelled","is_buffer_empty","prune_cancelled_buffer","prune_cancelled_queue","push_filtered","resolve_call_waker","store_wrapped_waker"],"mod":["context","dispatch"],"struct":["SchedulerAsyncProcedureCall"],"type":["ArrivalWaker","SharedArrivalWaker"]};

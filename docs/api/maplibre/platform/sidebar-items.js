@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["MIN_WEBGL_BUFFER_SIZE"],"fn":["lock_unpoisoned","native_http_client","run_multithreaded"],"mod":["http_client","scheduler"],"struct":["ReqwestOffscreenKernelEnvironment"],"type":["NativeHttpClient"]};

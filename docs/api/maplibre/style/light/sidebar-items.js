@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["LightAnchor","LightError"],"struct":["ExtrusionLight","LightSpecification"]};

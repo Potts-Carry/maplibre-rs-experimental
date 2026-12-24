@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["center_target_system","ground_center"]};

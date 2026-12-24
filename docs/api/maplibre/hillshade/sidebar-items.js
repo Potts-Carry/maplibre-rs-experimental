@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["DemLayerKind"],"fn":["dem_layer_kind"],"mod":["render_commands","resources"],"struct":["HillshadePlugin","HillshadeResources"]};

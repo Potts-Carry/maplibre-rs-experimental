@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["clamp_pan_inertia_center","pan_camera_by_pixels","pan_center_to_anchor","pan_surface_location"],"mod":["animation","bounds","zoom"],"struct":["GlobePanUpdate"]};

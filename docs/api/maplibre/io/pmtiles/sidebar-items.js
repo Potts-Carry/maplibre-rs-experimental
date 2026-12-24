@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["PmtilesFormatError","PmtilesUrl"],"struct":["PmtilesClient","PmtilesError","PmtilesReader"]};

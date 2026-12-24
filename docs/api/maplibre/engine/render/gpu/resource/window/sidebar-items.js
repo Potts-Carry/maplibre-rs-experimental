@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["clamped_device_limit","select_alpha_mode","strip_srgb"],"struct":["WindowHead"]};

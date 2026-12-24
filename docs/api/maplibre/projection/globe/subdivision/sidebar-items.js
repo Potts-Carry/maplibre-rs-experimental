@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["SubdivisionError"],"fn":["granularity_for_zoom","subdivide_line_segment","subdivide_line_segment_on_grid","subdivide_triangles","subdivide_triangles_from"],"struct":["FillSubdivisionOptions"]};

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {};
+window.SIDEBAR_ITEMS = {"mod":["apc","cpu_work","formats","scheduler","source_client","source_type","tile_queue","tile_sources"],"struct":["RawLayer"]};

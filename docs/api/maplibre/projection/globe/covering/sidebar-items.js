@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["GlobeTileBoundsError"],"fn":["distance_to_tile_2d","globe_tile_bounding_volume","nearest_tile_wrap","tile_spherical_cap"],"struct":["GlobeTileBoundingVolume","TileElevationRange","TileSphericalCap"],"trait":["TileElevationProvider"]};

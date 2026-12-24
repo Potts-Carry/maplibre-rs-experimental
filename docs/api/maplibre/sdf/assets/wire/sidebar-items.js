@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["decode_symbol_features","encode_symbol_features"],"struct":["LineLabelWire","SymbolFeature"]};

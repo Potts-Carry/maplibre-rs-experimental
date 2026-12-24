@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["globe_tiles","raster_source_regions"],"struct":["CurrentViewSlot","EyeInFrame","SharedCovering","ViewSlotId"],"type":["RasterCoverings"]};

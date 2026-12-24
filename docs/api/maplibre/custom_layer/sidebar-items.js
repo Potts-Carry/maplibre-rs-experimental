@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"struct":["CustomLayerContext","CustomLayerRegistry","DrawCustomLayer"],"trait":["CustomStyleLayer"]};

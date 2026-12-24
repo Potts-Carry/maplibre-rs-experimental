@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["MAX_OVERZOOMING","RASTER_LAYER_TYPES"],"enum":["TileKind"],"fn":["clamp_to_max_zoom","covering_zoom","missing_tile_fallback","outside_source_bounds","source_layer_groups","source_max_zoom","source_min_zoom","source_tiles_for","tile_in_bounds"],"struct":["RasterSourceId","SourceLayerGroup"]};

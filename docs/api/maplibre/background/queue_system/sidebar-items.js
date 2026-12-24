@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["flush_atmosphere_system","queue_system"],"struct":["BackgroundBuffers","BackgroundGpuBuffers"]};

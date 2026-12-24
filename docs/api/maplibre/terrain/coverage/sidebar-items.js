@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["DemDetail"],"fn":["coverage_system","sync_dem_bounds_system"],"struct":["IndexedTileElevation","PolarPoleElevations","TerrainCoverageIndex"]};

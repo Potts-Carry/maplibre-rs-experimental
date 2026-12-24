@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["ZOOM_ONLY_ENUMS","ZOOM_ONLY_PAINT_ENUMS"],"enum":["TextWritingMode"],"struct":["CompiledProperties","SymbolPaint"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["choose_step_slab_elems","elem_div","first_free_slot","place_slot","step_ladder"]};

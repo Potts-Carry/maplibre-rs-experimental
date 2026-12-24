@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["zoom_around_globe"],"struct":["GlobeZoomInput","GlobeZoomUpdate"]};

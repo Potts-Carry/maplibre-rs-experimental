@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["apply_unhide_updates","collect_base_candidates","collect_part_infos","decode_mvt_rings","feature_bool_tag","feature_number_tag","find_layer_key","geometry_bbox","point_in_mvt_ring","remove_feature_tag","rings_bbox","set_feature_tag","unhide_unreplaced_building_bases"],"struct":["BaseCandidate","PartInfo"]};

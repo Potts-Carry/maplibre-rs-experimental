@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["IMAGE_TILE_SIZE"],"enum":["PictureError"],"fn":["decode","render_tile"]};

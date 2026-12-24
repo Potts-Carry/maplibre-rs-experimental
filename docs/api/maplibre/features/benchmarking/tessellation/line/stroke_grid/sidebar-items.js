@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["is_overlay","subdivide_path_on_grid"]};

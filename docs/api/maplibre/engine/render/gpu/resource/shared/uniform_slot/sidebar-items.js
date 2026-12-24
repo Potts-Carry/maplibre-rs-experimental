@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["compute_fm_layout","select_compact_format"],"struct":["ExistingSharedSlotReq","ReservedUniformSlot","ResolvedVertexSource","SharedUniformTarget","UniformSlabPlan"]};

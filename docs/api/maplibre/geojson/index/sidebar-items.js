@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["EXTENT"],"enum":["GeoJsonError"],"struct":["GeoJsonIndex"]};

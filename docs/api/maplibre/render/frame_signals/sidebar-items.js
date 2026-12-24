@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["ResourceReady"],"struct":["EyeInFrame","FrameStats","RedrawReasons"]};

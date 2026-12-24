@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["STATE_ID_PROPERTY"],"enum":["QueriedFeatureId"],"struct":["FeatureId","FeatureStateStore","FeatureStateTarget","SourceFeatureState"]};

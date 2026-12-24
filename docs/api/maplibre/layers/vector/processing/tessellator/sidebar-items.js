@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["configure_tessellator_paint","init_tessellator","tessellator"]};

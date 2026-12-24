@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["POSED_GLYPH","WHOLE_TILE"],"fn":["f32_to_f16_bits"],"struct":["FillShaderFeatureMetadata","SDFShaderFeatureMetadata","ShaderLayerMetadata","ShaderTileMetadata","ShaderVertex","SymbolPlacementMetadata"],"type":["Mat4x4f32","Vec2f32","Vec4f32"]};

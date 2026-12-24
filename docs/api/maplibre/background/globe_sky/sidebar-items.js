@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["draws_globe_sky","globe_sky_metadata"]};

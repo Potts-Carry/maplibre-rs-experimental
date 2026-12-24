@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["FilterError","GeometryType"],"fn":["properties_from_json"],"struct":["FeatureContext","Filter"]};

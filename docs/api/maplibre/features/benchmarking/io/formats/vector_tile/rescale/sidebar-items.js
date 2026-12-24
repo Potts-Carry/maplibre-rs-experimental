@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BUFFER_DIVISOR","CLOSE_PATH","LINE_TO","MOVE_TO"],"enum":["Kind"],"fn":["command","decode","encode","flush","into_descendant","into_descendant_layer","path","push_distinct","signed_area","step","zigzag","zigzag_decode"],"mod":["slice"],"struct":["DescendantFrame","Frame"],"type":["Point"]};

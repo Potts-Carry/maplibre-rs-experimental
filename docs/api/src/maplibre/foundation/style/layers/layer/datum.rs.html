@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `maplibre/src/foundation/style/layers/layer/datum.rs`."><title>datum.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../../../../" data-static-root-path="../../../../../../static.files/" data-current-crate="maplibre" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../../../src-files.js"></script><script defer src="../../../../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">maplibre/foundation/style/layers/layer/</div>datum.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Vertical reference datums and shell part selectors for 3D extrusions and elevated lines.
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `maplibre/src/foundation/style/layers/layer/datum.rs`."><title>datum.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../../../static.files/rustdoc-020b02a2.css"><meta name="rustdoc-vars" data-root-path="../../../../../../" data-static-root-path="../../../../../../static.files/" data-current-crate="maplibre" data-themes="" data-resource-suffix="" data-rustdoc-version="1.101.0 (4fe83d837 2026-12-22)" data-channel="1.101.0" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="../../../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../../../src-files.js"></script><script defer src="../../../../../../static.files/main-b2682d9c.js"></script><noscript><link rel="stylesheet" href="../../../../../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">maplibre/foundation/style/layers/layer/</div>datum.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Vertical reference datums and shell part selectors for 3D extrusions and elevated lines.
 <a href=#2 id=2 data-nosnippet>2</a>
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use super</span>::{FillExtrusionPaint, LinePaint, StyleProperty};
 <a href=#4 id=4 data-nosnippet>4</a>
@@ -349,57 +349,56 @@
 <a href=#349 id=349 data-nosnippet>349</a>    }
 <a href=#350 id=350 data-nosnippet>350</a>
 <a href=#351 id=351 data-nosnippet>351</a>    <span class="attr">#[test]
-<a href=#352 id=352 data-nosnippet>352</a>    </span><span class="kw">fn </span>translucent_patterns_and_profiles_parse_cleanly()
-<a href=#353 id=353 data-nosnippet>353</a>    -&gt; <span class="prelude-ty">Result</span>&lt;(), Box&lt;<span class="kw">dyn </span>std::error::Error&gt;&gt; {
-<a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">use </span><span class="kw">crate</span>::style::layer::TranslucentProfile;
-<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">let </span>layer_json = <span class="macro">serde_json::json!</span>({
-<a href=#356 id=356 data-nosnippet>356</a>            <span class="string">"id"</span>: <span class="string">"airspace"</span>,
-<a href=#357 id=357 data-nosnippet>357</a>            <span class="string">"type"</span>: <span class="string">"fill-extrusion"</span>,
-<a href=#358 id=358 data-nosnippet>358</a>            <span class="string">"source"</span>: <span class="string">"volumes"</span>,
-<a href=#359 id=359 data-nosnippet>359</a>            <span class="string">"paint"</span>: {
-<a href=#360 id=360 data-nosnippet>360</a>                <span class="string">"fill-extrusion-translucent"</span>: <span class="bool-val">true</span>,
-<a href=#361 id=361 data-nosnippet>361</a>                <span class="string">"fill-extrusion-floor-pattern"</span>: <span class="string">"pattern:hex"</span>,
-<a href=#362 id=362 data-nosnippet>362</a>                <span class="string">"fill-extrusion-floor-pattern-cells"</span>: [<span class="number">53248.0</span>, <span class="number">30720.0</span>],
-<a href=#363 id=363 data-nosnippet>363</a>                <span class="string">"fill-extrusion-floor-pattern-lod"</span>: [<span class="number">95.0</span>, <span class="number">3.0</span>],
-<a href=#364 id=364 data-nosnippet>364</a>                <span class="string">"fill-extrusion-floor-pattern-style"</span>: [<span class="number">0.78</span>, <span class="number">1.45</span>, <span class="number">0.52</span>, <span class="number">0.55</span>],
-<a href=#365 id=365 data-nosnippet>365</a>                <span class="string">"fill-extrusion-wall-pattern"</span>: <span class="string">"pattern:hex"</span>,
-<a href=#366 id=366 data-nosnippet>366</a>                <span class="string">"fill-extrusion-wall-pattern-cells"</span>: [<span class="number">53248.0</span>, <span class="number">988.0</span>],
-<a href=#367 id=367 data-nosnippet>367</a>                <span class="string">"fill-extrusion-wall-pattern-lod"</span>: [<span class="number">95.0</span>, <span class="number">3.0</span>],
-<a href=#368 id=368 data-nosnippet>368</a>                <span class="string">"fill-extrusion-wall-pattern-style"</span>: [<span class="number">0.30</span>, <span class="number">1.15</span>, <span class="number">0.44</span>, <span class="number">0.48</span>]
-<a href=#369 id=369 data-nosnippet>369</a>            }
-<a href=#370 id=370 data-nosnippet>370</a>        });
-<a href=#371 id=371 data-nosnippet>371</a>        <span class="kw">let </span>layer: StyleLayer = serde_json::from_value(layer_json)<span class="question-mark">?</span>;
-<a href=#372 id=372 data-nosnippet>372</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(LayerPaint::FillExtrusion(<span class="kw-2">ref </span>paint)) = layer.paint <span class="kw">else </span>{
-<a href=#373 id=373 data-nosnippet>373</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"expected fill-extrusion paint"</span>.into());
-<a href=#374 id=374 data-nosnippet>374</a>        };
-<a href=#375 id=375 data-nosnippet>375</a>        <span class="macro">assert!</span>(paint.uses_translucent_pattern());
-<a href=#376 id=376 data-nosnippet>376</a>        <span class="macro">assert_eq!</span>(paint.fill_extrusion_floor_pattern_lod, <span class="prelude-val">Some</span>([<span class="number">95.0</span>, <span class="number">3.0</span>]));
-<a href=#377 id=377 data-nosnippet>377</a>        <span class="macro">assert_eq!</span>(
-<a href=#378 id=378 data-nosnippet>378</a>            paint.fill_extrusion_wall_pattern_cells,
-<a href=#379 id=379 data-nosnippet>379</a>            <span class="prelude-val">Some</span>([<span class="number">53248.0</span>, <span class="number">988.0</span>])
-<a href=#380 id=380 data-nosnippet>380</a>        );
-<a href=#381 id=381 data-nosnippet>381</a>        <span class="macro">assert_eq!</span>(paint.opacity_mode(), <span class="number">1.0</span>);
-<a href=#382 id=382 data-nosnippet>382</a>
-<a href=#383 id=383 data-nosnippet>383</a>        <span class="kw">let </span>fade_json = <span class="macro">serde_json::json!</span>({
-<a href=#384 id=384 data-nosnippet>384</a>            <span class="string">"id"</span>: <span class="string">"open-walls"</span>,
-<a href=#385 id=385 data-nosnippet>385</a>            <span class="string">"type"</span>: <span class="string">"fill-extrusion"</span>,
-<a href=#386 id=386 data-nosnippet>386</a>            <span class="string">"source"</span>: <span class="string">"volumes"</span>,
-<a href=#387 id=387 data-nosnippet>387</a>            <span class="string">"paint"</span>: {
-<a href=#388 id=388 data-nosnippet>388</a>                <span class="string">"fill-extrusion-translucent"</span>: <span class="bool-val">true</span>,
-<a href=#389 id=389 data-nosnippet>389</a>                <span class="string">"fill-extrusion-translucent-profile"</span>: <span class="string">"fade-top"
-<a href=#390 id=390 data-nosnippet>390</a>            </span>}
-<a href=#391 id=391 data-nosnippet>391</a>        });
-<a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">let </span>fade_layer: StyleLayer = serde_json::from_value(fade_json)<span class="question-mark">?</span>;
-<a href=#393 id=393 data-nosnippet>393</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(LayerPaint::FillExtrusion(<span class="kw-2">ref </span>fade_paint)) = fade_layer.paint <span class="kw">else </span>{
-<a href=#394 id=394 data-nosnippet>394</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"expected fill-extrusion paint"</span>.into());
-<a href=#395 id=395 data-nosnippet>395</a>        };
-<a href=#396 id=396 data-nosnippet>396</a>        <span class="macro">assert_eq!</span>(
-<a href=#397 id=397 data-nosnippet>397</a>            fade_paint.fill_extrusion_translucent_profile,
-<a href=#398 id=398 data-nosnippet>398</a>            <span class="prelude-val">Some</span>(TranslucentProfile::FadeTop)
-<a href=#399 id=399 data-nosnippet>399</a>        );
-<a href=#400 id=400 data-nosnippet>400</a>        <span class="macro">assert!</span>(!fade_paint.uses_translucent_pattern());
-<a href=#401 id=401 data-nosnippet>401</a>        <span class="macro">assert_eq!</span>(fade_paint.opacity_mode(), <span class="number">2.0</span>);
-<a href=#402 id=402 data-nosnippet>402</a>        <span class="prelude-val">Ok</span>(())
-<a href=#403 id=403 data-nosnippet>403</a>    }
-<a href=#404 id=404 data-nosnippet>404</a>}
+<a href=#352 id=352 data-nosnippet>352</a>    </span><span class="kw">fn </span>translucent_patterns_and_profiles_parse_cleanly() -&gt; <span class="prelude-ty">Result</span>&lt;(), Box&lt;<span class="kw">dyn </span>std::error::Error&gt;&gt; {
+<a href=#353 id=353 data-nosnippet>353</a>        <span class="kw">use </span><span class="kw">crate</span>::style::layer::TranslucentProfile;
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">let </span>layer_json = <span class="macro">serde_json::json!</span>({
+<a href=#355 id=355 data-nosnippet>355</a>            <span class="string">"id"</span>: <span class="string">"airspace"</span>,
+<a href=#356 id=356 data-nosnippet>356</a>            <span class="string">"type"</span>: <span class="string">"fill-extrusion"</span>,
+<a href=#357 id=357 data-nosnippet>357</a>            <span class="string">"source"</span>: <span class="string">"volumes"</span>,
+<a href=#358 id=358 data-nosnippet>358</a>            <span class="string">"paint"</span>: {
+<a href=#359 id=359 data-nosnippet>359</a>                <span class="string">"fill-extrusion-translucent"</span>: <span class="bool-val">true</span>,
+<a href=#360 id=360 data-nosnippet>360</a>                <span class="string">"fill-extrusion-floor-pattern"</span>: <span class="string">"pattern:hex"</span>,
+<a href=#361 id=361 data-nosnippet>361</a>                <span class="string">"fill-extrusion-floor-pattern-cells"</span>: [<span class="number">53248.0</span>, <span class="number">30720.0</span>],
+<a href=#362 id=362 data-nosnippet>362</a>                <span class="string">"fill-extrusion-floor-pattern-lod"</span>: [<span class="number">95.0</span>, <span class="number">3.0</span>],
+<a href=#363 id=363 data-nosnippet>363</a>                <span class="string">"fill-extrusion-floor-pattern-style"</span>: [<span class="number">0.78</span>, <span class="number">1.45</span>, <span class="number">0.52</span>, <span class="number">0.55</span>],
+<a href=#364 id=364 data-nosnippet>364</a>                <span class="string">"fill-extrusion-wall-pattern"</span>: <span class="string">"pattern:hex"</span>,
+<a href=#365 id=365 data-nosnippet>365</a>                <span class="string">"fill-extrusion-wall-pattern-cells"</span>: [<span class="number">53248.0</span>, <span class="number">988.0</span>],
+<a href=#366 id=366 data-nosnippet>366</a>                <span class="string">"fill-extrusion-wall-pattern-lod"</span>: [<span class="number">95.0</span>, <span class="number">3.0</span>],
+<a href=#367 id=367 data-nosnippet>367</a>                <span class="string">"fill-extrusion-wall-pattern-style"</span>: [<span class="number">0.30</span>, <span class="number">1.15</span>, <span class="number">0.44</span>, <span class="number">0.48</span>]
+<a href=#368 id=368 data-nosnippet>368</a>            }
+<a href=#369 id=369 data-nosnippet>369</a>        });
+<a href=#370 id=370 data-nosnippet>370</a>        <span class="kw">let </span>layer: StyleLayer = serde_json::from_value(layer_json)<span class="question-mark">?</span>;
+<a href=#371 id=371 data-nosnippet>371</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(LayerPaint::FillExtrusion(<span class="kw-2">ref </span>paint)) = layer.paint <span class="kw">else </span>{
+<a href=#372 id=372 data-nosnippet>372</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"expected fill-extrusion paint"</span>.into());
+<a href=#373 id=373 data-nosnippet>373</a>        };
+<a href=#374 id=374 data-nosnippet>374</a>        <span class="macro">assert!</span>(paint.uses_translucent_pattern());
+<a href=#375 id=375 data-nosnippet>375</a>        <span class="macro">assert_eq!</span>(paint.fill_extrusion_floor_pattern_lod, <span class="prelude-val">Some</span>([<span class="number">95.0</span>, <span class="number">3.0</span>]));
+<a href=#376 id=376 data-nosnippet>376</a>        <span class="macro">assert_eq!</span>(
+<a href=#377 id=377 data-nosnippet>377</a>            paint.fill_extrusion_wall_pattern_cells,
+<a href=#378 id=378 data-nosnippet>378</a>            <span class="prelude-val">Some</span>([<span class="number">53248.0</span>, <span class="number">988.0</span>])
+<a href=#379 id=379 data-nosnippet>379</a>        );
+<a href=#380 id=380 data-nosnippet>380</a>        <span class="macro">assert_eq!</span>(paint.opacity_mode(), <span class="number">1.0</span>);
+<a href=#381 id=381 data-nosnippet>381</a>
+<a href=#382 id=382 data-nosnippet>382</a>        <span class="kw">let </span>fade_json = <span class="macro">serde_json::json!</span>({
+<a href=#383 id=383 data-nosnippet>383</a>            <span class="string">"id"</span>: <span class="string">"open-walls"</span>,
+<a href=#384 id=384 data-nosnippet>384</a>            <span class="string">"type"</span>: <span class="string">"fill-extrusion"</span>,
+<a href=#385 id=385 data-nosnippet>385</a>            <span class="string">"source"</span>: <span class="string">"volumes"</span>,
+<a href=#386 id=386 data-nosnippet>386</a>            <span class="string">"paint"</span>: {
+<a href=#387 id=387 data-nosnippet>387</a>                <span class="string">"fill-extrusion-translucent"</span>: <span class="bool-val">true</span>,
+<a href=#388 id=388 data-nosnippet>388</a>                <span class="string">"fill-extrusion-translucent-profile"</span>: <span class="string">"fade-top"
+<a href=#389 id=389 data-nosnippet>389</a>            </span>}
+<a href=#390 id=390 data-nosnippet>390</a>        });
+<a href=#391 id=391 data-nosnippet>391</a>        <span class="kw">let </span>fade_layer: StyleLayer = serde_json::from_value(fade_json)<span class="question-mark">?</span>;
+<a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(LayerPaint::FillExtrusion(<span class="kw-2">ref </span>fade_paint)) = fade_layer.paint <span class="kw">else </span>{
+<a href=#393 id=393 data-nosnippet>393</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"expected fill-extrusion paint"</span>.into());
+<a href=#394 id=394 data-nosnippet>394</a>        };
+<a href=#395 id=395 data-nosnippet>395</a>        <span class="macro">assert_eq!</span>(
+<a href=#396 id=396 data-nosnippet>396</a>            fade_paint.fill_extrusion_translucent_profile,
+<a href=#397 id=397 data-nosnippet>397</a>            <span class="prelude-val">Some</span>(TranslucentProfile::FadeTop)
+<a href=#398 id=398 data-nosnippet>398</a>        );
+<a href=#399 id=399 data-nosnippet>399</a>        <span class="macro">assert!</span>(!fade_paint.uses_translucent_pattern());
+<a href=#400 id=400 data-nosnippet>400</a>        <span class="macro">assert_eq!</span>(fade_paint.opacity_mode(), <span class="number">2.0</span>);
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="prelude-val">Ok</span>(())
+<a href=#402 id=402 data-nosnippet>402</a>    }
+<a href=#403 id=403 data-nosnippet>403</a>}
 </code></pre></div></section></main></body></html>

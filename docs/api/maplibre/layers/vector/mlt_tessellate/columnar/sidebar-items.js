@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["tessellate_columnar_symbol","tessellate_columnar_vector"],"struct":["ColumnarLayerContext"]};

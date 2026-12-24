@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["decode_layer_memoized","decode_layer_properties","decode_layer_with_state","fill_feature_properties","mvt_value_to_property","tags_are_valid"]};

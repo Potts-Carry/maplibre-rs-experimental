@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_PRIMED_INDICES"],"fn":["evict_primed_geojson_index","load_geojson_index","prime_geojson_index","primed_geojson_index"],"static":["PRIMED_INDICES"],"type":["PrimedQueue"]};
