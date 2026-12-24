@@ -1,6 +1,6 @@
 //! Homogeneous transforms and frustum primitives shared by projection and camera code.
 
-use cgmath::{frustum, Matrix4, Rad};
+use cgmath::{frustum, Matrix4, Rad, Vector3};
 
 use crate::coords::LatLon;
 
@@ -124,6 +124,32 @@ pub struct ExternalAnchor {
     pub altitude_meters: f64,
 }
 
+/// What the words and upright icons in an eye's picture stand up to.
+///
+/// All symbols of a picture take the same turn, the one that direction has along the eye's
+/// line of sight, so they stay parallel. An eye that looks almost along the direction sees
+/// little of it, and there the symbols turn over to the eye's own up.
+///
+/// There is no default: the engine cannot tell a map that is the world around the viewer from
+/// one that is an object in front of them, and each choice is wrong for the other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SymbolUp {
+    /// The ground's up where the eye looks, for a viewer inside the full-size world, and for a
+    /// view of that world on a flat screen, where the words then stand level with its horizon.
+    ///
+    /// Two eyes that look the same way share it. Two cameras aimed at one near point do not:
+    /// each sees the ground along its own line of sight, and near straight down a small
+    /// change of that line swings the ground's up round.
+    Ground,
+    /// A direction the host names, for a map that is an object in the viewer's surroundings:
+    /// the way to the top of a sheet, or the room's up. The length does not matter.
+    ///
+    /// It belongs to the surroundings, not to the map: a host that twists or tips the map
+    /// names the direction the top had before, or the words would turn with it. Each eye sees
+    /// the words as it would see a line in that direction in the middle of its picture.
+    Toward(Vector3<f64>),
+}
+
 /// An eye the host renders with.
 #[derive(Clone, Copy, Debug)]
 pub struct ExternalView {
@@ -138,6 +164,12 @@ pub struct ExternalView {
     pub view: Matrix4<f64>,
     /// The eye's frustum, with clip distances in eye space units.
     pub frustum: EyeFrustum,
+    /// What the symbols stand up to; a direction is given in the local frame.
+    ///
+    /// To choose, ask what the viewer reads the words against: the sheet itself if it hangs
+    /// before them to be tipped and twisted by hand, the room if the map lies around them or
+    /// stands on a table, the ground if they are inside the full-size world.
+    pub symbol_up: SymbolUp,
 }
 
 /// Why an external view cannot drive the map.
@@ -153,6 +185,12 @@ pub enum ExternalViewError {
     InvalidFrustum {
         /// The frustum as supplied.
         frustum: EyeFrustum,
+    },
+    /// The direction the symbols should stand up to is zero or not finite.
+    #[error("symbols cannot stand up to {direction:?}, which points nowhere")]
+    InvalidSymbolUp {
+        /// The direction as supplied.
+        direction: Vector3<f64>,
     },
 }
 

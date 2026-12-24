@@ -9,7 +9,7 @@ use crate::{
     map::RenderPlugin,
     render::{
         camera::EyeFrustum,
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
     style::Style,
@@ -69,6 +69,7 @@ fn render_frustum(
                     altitude_meters: 0.0,
                 },
                 world_from_scene: Matrix4::identity(),
+                symbol_up: SymbolUp::Ground,
             },
             eyes: vec![XrEye {
                 world_from_eye: camera,

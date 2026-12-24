@@ -181,6 +181,7 @@ impl PolarMap {
                     altitude_meters: 0.0,
                 },
                 world_from_scene: Matrix4::identity(),
+                symbol_up: SymbolUp::Ground,
             },
             eyes: vec![XrEye {
                 world_from_eye: view.world_from_eye(),

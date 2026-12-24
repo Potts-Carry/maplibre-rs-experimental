@@ -14,7 +14,7 @@ use maplibre::{
     },
     render::{
         camera::EyeFrustum,
-        view_state::{CameraOptions, ExternalAnchor, NavigationMode},
+        view_state::{CameraOptions, ExternalAnchor, NavigationMode, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
     style::Style,
@@ -214,6 +214,7 @@ fn step_snapshot_frame(
                     altitude_meters: eye_alt_m,
                 },
                 world_from_scene: Matrix4::identity(),
+                symbol_up: SymbolUp::Ground,
             },
             eyes: vec![XrEye {
                 world_from_eye,

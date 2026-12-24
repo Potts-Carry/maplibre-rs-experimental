@@ -6,7 +6,7 @@ use crate::{
     coords::LatLon,
     render::{
         camera::EyeFrustum,
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
 };
@@ -48,6 +48,7 @@ fn map_aligned_symbols_crossing_the_eye_plane_cannot_stretch_into_spikes() -> Te
                     altitude_meters: 1200.0,
                 },
                 world_from_scene: Matrix4::identity(),
+                symbol_up: SymbolUp::Ground,
             },
             eyes: vec![XrEye {
                 world_from_eye: Matrix4::from_translation(Vector3::new(0.0, -distance, height))
@@ -235,6 +236,7 @@ fn external_eye_roll_preserves_world_label_orientation_and_readability() {
                     altitude_meters: 1200.0,
                 },
                 world_from_scene: Matrix4::identity(),
+                symbol_up: SymbolUp::Ground,
             },
             eyes: vec![XrEye {
                 world_from_eye: Matrix4::from_translation(Vector3::new(0.0, 0.0, 500.0))
@@ -288,6 +290,7 @@ fn head_pitch_does_not_resize_cartographic_labels() -> TestResult {
                         altitude_meters: 1200.0,
                     },
                     world_from_scene: Matrix4::identity(),
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes: vec![XrEye {
                     world_from_eye: Matrix4::from_translation(Vector3::new(0.0, 0.0, 500.0))

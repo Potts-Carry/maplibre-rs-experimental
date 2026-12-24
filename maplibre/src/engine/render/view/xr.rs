@@ -9,11 +9,11 @@
 
 use std::time::Duration;
 
-use cgmath::{Matrix4, SquareMatrix};
+use cgmath::{Matrix, Matrix3, Matrix4, SquareMatrix, Vector3};
 
 use crate::render::{
     camera::EyeFrustum,
-    view_state::{ExternalAnchor, ExternalView, ViewState},
+    view_state::{ExternalAnchor, ExternalView, SymbolUp, ViewState},
 };
 
 /// Where the host put the scene in its world.
@@ -24,6 +24,10 @@ pub struct ScenePlacement {
     /// Scene frame to the host's world: a rotation, a translation and one uniform scale, the
     /// host's metres per scene metre.
     pub world_from_scene: Matrix4<f64>,
+    /// What the symbols stand up to. A direction is given in the host's world, not in the
+    /// scene, so it stays when the scene is twisted or tilted there: each frame's
+    /// `world_from_scene` turns it into the scene.
+    pub symbol_up: SymbolUp,
 }
 
 /// Where an eye's image is drawn.
@@ -97,9 +101,24 @@ impl ScenePlacement {
             anchor: self.anchor,
             view: eye_from_world * self.world_from_scene,
             frustum,
+            symbol_up: match self.symbol_up {
+                SymbolUp::Ground => SymbolUp::Ground,
+                SymbolUp::Toward(up) => SymbolUp::Toward(self.scene_direction(up)),
+            },
         })
     }
+
+    /// A direction of the host's world in the scene's frame, at some other length. The
+    /// transpose of a rotation with one uniform scale turns back as its inverse does.
+    fn scene_direction(&self, direction: Vector3<f64>) -> Vector3<f64> {
+        let axes = &self.world_from_scene;
+        Matrix3::from_cols(axes.x.truncate(), axes.y.truncate(), axes.z.truncate()).transpose()
+            * direction
+    }
 }
+
+#[cfg(test)]
+pub(crate) mod near_map;
 
 #[cfg(test)]
 mod tests {
@@ -113,7 +132,7 @@ mod tests {
         projection::{globe::unit_sphere_to_lat_lon, ProjectionType},
         render::{
             camera::EyeFrustum,
-            view_state::{ExternalAnchor, ViewState},
+            view_state::{ExternalAnchor, SymbolUp, ViewState},
         },
         window::PhysicalSize,
     };
@@ -140,6 +159,7 @@ mod tests {
             },
             world_from_scene: Matrix4::from_translation(Vector3::new(0.0, 0.0, 1.0))
                 * Matrix4::from_scale(1e-3),
+            symbol_up: SymbolUp::Ground,
         };
         let world_from_eye = Matrix4::from_translation(Vector3::new(0.0, 0.0, 2.0));
         let frustum = EyeFrustum::symmetric(Rad(1.0), 1.0, 0.05, 50.0);
@@ -199,6 +219,7 @@ mod tests {
                 altitude_meters: 0.0,
             },
             world_from_scene,
+            symbol_up: SymbolUp::Ground,
         };
         let view = placement
             .view_from(
@@ -255,6 +276,7 @@ mod tests {
                 altitude_meters: 0.0,
             },
             world_from_scene: Matrix4::identity(),
+            symbol_up: SymbolUp::Ground,
         };
         assert!(placement
             .view_from(

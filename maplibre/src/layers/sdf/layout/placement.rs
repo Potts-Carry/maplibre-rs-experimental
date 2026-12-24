@@ -7,7 +7,10 @@ use crate::{
         projection::{fixed_symbol_scale, ShaderProjectionData},
         view_state::ViewState,
     },
-    sdf::{paint::SymbolUniforms, placement_geometry::SymbolBounds, Feature, SymbolLayerData},
+    sdf::{
+        line_glyphs::reads_backwards, paint::SymbolUniforms, placement_geometry::SymbolBounds,
+        Feature, SymbolLayerData,
+    },
 };
 
 mod ground;
@@ -210,8 +213,8 @@ pub(in crate::layers::sdf) fn text_rotation(
     let Some(part) = feature.parts.into_iter().flatten().find(|part| part.text) else {
         return 0.0;
     };
-    if !metrics.map_aligned && !metrics.follows_line && !view.has_external_view() {
-        return f64::from(metrics.angle) + part.angle;
+    if !metrics.map_aligned && !metrics.follows_line {
+        return f64::from(metrics.angle) + part.angle + f64::from(projection.symbol_turn);
     }
     let placement = Placement {
         coords: layer.coords,
@@ -394,6 +397,7 @@ impl Placement<'_> {
         clip: Vector4<f64>,
     ) -> Option<f64> {
         let mut angle = f64::from(metrics.angle) + part.angle;
+        let upright = f64::from(self.projection.symbol_turn);
         if metrics.follows_line {
             let tangent = project_with(
                 self.projector,
@@ -411,48 +415,13 @@ impl Placement<'_> {
             if !metrics.map_aligned {
                 angle = dy.atan2(dx);
             }
-            let world_angle = if self.view.has_external_view() {
-                self.world_up_angle(height, clip)?
-            } else {
-                0.0
-            };
-            if metrics.keep_upright && dx * world_angle.cos() + dy * world_angle.sin() < 0.0 {
+            if metrics.keep_upright && reads_backwards([0.0; 2], [dx, dy], upright) {
                 angle += std::f64::consts::PI;
             }
-        }
-        if self.view.has_external_view() && !metrics.map_aligned && !metrics.follows_line {
-            angle += self.world_up_angle(height, clip)?;
+        } else if !metrics.map_aligned {
+            angle += upright;
         }
         Some(angle)
-    }
-
-    fn world_up_angle(&self, height: f64, clip: Vector4<f64>) -> Option<f64> {
-        let up = project_with(
-            self.projector,
-            self.coords,
-            self.anchor,
-            height + 100.0,
-            self.view,
-            self.projection,
-        )?;
-        let delta = |point: Vector4<f64>| {
-            [
-                (point.x * clip.w - clip.x * point.w) / (clip.w * clip.w) * self.view.width(),
-                -(point.y * clip.w - clip.y * point.w) / (clip.w * clip.w) * self.view.height(),
-            ]
-        };
-        let mut axis = delta(up);
-        if axis[0].hypot(axis[1]) < 0.01 {
-            axis = delta(project_with(
-                self.projector,
-                self.coords,
-                [self.anchor[0], self.anchor[1] - 16.0],
-                height,
-                self.view,
-                self.projection,
-            )?);
-        }
-        Some(axis[1].atan2(axis[0]) + std::f64::consts::FRAC_PI_2)
     }
 
     fn screen(&self, clip: Vector4<f64>) -> [f64; 2] {

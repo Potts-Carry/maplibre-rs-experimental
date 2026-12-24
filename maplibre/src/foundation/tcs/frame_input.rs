@@ -1,4 +1,4 @@
-//! Per-frame input types from the host: frame timestamp and view source.
+//! Per-frame input from the host: the frame's timestamp and its view.
 
 use std::time::Duration;
 
@@ -8,16 +8,6 @@ use crate::{
     projection::camera_math::{ExternalView, ExternalViewError},
     tcs::world::World,
 };
-
-/// Where the frame's view comes from.
-#[derive(Clone, Copy, Debug, Default)]
-pub enum ViewSource {
-    /// The map's own camera, steered by the gesture handlers and the pose API.
-    #[default]
-    MapView,
-    /// An eye supplied by the host, for head tracking or one eye of a stereo pair.
-    External(ExternalView),
-}
 
 /// Why a frame's view cannot be applied.
 #[derive(Error, Debug, Clone, Copy, PartialEq)]
@@ -32,8 +22,9 @@ pub enum FrameInputError {
 pub struct FrameInput {
     /// Time since the host started; animated properties read it.
     pub timestamp: Duration,
-    /// Where the frame's view comes from.
-    pub view: ViewSource,
+    /// An eye supplied by the host, for head tracking or one eye of a stereo pair. `None` is
+    /// the map's own camera, steered by the gesture handlers and the pose API.
+    pub view: Option<ExternalView>,
     /// How far beyond an external eye's frustum tiles are requested, as a factor on its
     /// tangents: one requests what the frame shows, more keeps tiles ready for where a head
     /// may turn before they could load. Ignored for the map's own view.
@@ -44,7 +35,7 @@ impl Default for FrameInput {
     fn default() -> Self {
         Self {
             timestamp: Duration::ZERO,
-            view: ViewSource::MapView,
+            view: None,
             request_overscan: 1.0,
         }
     }

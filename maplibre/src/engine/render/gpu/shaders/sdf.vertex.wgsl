@@ -153,36 +153,10 @@ fn main(
     let distance_ratio = select(projection.transition_and_padding.y / max(label_w, 1e-6),
         label_w / max(projection.transition_and_padding.y, 1e-6), alignment.x > 0.5);
     let perspective_ratio = select(clamp(0.5 + 0.5 * distance_ratio, 0.0, 4.0),
-        1.0, projection.globe_circle.z > 0.5 || projection.transition_and_padding.w > 0.5);
+        1.0, projection.globe_circle.z > 0.5);
     let size = metrics.x * perspective_ratio;
     let scale = select(size, size / 24.0, is_text);
-    var world_angle = 0.0;
-    if projection.transition_and_padding.w > 0.5 {
-        let c = projected.clip_position;
-        let transition = projection.transition_and_padding.x;
-        var d_top = projection.main_matrix
-            * vec4<f32>(sp.surface * (100.0 / max(projection.transition_and_padding.z, 1.0)), 0.0);
-        if transition <= 0.0 {
-            d_top = transform * vec4<f32>(0.0, 0.0, 100.0, 0.0);
-        } else if transition < 1.0 {
-            d_top = mix(transform * vec4<f32>(0.0, 0.0, 100.0, 0.0), d_top, transition);
-        }
-        let c_w2 = max(c.w * c.w, 1e-12);
-        var up = (d_top.xy * c.w - c.xy * d_top.w) / c_w2
-            * vec2<f32>(viewport_width, -viewport_height);
-        if length(up) < 0.01 {
-            let d_north = project_tile_tangent_from_surface(
-                sp,
-                elevation,
-                vec2<f32>(0.0, -16.0),
-                transform,
-                tile_mercator_coords,
-            );
-            up = (d_north.xy * c.w - c.xy * d_north.w) / c_w2
-                * vec2<f32>(viewport_width, -viewport_height);
-        }
-        world_angle = atan2(up.y, up.x) + PROJECTION_PI * 0.5;
-    }
+    let upright = projection.transition_and_padding.w;
     let anchor_angle = select(0.0, f32(a_meta_height.x >> 16u) * (PROJECTION_TWO_PI / 65536.0), alignment.y > 0.5);
     var angle = alignment.z + select(anchor_angle, pose_angle, has_pose);
     if alignment.y > 0.5 {
@@ -198,9 +172,9 @@ fn main(
             * vec2<f32>(viewport_width, -viewport_height);
         if alignment.x < 0.5 { angle = atan2(delta.y, delta.x); }
         let keep_upright = select(symbol.placement.w, symbol.placement.z, is_text);
-        if keep_upright > 0.5 && !has_pose && dot(delta, vec2<f32>(cos(world_angle), sin(world_angle))) < 0.0 { angle += PROJECTION_PI; }
+        if keep_upright > 0.5 && !has_pose && dot(delta, vec2<f32>(cos(upright), sin(upright))) < 0.0 { angle += PROJECTION_PI; }
     }
-    if alignment.x < 0.5 && alignment.y < 0.5 { angle += world_angle; }
+    if alignment.x < 0.5 && alignment.y < 0.5 { angle += upright; }
     let rotation = mat2x2<f32>(cos(angle), sin(angle), -sin(angle), cos(angle));
     let centre = vec2<f32>(f32(px_off_x) / 32.0, 0.0);
     let anchor_shift = select(vec2<f32>(0.0), pose_xy * scale, !has_pose);
@@ -329,22 +303,10 @@ fn flat_main(
     let distance_ratio = select(projection.transition_and_padding.y / max(label_w, 1e-6),
         label_w / max(projection.transition_and_padding.y, 1e-6), alignment.x > 0.5);
     let perspective_ratio = select(clamp(0.5 + 0.5 * distance_ratio, 0.0, 4.0),
-        1.0, projection.globe_circle.z > 0.5 || projection.transition_and_padding.w > 0.5);
+        1.0, projection.globe_circle.z > 0.5);
     let size = metrics.x * perspective_ratio;
     let scale = select(size, size / 24.0, is_text);
-    var world_angle = 0.0;
-    if projection.transition_and_padding.w > 0.5 {
-        let top = transform * vec4<f32>(anchor, elevation + 100.0, 1.0);
-        let proj_w2 = max(projected_clip.w * projected_clip.w, 1e-12);
-        var up = (top.xy * projected_clip.w - projected_clip.xy * top.w) / proj_w2
-            * vec2<f32>(viewport_width, -viewport_height);
-        if length(up) < 0.01 {
-            let north = transform * vec4<f32>(anchor + vec2<f32>(0.0, -16.0), elevation, 1.0);
-            up = (north.xy * projected_clip.w - projected_clip.xy * north.w) / proj_w2
-                * vec2<f32>(viewport_width, -viewport_height);
-        }
-        world_angle = atan2(up.y, up.x) + PROJECTION_PI * 0.5;
-    }
+    let upright = projection.transition_and_padding.w;
     let anchor_angle = select(0.0, f32(a_meta_height.x >> 16u) * (PROJECTION_TWO_PI / 65536.0), alignment.y > 0.5);
     var angle = alignment.z + select(anchor_angle, pose_angle, has_pose);
     if alignment.y > 0.5 {
@@ -354,9 +316,9 @@ fn flat_main(
             * vec2<f32>(viewport_width, -viewport_height);
         if alignment.x < 0.5 { angle = atan2(delta.y, delta.x); }
         let keep_upright = select(symbol.placement.w, symbol.placement.z, is_text);
-        if keep_upright > 0.5 && !has_pose && dot(delta, vec2<f32>(cos(world_angle), sin(world_angle))) < 0.0 { angle += PROJECTION_PI; }
+        if keep_upright > 0.5 && !has_pose && dot(delta, vec2<f32>(cos(upright), sin(upright))) < 0.0 { angle += PROJECTION_PI; }
     }
-    if alignment.x < 0.5 && alignment.y < 0.5 { angle += world_angle; }
+    if alignment.x < 0.5 && alignment.y < 0.5 { angle += upright; }
     let rotation = mat2x2<f32>(cos(angle), sin(angle), -sin(angle), cos(angle));
     let centre = vec2<f32>(f32(px_off_x) / 32.0, 0.0);
     let anchor_shift = select(vec2<f32>(0.0), pose_xy * scale, !has_pose);

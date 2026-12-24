@@ -12,7 +12,7 @@ use crate::{
     render::{
         camera::EyeFrustum,
         eventually::{Eventually, Eventually::Initialized},
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
     schedule::{
@@ -62,6 +62,7 @@ pub(super) fn frame(timestamp: u64) -> XrFrame {
                 altitude_meters: 0.0,
             },
             world_from_scene: Matrix4::identity(),
+            symbol_up: SymbolUp::Ground,
         },
         eyes: [-0.032, 0.032]
             .into_iter()
@@ -160,7 +161,7 @@ fn stereo_ingests_and_refines_terrain_once_per_frame() {
 #[test]
 fn head_motion_and_stationary_frames_both_request_visible_tiles() {
     crate::headless::map::test_async::run_async(async {
-        use crate::{projection::ProjectionType, render::frame_input::ViewSource};
+        use crate::projection::ProjectionType;
         let style: Style = serde_json::from_str(r#"{"version":8,"sources":{"v":{"type":"vector","tiles":["https://unused.example/{z}/{x}/{y}.pbf"]}},"layers":[]}"#).expect("style");
         let (kernel, renderer) = create_headless_renderer(128, 128, None)
             .await
@@ -195,7 +196,7 @@ fn head_motion_and_stationary_frames_both_request_visible_tiles() {
             .set_external_view(initial, &ProjectionType::Mercator)
             .expect("initial pose");
         map.map_context.view_state.update_references();
-        map.frame_input_mut().view = ViewSource::External(settled);
+        map.frame_input_mut().view = Some(settled);
         run_input_and_requests(&mut map).expect("moving frame");
         assert!(!map.view_state().eye_settled());
         assert!(

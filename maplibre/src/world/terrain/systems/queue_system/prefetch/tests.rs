@@ -6,7 +6,7 @@ use crate::{
     projection::ProjectionType,
     render::{
         camera::EyeFrustum,
-        view_state::{ExternalAnchor, ExternalView},
+        view_state::{ExternalAnchor, ExternalView, SymbolUp},
     },
     window::PhysicalSize,
 };
@@ -110,6 +110,7 @@ fn immersive_view() -> (Style, ViewState, crate::render::view_state::ExternalVie
         },
         view: Matrix4::from_translation(Vector3::new(0.0, 0.0, -4000.0)),
         frustum: EyeFrustum::symmetric(Deg(60.0).into(), 1.0, 0.05, 1e8),
+        symbol_up: SymbolUp::Ground,
     };
     view.set_external_view(external, &ProjectionType::Mercator)
         .expect("view");

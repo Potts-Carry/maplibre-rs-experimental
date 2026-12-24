@@ -149,7 +149,7 @@ fn polar_external_eye_keeps_shader_reference_at_south_pole_not_mercator_rim() {
         render::{
             camera::EyeFrustum,
             projection::projection_data_for_view,
-            view_state::{ExternalAnchor, ExternalView, ViewState},
+            view_state::{ExternalAnchor, ExternalView, SymbolUp, ViewState},
         },
         window::PhysicalSize,
     };
@@ -177,6 +177,7 @@ fn polar_external_eye_keeps_shader_reference_at_south_pole_not_mercator_rim() {
         .invert()
         .expect("invertible view"),
         frustum: EyeFrustum::symmetric(Rad(0.96), 1280.0 / 720.0, 0.25, 350_000.0),
+        symbol_up: SymbolUp::Ground,
     };
     state
         .set_external_view(external, &ProjectionType::VerticalPerspective)

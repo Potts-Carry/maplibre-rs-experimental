@@ -52,6 +52,17 @@ impl SphereEye {
         }
     }
 
+    /// The up of the ground where the eye looks, along the eye's right and up; its length is
+    /// the sine of the tilt there. Across the line of sight the eye's own place is as far
+    /// from the body's centre as the ground it meets, and in the same direction; past the
+    /// limb it goes on from that of the limb.
+    pub(crate) fn ground_up(&self) -> [f64; 2] {
+        [
+            self.position.dot(self.axes.x),
+            self.position.dot(self.axes.y),
+        ]
+    }
+
     /// The center and angles the eye stands for, the angles taken in the center's own east,
     /// north and up frame as the globe camera measures them.
     pub(crate) fn pose(&self, body: Body) -> SpherePose {
