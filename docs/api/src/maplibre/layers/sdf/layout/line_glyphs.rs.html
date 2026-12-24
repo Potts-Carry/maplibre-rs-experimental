@@ -213,16 +213,18 @@
 <a href=#213 id=213 data-nosnippet>213</a>}
 <a href=#214 id=214 data-nosnippet>214</a>
 <a href=#215 id=215 data-nosnippet>215</a><span class="doccomment">/// Whether text that reads along the line would end up upside down: its first glyph lies to
-<a href=#216 id=216 data-nosnippet>216</a>/// the right of its last on the screen, as GL JS decides for horizontal text.
-<a href=#217 id=217 data-nosnippet>217</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>reads_backwards(first: [f64; <span class="number">2</span>], last: [f64; <span class="number">2</span>]) -&gt; bool {
-<a href=#218 id=218 data-nosnippet>218</a>    first[<span class="number">0</span>] &gt; last[<span class="number">0</span>]
-<a href=#219 id=219 data-nosnippet>219</a>}
-<a href=#220 id=220 data-nosnippet>220</a>
-<a href=#221 id=221 data-nosnippet>221</a><span class="attr">#[path = <span class="string">"line_glyphs/screen.rs"</span>]
-<a href=#222 id=222 data-nosnippet>222</a></span><span class="kw">mod </span>screen;
-<a href=#223 id=223 data-nosnippet>223</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>screen::{place_glyphs_on_screen, OnScreen};
-<a href=#224 id=224 data-nosnippet>224</a>
-<a href=#225 id=225 data-nosnippet>225</a><span class="attr">#[cfg(test)]
-<a href=#226 id=226 data-nosnippet>226</a>#[path = <span class="string">"line_glyphs/tests.rs"</span>]
-<a href=#227 id=227 data-nosnippet>227</a></span><span class="kw">mod </span>tests;
+<a href=#216 id=216 data-nosnippet>216</a>/// the right of its last on the screen, as GL JS decides for horizontal text. What right is
+<a href=#217 id=217 data-nosnippet>217</a>/// turns with the view's upright symbols, by `turn` clockwise on the screen.
+<a href=#218 id=218 data-nosnippet>218</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>reads_backwards(first: [f64; <span class="number">2</span>], last: [f64; <span class="number">2</span>], turn: f64) -&gt; bool {
+<a href=#219 id=219 data-nosnippet>219</a>    <span class="kw">let </span>(sin, cos) = turn.sin_cos();
+<a href=#220 id=220 data-nosnippet>220</a>    (last[<span class="number">0</span>] - first[<span class="number">0</span>]) * cos + (last[<span class="number">1</span>] - first[<span class="number">1</span>]) * sin &lt; <span class="number">0.0
+<a href=#221 id=221 data-nosnippet>221</a></span>}
+<a href=#222 id=222 data-nosnippet>222</a>
+<a href=#223 id=223 data-nosnippet>223</a><span class="attr">#[path = <span class="string">"line_glyphs/screen.rs"</span>]
+<a href=#224 id=224 data-nosnippet>224</a></span><span class="kw">mod </span>screen;
+<a href=#225 id=225 data-nosnippet>225</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>screen::{place_glyphs_on_screen, OnScreen};
+<a href=#226 id=226 data-nosnippet>226</a>
+<a href=#227 id=227 data-nosnippet>227</a><span class="attr">#[cfg(test)]
+<a href=#228 id=228 data-nosnippet>228</a>#[path = <span class="string">"line_glyphs/tests.rs"</span>]
+<a href=#229 id=229 data-nosnippet>229</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

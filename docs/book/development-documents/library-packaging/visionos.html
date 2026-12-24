@@ -37,7 +37,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-2f88de6d.js";
+            window.path_to_searchindex_js = "../../searchindex-d7a9c626.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-74294f3a.js"></script>
@@ -212,6 +212,7 @@ cargo +nightly build --manifest-path apple/visionos/Cargo.toml \
 <ul>
 <li><code>anchor</code>: geographic <code>lon_deg</code>, <code>lat_deg</code>, and <code>altitude_m</code> standing at the origin of the map’s local East-North-Up scene frame.</li>
 <li><code>world_from_scene</code>: column-major <code>4x4</code> rigid + uniform-scale transform from scene metres into <code>LayerRenderer</code> tracking space. Tabletop globes and room-scale terrain use the exact same renderer; transitioning between them only updates <code>world_from_scene</code>.</li>
+<li><code>symbol_up</code> (required, zero is refused): what words and upright icons stand up to. <code>MAPLIBRE_VISIONOS_SYMBOL_UP_GROUND</code> is for a world the viewer is inside of; <code>MAPLIBRE_VISIONOS_SYMBOL_UP_TOWARD</code> takes <code>symbol_up_direction</code>, a direction in tracking space, for a map that hangs in the room as an object: the way to the top of its face, as it was before any twist or tilt.</li>
 </ul>
 </li>
 <li><strong><code>prefetch</code></strong>: optional destination <code>MaplibreVisionOSPlacement</code> during an animated camera flight. <code>PrefetchView</code> requests destination tiles ahead of arrival without requesting intermediate zoom levels swept through mid-flight.</li>

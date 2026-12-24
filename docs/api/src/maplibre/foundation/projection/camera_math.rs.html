@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `maplibre/src/foundation/projection/camera_math.rs`."><title>camera_math.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../static.files/rustdoc-020b02a2.css"><meta name="rustdoc-vars" data-root-path="../../../../" data-static-root-path="../../../../static.files/" data-current-crate="maplibre" data-themes="" data-resource-suffix="" data-rustdoc-version="1.101.0 (4fe83d837 2026-12-22)" data-channel="1.101.0" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../src-files.js"></script><script defer src="../../../../static.files/main-b2682d9c.js"></script><noscript><link rel="stylesheet" href="../../../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">maplibre/foundation/projection/</div>camera_math.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Homogeneous transforms and frustum primitives shared by projection and camera code.
 <a href=#2 id=2 data-nosnippet>2</a>
-<a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>cgmath::{frustum, Matrix4, Rad};
+<a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>cgmath::{frustum, Matrix4, Rad, Vector3};
 <a href=#4 id=4 data-nosnippet>4</a>
 <a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span><span class="kw">crate</span>::coords::LatLon;
 <a href=#6 id=6 data-nosnippet>6</a>
@@ -124,93 +124,131 @@
 <a href=#124 id=124 data-nosnippet>124</a>    </span><span class="kw">pub </span>altitude_meters: f64,
 <a href=#125 id=125 data-nosnippet>125</a>}
 <a href=#126 id=126 data-nosnippet>126</a>
-<a href=#127 id=127 data-nosnippet>127</a><span class="doccomment">/// An eye the host renders with.
-<a href=#128 id=128 data-nosnippet>128</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
-<a href=#129 id=129 data-nosnippet>129</a></span><span class="kw">pub struct </span>ExternalView {
-<a href=#130 id=130 data-nosnippet>130</a>    <span class="doccomment">/// Origin of the local frame the view matrix starts from.
-<a href=#131 id=131 data-nosnippet>131</a>    </span><span class="kw">pub </span>anchor: ExternalAnchor,
-<a href=#132 id=132 data-nosnippet>132</a>    <span class="doccomment">/// Local frame to eye space.
-<a href=#133 id=133 data-nosnippet>133</a>    ///
-<a href=#134 id=134 data-nosnippet>134</a>    /// The local frame measures metres east, north and up from the anchor. Eye space follows
-<a href=#135 id=135 data-nosnippet>135</a>    /// the OpenGL convention: x right, y up, the eye looking along negative z. The matrix may
-<a href=#136 id=136 data-nosnippet>136</a>    /// scale uniformly, as it does when the host shows the map as a model at another size;
-<a href=#137 id=137 data-nosnippet>137</a>    /// the frustum's clip distances are then in the eye's units, not the local frame's.
-<a href=#138 id=138 data-nosnippet>138</a>    </span><span class="kw">pub </span>view: Matrix4&lt;f64&gt;,
-<a href=#139 id=139 data-nosnippet>139</a>    <span class="doccomment">/// The eye's frustum, with clip distances in eye space units.
-<a href=#140 id=140 data-nosnippet>140</a>    </span><span class="kw">pub </span>frustum: EyeFrustum,
-<a href=#141 id=141 data-nosnippet>141</a>}
-<a href=#142 id=142 data-nosnippet>142</a>
-<a href=#143 id=143 data-nosnippet>143</a><span class="doccomment">/// Why an external view cannot drive the map.
-<a href=#144 id=144 data-nosnippet>144</a></span><span class="attr">#[derive(thiserror::Error, Debug, Clone, Copy, PartialEq)]
-<a href=#145 id=145 data-nosnippet>145</a></span><span class="kw">pub enum </span>ExternalViewError {
-<a href=#146 id=146 data-nosnippet>146</a>    <span class="doccomment">/// The view matrix has no inverse, so it places the camera nowhere.
-<a href=#147 id=147 data-nosnippet>147</a>    </span><span class="attr">#[error(<span class="string">"the external view matrix is singular"</span>)]
-<a href=#148 id=148 data-nosnippet>148</a>    </span>SingularView,
-<a href=#149 id=149 data-nosnippet>149</a>    <span class="doccomment">/// The frustum has no volume: a side or clip distance is not finite, the near plane is
-<a href=#150 id=150 data-nosnippet>150</a>    /// not in front of the eye, or the far plane is not beyond it. A host whose compositor
-<a href=#151 id=151 data-nosnippet>151</a>    /// reports an unbounded far plane picks one before handing the frustum over.
-<a href=#152 id=152 data-nosnippet>152</a>    </span><span class="attr">#[error(<span class="string">"the external frustum {frustum:?} encloses no volume"</span>)]
-<a href=#153 id=153 data-nosnippet>153</a>    </span>InvalidFrustum {
-<a href=#154 id=154 data-nosnippet>154</a>        <span class="doccomment">/// The frustum as supplied.
-<a href=#155 id=155 data-nosnippet>155</a>        </span>frustum: EyeFrustum,
-<a href=#156 id=156 data-nosnippet>156</a>    },
-<a href=#157 id=157 data-nosnippet>157</a>}
-<a href=#158 id=158 data-nosnippet>158</a>
-<a href=#159 id=159 data-nosnippet>159</a><span class="attr">#[cfg(test)]
-<a href=#160 id=160 data-nosnippet>160</a></span><span class="kw">mod </span>tests {
-<a href=#161 id=161 data-nosnippet>161</a>    <span class="kw">use </span>cgmath::{perspective, Rad};
-<a href=#162 id=162 data-nosnippet>162</a>
-<a href=#163 id=163 data-nosnippet>163</a>    <span class="kw">use </span><span class="kw">super</span>::EyeFrustum;
-<a href=#164 id=164 data-nosnippet>164</a>
-<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">fn </span>assert_close(a: f64, b: f64, what: <span class="kw-2">&amp;</span>str) {
-<a href=#166 id=166 data-nosnippet>166</a>        <span class="macro">assert!</span>(
-<a href=#167 id=167 data-nosnippet>167</a>            (a - b).abs() &lt;= <span class="number">1e-12 </span>* a.abs().max(b.abs()).max(<span class="number">1.0</span>),
-<a href=#168 id=168 data-nosnippet>168</a>            <span class="string">"{what}: {a} vs {b}"
-<a href=#169 id=169 data-nosnippet>169</a>        </span>);
-<a href=#170 id=170 data-nosnippet>170</a>    }
-<a href=#171 id=171 data-nosnippet>171</a>
-<a href=#172 id=172 data-nosnippet>172</a>    <span class="attr">#[test]
-<a href=#173 id=173 data-nosnippet>173</a>    </span><span class="kw">fn </span>a_symmetric_frustum_matches_the_perspective_it_came_from() {
-<a href=#174 id=174 data-nosnippet>174</a>        <span class="kw">let </span>field_of_view = Rad(<span class="number">0.6435011087932844</span>);
-<a href=#175 id=175 data-nosnippet>175</a>        <span class="kw">let </span>expected = perspective(field_of_view, <span class="number">4.0 </span>/ <span class="number">3.0</span>, <span class="number">0.1</span>, <span class="number">100.0</span>);
-<a href=#176 id=176 data-nosnippet>176</a>        <span class="kw">let </span>frustum = EyeFrustum::symmetric(field_of_view, <span class="number">4.0 </span>/ <span class="number">3.0</span>, <span class="number">0.1</span>, <span class="number">100.0</span>);
-<a href=#177 id=177 data-nosnippet>177</a>        <span class="kw">let </span>projection = frustum.projection();
-<a href=#178 id=178 data-nosnippet>178</a>        <span class="kw">for </span>column <span class="kw">in </span><span class="number">0</span>..<span class="number">4 </span>{
-<a href=#179 id=179 data-nosnippet>179</a>            <span class="kw">for </span>row <span class="kw">in </span><span class="number">0</span>..<span class="number">4 </span>{
-<a href=#180 id=180 data-nosnippet>180</a>                assert_close(projection[column][row], expected[column][row], <span class="string">"projection"</span>);
-<a href=#181 id=181 data-nosnippet>181</a>            }
-<a href=#182 id=182 data-nosnippet>182</a>        }
-<a href=#183 id=183 data-nosnippet>183</a>        assert_close(
-<a href=#184 id=184 data-nosnippet>184</a>            frustum.vertical_field_of_view().<span class="number">0</span>,
-<a href=#185 id=185 data-nosnippet>185</a>            field_of_view.<span class="number">0</span>,
-<a href=#186 id=186 data-nosnippet>186</a>            <span class="string">"field of view"</span>,
-<a href=#187 id=187 data-nosnippet>187</a>        );
-<a href=#188 id=188 data-nosnippet>188</a>        assert_close(frustum.aspect(), <span class="number">4.0 </span>/ <span class="number">3.0</span>, <span class="string">"aspect"</span>);
-<a href=#189 id=189 data-nosnippet>189</a>    }
-<a href=#190 id=190 data-nosnippet>190</a>
-<a href=#191 id=191 data-nosnippet>191</a>    <span class="attr">#[test]
-<a href=#192 id=192 data-nosnippet>192</a>    </span><span class="kw">fn </span>an_asymmetric_projection_round_trips_through_its_tangents() {
-<a href=#193 id=193 data-nosnippet>193</a>        <span class="kw">let </span>original = EyeFrustum {
-<a href=#194 id=194 data-nosnippet>194</a>            left: <span class="number">1.2</span>,
-<a href=#195 id=195 data-nosnippet>195</a>            right: <span class="number">0.7</span>,
-<a href=#196 id=196 data-nosnippet>196</a>            top: <span class="number">0.9</span>,
-<a href=#197 id=197 data-nosnippet>197</a>            bottom: <span class="number">1.1</span>,
-<a href=#198 id=198 data-nosnippet>198</a>            near: <span class="number">0.05</span>,
-<a href=#199 id=199 data-nosnippet>199</a>            far: <span class="number">250.0</span>,
-<a href=#200 id=200 data-nosnippet>200</a>        };
-<a href=#201 id=201 data-nosnippet>201</a>        <span class="kw">let </span>recovered = EyeFrustum::from_projection(original.projection(), <span class="number">0.05</span>, <span class="number">250.0</span>);
-<a href=#202 id=202 data-nosnippet>202</a>        assert_close(recovered.left, original.left, <span class="string">"left"</span>);
-<a href=#203 id=203 data-nosnippet>203</a>        assert_close(recovered.right, original.right, <span class="string">"right"</span>);
-<a href=#204 id=204 data-nosnippet>204</a>        assert_close(recovered.top, original.top, <span class="string">"top"</span>);
-<a href=#205 id=205 data-nosnippet>205</a>        assert_close(recovered.bottom, original.bottom, <span class="string">"bottom"</span>);
-<a href=#206 id=206 data-nosnippet>206</a>    }
-<a href=#207 id=207 data-nosnippet>207</a>
-<a href=#208 id=208 data-nosnippet>208</a>    <span class="attr">#[test]
-<a href=#209 id=209 data-nosnippet>209</a>    </span><span class="kw">fn </span>scaling_changes_the_clip_distances_and_keeps_the_angles() {
-<a href=#210 id=210 data-nosnippet>210</a>        <span class="kw">let </span>frustum = EyeFrustum::symmetric(Rad(<span class="number">1.0</span>), <span class="number">1.5</span>, <span class="number">0.1</span>, <span class="number">10.0</span>).scaled(<span class="number">1000.0</span>);
-<a href=#211 id=211 data-nosnippet>211</a>        assert_close(frustum.near, <span class="number">100.0</span>, <span class="string">"near"</span>);
-<a href=#212 id=212 data-nosnippet>212</a>        assert_close(frustum.far, <span class="number">10_000.0</span>, <span class="string">"far"</span>);
-<a href=#213 id=213 data-nosnippet>213</a>        assert_close(frustum.vertical_field_of_view().<span class="number">0</span>, <span class="number">1.0</span>, <span class="string">"field of view"</span>);
-<a href=#214 id=214 data-nosnippet>214</a>    }
-<a href=#215 id=215 data-nosnippet>215</a>}
+<a href=#127 id=127 data-nosnippet>127</a><span class="doccomment">/// What the words and upright icons in an eye's picture stand up to.
+<a href=#128 id=128 data-nosnippet>128</a>///
+<a href=#129 id=129 data-nosnippet>129</a>/// All symbols of a picture take the same turn, the one that direction has along the eye's
+<a href=#130 id=130 data-nosnippet>130</a>/// line of sight, so they stay parallel. An eye that looks almost along the direction sees
+<a href=#131 id=131 data-nosnippet>131</a>/// little of it, and there the symbols turn over to the eye's own up.
+<a href=#132 id=132 data-nosnippet>132</a>///
+<a href=#133 id=133 data-nosnippet>133</a>/// There is no default: the engine cannot tell a map that is the world around the viewer from
+<a href=#134 id=134 data-nosnippet>134</a>/// one that is an object in front of them, and each choice is wrong for the other.
+<a href=#135 id=135 data-nosnippet>135</a></span><span class="attr">#[derive(Clone, Copy, Debug, PartialEq)]
+<a href=#136 id=136 data-nosnippet>136</a></span><span class="kw">pub enum </span>SymbolUp {
+<a href=#137 id=137 data-nosnippet>137</a>    <span class="doccomment">/// The ground's up where the eye looks, for a viewer inside the full-size world, and for a
+<a href=#138 id=138 data-nosnippet>138</a>    /// view of that world on a flat screen, where the words then stand level with its horizon.
+<a href=#139 id=139 data-nosnippet>139</a>    ///
+<a href=#140 id=140 data-nosnippet>140</a>    /// Two eyes that look the same way share it. Two cameras aimed at one near point do not:
+<a href=#141 id=141 data-nosnippet>141</a>    /// each sees the ground along its own line of sight, and near straight down a small
+<a href=#142 id=142 data-nosnippet>142</a>    /// change of that line swings the ground's up round.
+<a href=#143 id=143 data-nosnippet>143</a>    </span>Ground,
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="doccomment">/// A direction the host names, for a map that is an object in the viewer's surroundings:
+<a href=#145 id=145 data-nosnippet>145</a>    /// the way to the top of a sheet, or the room's up. The length does not matter.
+<a href=#146 id=146 data-nosnippet>146</a>    ///
+<a href=#147 id=147 data-nosnippet>147</a>    /// It belongs to the surroundings, not to the map: a host that twists or tips the map
+<a href=#148 id=148 data-nosnippet>148</a>    /// names the direction the top had before, or the words would turn with it. Each eye sees
+<a href=#149 id=149 data-nosnippet>149</a>    /// the words as it would see a line in that direction in the middle of its picture.
+<a href=#150 id=150 data-nosnippet>150</a>    </span>Toward(Vector3&lt;f64&gt;),
+<a href=#151 id=151 data-nosnippet>151</a>}
+<a href=#152 id=152 data-nosnippet>152</a>
+<a href=#153 id=153 data-nosnippet>153</a><span class="doccomment">/// An eye the host renders with.
+<a href=#154 id=154 data-nosnippet>154</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
+<a href=#155 id=155 data-nosnippet>155</a></span><span class="kw">pub struct </span>ExternalView {
+<a href=#156 id=156 data-nosnippet>156</a>    <span class="doccomment">/// Origin of the local frame the view matrix starts from.
+<a href=#157 id=157 data-nosnippet>157</a>    </span><span class="kw">pub </span>anchor: ExternalAnchor,
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="doccomment">/// Local frame to eye space.
+<a href=#159 id=159 data-nosnippet>159</a>    ///
+<a href=#160 id=160 data-nosnippet>160</a>    /// The local frame measures metres east, north and up from the anchor. Eye space follows
+<a href=#161 id=161 data-nosnippet>161</a>    /// the OpenGL convention: x right, y up, the eye looking along negative z. The matrix may
+<a href=#162 id=162 data-nosnippet>162</a>    /// scale uniformly, as it does when the host shows the map as a model at another size;
+<a href=#163 id=163 data-nosnippet>163</a>    /// the frustum's clip distances are then in the eye's units, not the local frame's.
+<a href=#164 id=164 data-nosnippet>164</a>    </span><span class="kw">pub </span>view: Matrix4&lt;f64&gt;,
+<a href=#165 id=165 data-nosnippet>165</a>    <span class="doccomment">/// The eye's frustum, with clip distances in eye space units.
+<a href=#166 id=166 data-nosnippet>166</a>    </span><span class="kw">pub </span>frustum: EyeFrustum,
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="doccomment">/// What the symbols stand up to; a direction is given in the local frame.
+<a href=#168 id=168 data-nosnippet>168</a>    ///
+<a href=#169 id=169 data-nosnippet>169</a>    /// To choose, ask what the viewer reads the words against: the sheet itself if it hangs
+<a href=#170 id=170 data-nosnippet>170</a>    /// before them to be tipped and twisted by hand, the room if the map lies around them or
+<a href=#171 id=171 data-nosnippet>171</a>    /// stands on a table, the ground if they are inside the full-size world.
+<a href=#172 id=172 data-nosnippet>172</a>    </span><span class="kw">pub </span>symbol_up: SymbolUp,
+<a href=#173 id=173 data-nosnippet>173</a>}
+<a href=#174 id=174 data-nosnippet>174</a>
+<a href=#175 id=175 data-nosnippet>175</a><span class="doccomment">/// Why an external view cannot drive the map.
+<a href=#176 id=176 data-nosnippet>176</a></span><span class="attr">#[derive(thiserror::Error, Debug, Clone, Copy, PartialEq)]
+<a href=#177 id=177 data-nosnippet>177</a></span><span class="kw">pub enum </span>ExternalViewError {
+<a href=#178 id=178 data-nosnippet>178</a>    <span class="doccomment">/// The view matrix has no inverse, so it places the camera nowhere.
+<a href=#179 id=179 data-nosnippet>179</a>    </span><span class="attr">#[error(<span class="string">"the external view matrix is singular"</span>)]
+<a href=#180 id=180 data-nosnippet>180</a>    </span>SingularView,
+<a href=#181 id=181 data-nosnippet>181</a>    <span class="doccomment">/// The frustum has no volume: a side or clip distance is not finite, the near plane is
+<a href=#182 id=182 data-nosnippet>182</a>    /// not in front of the eye, or the far plane is not beyond it. A host whose compositor
+<a href=#183 id=183 data-nosnippet>183</a>    /// reports an unbounded far plane picks one before handing the frustum over.
+<a href=#184 id=184 data-nosnippet>184</a>    </span><span class="attr">#[error(<span class="string">"the external frustum {frustum:?} encloses no volume"</span>)]
+<a href=#185 id=185 data-nosnippet>185</a>    </span>InvalidFrustum {
+<a href=#186 id=186 data-nosnippet>186</a>        <span class="doccomment">/// The frustum as supplied.
+<a href=#187 id=187 data-nosnippet>187</a>        </span>frustum: EyeFrustum,
+<a href=#188 id=188 data-nosnippet>188</a>    },
+<a href=#189 id=189 data-nosnippet>189</a>    <span class="doccomment">/// The direction the symbols should stand up to is zero or not finite.
+<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="attr">#[error(<span class="string">"symbols cannot stand up to {direction:?}, which points nowhere"</span>)]
+<a href=#191 id=191 data-nosnippet>191</a>    </span>InvalidSymbolUp {
+<a href=#192 id=192 data-nosnippet>192</a>        <span class="doccomment">/// The direction as supplied.
+<a href=#193 id=193 data-nosnippet>193</a>        </span>direction: Vector3&lt;f64&gt;,
+<a href=#194 id=194 data-nosnippet>194</a>    },
+<a href=#195 id=195 data-nosnippet>195</a>}
+<a href=#196 id=196 data-nosnippet>196</a>
+<a href=#197 id=197 data-nosnippet>197</a><span class="attr">#[cfg(test)]
+<a href=#198 id=198 data-nosnippet>198</a></span><span class="kw">mod </span>tests {
+<a href=#199 id=199 data-nosnippet>199</a>    <span class="kw">use </span>cgmath::{perspective, Rad};
+<a href=#200 id=200 data-nosnippet>200</a>
+<a href=#201 id=201 data-nosnippet>201</a>    <span class="kw">use </span><span class="kw">super</span>::EyeFrustum;
+<a href=#202 id=202 data-nosnippet>202</a>
+<a href=#203 id=203 data-nosnippet>203</a>    <span class="kw">fn </span>assert_close(a: f64, b: f64, what: <span class="kw-2">&amp;</span>str) {
+<a href=#204 id=204 data-nosnippet>204</a>        <span class="macro">assert!</span>(
+<a href=#205 id=205 data-nosnippet>205</a>            (a - b).abs() &lt;= <span class="number">1e-12 </span>* a.abs().max(b.abs()).max(<span class="number">1.0</span>),
+<a href=#206 id=206 data-nosnippet>206</a>            <span class="string">"{what}: {a} vs {b}"
+<a href=#207 id=207 data-nosnippet>207</a>        </span>);
+<a href=#208 id=208 data-nosnippet>208</a>    }
+<a href=#209 id=209 data-nosnippet>209</a>
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="attr">#[test]
+<a href=#211 id=211 data-nosnippet>211</a>    </span><span class="kw">fn </span>a_symmetric_frustum_matches_the_perspective_it_came_from() {
+<a href=#212 id=212 data-nosnippet>212</a>        <span class="kw">let </span>field_of_view = Rad(<span class="number">0.6435011087932844</span>);
+<a href=#213 id=213 data-nosnippet>213</a>        <span class="kw">let </span>expected = perspective(field_of_view, <span class="number">4.0 </span>/ <span class="number">3.0</span>, <span class="number">0.1</span>, <span class="number">100.0</span>);
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="kw">let </span>frustum = EyeFrustum::symmetric(field_of_view, <span class="number">4.0 </span>/ <span class="number">3.0</span>, <span class="number">0.1</span>, <span class="number">100.0</span>);
+<a href=#215 id=215 data-nosnippet>215</a>        <span class="kw">let </span>projection = frustum.projection();
+<a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">for </span>column <span class="kw">in </span><span class="number">0</span>..<span class="number">4 </span>{
+<a href=#217 id=217 data-nosnippet>217</a>            <span class="kw">for </span>row <span class="kw">in </span><span class="number">0</span>..<span class="number">4 </span>{
+<a href=#218 id=218 data-nosnippet>218</a>                assert_close(projection[column][row], expected[column][row], <span class="string">"projection"</span>);
+<a href=#219 id=219 data-nosnippet>219</a>            }
+<a href=#220 id=220 data-nosnippet>220</a>        }
+<a href=#221 id=221 data-nosnippet>221</a>        assert_close(
+<a href=#222 id=222 data-nosnippet>222</a>            frustum.vertical_field_of_view().<span class="number">0</span>,
+<a href=#223 id=223 data-nosnippet>223</a>            field_of_view.<span class="number">0</span>,
+<a href=#224 id=224 data-nosnippet>224</a>            <span class="string">"field of view"</span>,
+<a href=#225 id=225 data-nosnippet>225</a>        );
+<a href=#226 id=226 data-nosnippet>226</a>        assert_close(frustum.aspect(), <span class="number">4.0 </span>/ <span class="number">3.0</span>, <span class="string">"aspect"</span>);
+<a href=#227 id=227 data-nosnippet>227</a>    }
+<a href=#228 id=228 data-nosnippet>228</a>
+<a href=#229 id=229 data-nosnippet>229</a>    <span class="attr">#[test]
+<a href=#230 id=230 data-nosnippet>230</a>    </span><span class="kw">fn </span>an_asymmetric_projection_round_trips_through_its_tangents() {
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="kw">let </span>original = EyeFrustum {
+<a href=#232 id=232 data-nosnippet>232</a>            left: <span class="number">1.2</span>,
+<a href=#233 id=233 data-nosnippet>233</a>            right: <span class="number">0.7</span>,
+<a href=#234 id=234 data-nosnippet>234</a>            top: <span class="number">0.9</span>,
+<a href=#235 id=235 data-nosnippet>235</a>            bottom: <span class="number">1.1</span>,
+<a href=#236 id=236 data-nosnippet>236</a>            near: <span class="number">0.05</span>,
+<a href=#237 id=237 data-nosnippet>237</a>            far: <span class="number">250.0</span>,
+<a href=#238 id=238 data-nosnippet>238</a>        };
+<a href=#239 id=239 data-nosnippet>239</a>        <span class="kw">let </span>recovered = EyeFrustum::from_projection(original.projection(), <span class="number">0.05</span>, <span class="number">250.0</span>);
+<a href=#240 id=240 data-nosnippet>240</a>        assert_close(recovered.left, original.left, <span class="string">"left"</span>);
+<a href=#241 id=241 data-nosnippet>241</a>        assert_close(recovered.right, original.right, <span class="string">"right"</span>);
+<a href=#242 id=242 data-nosnippet>242</a>        assert_close(recovered.top, original.top, <span class="string">"top"</span>);
+<a href=#243 id=243 data-nosnippet>243</a>        assert_close(recovered.bottom, original.bottom, <span class="string">"bottom"</span>);
+<a href=#244 id=244 data-nosnippet>244</a>    }
+<a href=#245 id=245 data-nosnippet>245</a>
+<a href=#246 id=246 data-nosnippet>246</a>    <span class="attr">#[test]
+<a href=#247 id=247 data-nosnippet>247</a>    </span><span class="kw">fn </span>scaling_changes_the_clip_distances_and_keeps_the_angles() {
+<a href=#248 id=248 data-nosnippet>248</a>        <span class="kw">let </span>frustum = EyeFrustum::symmetric(Rad(<span class="number">1.0</span>), <span class="number">1.5</span>, <span class="number">0.1</span>, <span class="number">10.0</span>).scaled(<span class="number">1000.0</span>);
+<a href=#249 id=249 data-nosnippet>249</a>        assert_close(frustum.near, <span class="number">100.0</span>, <span class="string">"near"</span>);
+<a href=#250 id=250 data-nosnippet>250</a>        assert_close(frustum.far, <span class="number">10_000.0</span>, <span class="string">"far"</span>);
+<a href=#251 id=251 data-nosnippet>251</a>        assert_close(frustum.vertical_field_of_view().<span class="number">0</span>, <span class="number">1.0</span>, <span class="string">"field of view"</span>);
+<a href=#252 id=252 data-nosnippet>252</a>    }
+<a href=#253 id=253 data-nosnippet>253</a>}
 </code></pre></div></section></main></body></html>

@@ -52,94 +52,105 @@
 <a href=#52 id=52 data-nosnippet>52</a>        }
 <a href=#53 id=53 data-nosnippet>53</a>    }
 <a href=#54 id=54 data-nosnippet>54</a>
-<a href=#55 id=55 data-nosnippet>55</a>    <span class="doccomment">/// The center and angles the eye stands for, the angles taken in the center's own east,
-<a href=#56 id=56 data-nosnippet>56</a>    /// north and up frame as the globe camera measures them.
-<a href=#57 id=57 data-nosnippet>57</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pose(<span class="kw-2">&amp;</span><span class="self">self</span>, body: Body) -&gt; SpherePose {
-<a href=#58 id=58 data-nosnippet>58</a>        <span class="kw">let </span>forward = -<span class="self">self</span>.axes.z;
-<a href=#59 id=59 data-nosnippet>59</a>        <span class="kw">let </span>center = gaze_center(<span class="self">self</span>.position, forward);
-<a href=#60 id=60 data-nosnippet>60</a>        <span class="kw">let </span>location = unit_sphere_to_lat_lon(center);
-<a href=#61 id=61 data-nosnippet>61</a>        <span class="kw">let </span>(east, north, up) = local_axes(location);
-<a href=#62 id=62 data-nosnippet>62</a>        <span class="kw">let </span>in_local = |v: Vector3&lt;f64&gt;| Vector3::new(v.dot(east), v.dot(north), v.dot(up));
-<a href=#63 id=63 data-nosnippet>63</a>        <span class="kw">let </span>(bearing, pitch, roll) = view_angles(in_local(<span class="self">self</span>.axes.x), in_local(forward));
-<a href=#64 id=64 data-nosnippet>64</a>        SpherePose {
-<a href=#65 id=65 data-nosnippet>65</a>            center: location,
-<a href=#66 id=66 data-nosnippet>66</a>            distance_meters: ((<span class="self">self</span>.position - center).magnitude() * body.radius_meters).max(<span class="number">1.0</span>),
-<a href=#67 id=67 data-nosnippet>67</a>            bearing: bearing.into(),
-<a href=#68 id=68 data-nosnippet>68</a>            pitch: pitch.into(),
-<a href=#69 id=69 data-nosnippet>69</a>            roll: roll.into(),
-<a href=#70 id=70 data-nosnippet>70</a>        }
-<a href=#71 id=71 data-nosnippet>71</a>    }
-<a href=#72 id=72 data-nosnippet>72</a>}
-<a href=#73 id=73 data-nosnippet>73</a>
-<a href=#74 id=74 data-nosnippet>74</a><span class="doccomment">/// Unit vectors east, north and up at a location, in unit-sphere coordinates.
-<a href=#75 id=75 data-nosnippet>75</a></span><span class="kw">fn </span>local_axes(location: LatLon) -&gt; (Vector3&lt;f64&gt;, Vector3&lt;f64&gt;, Vector3&lt;f64&gt;) {
-<a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">let </span>longitude = location.longitude.to_radians();
-<a href=#77 id=77 data-nosnippet>77</a>    <span class="kw">let </span>latitude = location.latitude.to_radians();
-<a href=#78 id=78 data-nosnippet>78</a>    <span class="kw">let </span>up = angular_radians_to_unit_sphere(longitude, latitude);
-<a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">let </span>east = Vector3::new(longitude.cos(), <span class="number">0.0</span>, -longitude.sin());
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">let </span>north = Vector3::new(
-<a href=#81 id=81 data-nosnippet>81</a>        -longitude.sin() * latitude.sin(),
-<a href=#82 id=82 data-nosnippet>82</a>        latitude.cos(),
-<a href=#83 id=83 data-nosnippet>83</a>        -longitude.cos() * latitude.sin(),
-<a href=#84 id=84 data-nosnippet>84</a>    );
-<a href=#85 id=85 data-nosnippet>85</a>    (east, north, up)
-<a href=#86 id=86 data-nosnippet>86</a>}
-<a href=#87 id=87 data-nosnippet>87</a>
-<a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// How far along the gaze the center may lie, as a multiple of the eye's height above the
-<a href=#89 id=89 data-nosnippet>89</a>/// surface. A grazing gaze meets the surface near the horizon, and a center there would
-<a href=#90 id=90 data-nosnippet>90</a>/// have the covering keep tiles near the horizon and drop the ground beneath the eye.
-<a href=#91 id=91 data-nosnippet>91</a></span><span class="kw">const </span>GAZE_REACH_HEIGHTS: f64 = <span class="number">2.0</span>;
-<a href=#92 id=92 data-nosnippet>92</a><span class="doccomment">/// Angular reach applies equally to hits and misses, so crossing the limb cannot move
-<a href=#93 id=93 data-nosnippet>93</a>/// the loading center from nearby ground to the distant geometric horizon.
-<a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">fn </span>gaze_center(origin: Vector3&lt;f64&gt;, direction: Vector3&lt;f64&gt;) -&gt; Vector3&lt;f64&gt; {
-<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">let </span>center =
-<a href=#96 id=96 data-nosnippet>96</a>        first_surface_hit(origin, direction).unwrap_or_else(|| missed_center(origin, direction));
-<a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">let </span>distance = origin.magnitude();
-<a href=#98 id=98 data-nosnippet>98</a>    <span class="kw">let </span>beneath = origin / distance;
-<a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">let </span>cosine = beneath.dot(center).clamp(-<span class="number">1.0</span>, <span class="number">1.0</span>);
-<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">let </span>reach = (GAZE_REACH_HEIGHTS * (distance - <span class="number">1.0</span>).max(<span class="number">0.0</span>) / distance).atan();
-<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">if </span>cosine.acos() &lt;= reach {
-<a href=#102 id=102 data-nosnippet>102</a>        <span class="kw">return </span>center;
-<a href=#103 id=103 data-nosnippet>103</a>    }
-<a href=#104 id=104 data-nosnippet>104</a>    <span class="kw">let </span>tangent = center - beneath * cosine;
-<a href=#105 id=105 data-nosnippet>105</a>    <span class="kw">if </span>tangent.magnitude2() &lt;= f64::EPSILON {
-<a href=#106 id=106 data-nosnippet>106</a>        <span class="kw">return </span>beneath;
-<a href=#107 id=107 data-nosnippet>107</a>    }
-<a href=#108 id=108 data-nosnippet>108</a>    beneath * reach.cos() + tangent.normalize() * reach.sin()
-<a href=#109 id=109 data-nosnippet>109</a>}
-<a href=#110 id=110 data-nosnippet>110</a>
-<a href=#111 id=111 data-nosnippet>111</a><span class="doccomment">/// Radii past the limb over which the center settles onto the point beneath the eye.
-<a href=#112 id=112 data-nosnippet>112</a></span><span class="kw">const </span>MISS_BLEND_RADII: f64 = <span class="number">0.25</span>;
-<a href=#113 id=113 data-nosnippet>113</a>
-<a href=#114 id=114 data-nosnippet>114</a><span class="doccomment">/// The center for a ray from `origin` along `direction` that misses the unit sphere: the
-<a href=#115 id=115 data-nosnippet>115</a>/// limb point under the ray's closest approach when the ray just misses, the point beneath
-<a href=#116 id=116 data-nosnippet>116</a>/// the eye once it misses by more than a quarter radius, and a blend between.
-<a href=#117 id=117 data-nosnippet>117</a></span><span class="kw">fn </span>missed_center(origin: Vector3&lt;f64&gt;, direction: Vector3&lt;f64&gt;) -&gt; Vector3&lt;f64&gt; {
-<a href=#118 id=118 data-nosnippet>118</a>    <span class="kw">let </span>beneath = origin / origin.magnitude();
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="kw">let </span>closest = origin - direction * origin.dot(direction);
-<a href=#120 id=120 data-nosnippet>120</a>    <span class="kw">let </span>length = closest.magnitude();
-<a href=#121 id=121 data-nosnippet>121</a>    <span class="kw">if </span>length &lt;= <span class="number">0.0 </span>{
-<a href=#122 id=122 data-nosnippet>122</a>        <span class="kw">return </span>beneath;
-<a href=#123 id=123 data-nosnippet>123</a>    }
-<a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">let </span>limb = closest / length;
-<a href=#125 id=125 data-nosnippet>125</a>    <span class="kw">let </span>share = ((length - <span class="number">1.0</span>) / MISS_BLEND_RADII).clamp(<span class="number">0.0</span>, <span class="number">1.0</span>);
-<a href=#126 id=126 data-nosnippet>126</a>    <span class="kw">let </span>blended = limb * (<span class="number">1.0 </span>- share) + beneath * share;
-<a href=#127 id=127 data-nosnippet>127</a>    <span class="kw">let </span>magnitude = blended.magnitude();
-<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">if </span>magnitude &gt; <span class="number">0.0 </span>{
-<a href=#129 id=129 data-nosnippet>129</a>        blended / magnitude
-<a href=#130 id=130 data-nosnippet>130</a>    } <span class="kw">else </span>{
-<a href=#131 id=131 data-nosnippet>131</a>        beneath
-<a href=#132 id=132 data-nosnippet>132</a>    }
-<a href=#133 id=133 data-nosnippet>133</a>}
-<a href=#134 id=134 data-nosnippet>134</a>
-<a href=#135 id=135 data-nosnippet>135</a><span class="doccomment">/// Where a ray from `origin` along `direction` first meets the unit sphere.
-<a href=#136 id=136 data-nosnippet>136</a></span><span class="kw">fn </span>first_surface_hit(origin: Vector3&lt;f64&gt;, direction: Vector3&lt;f64&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;Vector3&lt;f64&gt;&gt; {
-<a href=#137 id=137 data-nosnippet>137</a>    <span class="kw">let </span>along = origin.dot(direction);
-<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">let </span>discriminant = along * along - (origin.magnitude2() - <span class="number">1.0</span>);
-<a href=#139 id=139 data-nosnippet>139</a>    <span class="kw">if </span>discriminant &lt; <span class="number">0.0 </span>{
-<a href=#140 id=140 data-nosnippet>140</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#141 id=141 data-nosnippet>141</a>    }
-<a href=#142 id=142 data-nosnippet>142</a>    <span class="kw">let </span>distance = -along - discriminant.sqrt();
-<a href=#143 id=143 data-nosnippet>143</a>    (distance &gt;= <span class="number">0.0</span>).then(|| origin + direction * distance)
+<a href=#55 id=55 data-nosnippet>55</a>    <span class="doccomment">/// The up of the ground where the eye looks, along the eye's right and up; its length is
+<a href=#56 id=56 data-nosnippet>56</a>    /// the sine of the tilt there. Across the line of sight the eye's own place is as far
+<a href=#57 id=57 data-nosnippet>57</a>    /// from the body's centre as the ground it meets, and in the same direction; past the
+<a href=#58 id=58 data-nosnippet>58</a>    /// limb it goes on from that of the limb.
+<a href=#59 id=59 data-nosnippet>59</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>ground_up(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; [f64; <span class="number">2</span>] {
+<a href=#60 id=60 data-nosnippet>60</a>        [
+<a href=#61 id=61 data-nosnippet>61</a>            <span class="self">self</span>.position.dot(<span class="self">self</span>.axes.x),
+<a href=#62 id=62 data-nosnippet>62</a>            <span class="self">self</span>.position.dot(<span class="self">self</span>.axes.y),
+<a href=#63 id=63 data-nosnippet>63</a>        ]
+<a href=#64 id=64 data-nosnippet>64</a>    }
+<a href=#65 id=65 data-nosnippet>65</a>
+<a href=#66 id=66 data-nosnippet>66</a>    <span class="doccomment">/// The center and angles the eye stands for, the angles taken in the center's own east,
+<a href=#67 id=67 data-nosnippet>67</a>    /// north and up frame as the globe camera measures them.
+<a href=#68 id=68 data-nosnippet>68</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pose(<span class="kw-2">&amp;</span><span class="self">self</span>, body: Body) -&gt; SpherePose {
+<a href=#69 id=69 data-nosnippet>69</a>        <span class="kw">let </span>forward = -<span class="self">self</span>.axes.z;
+<a href=#70 id=70 data-nosnippet>70</a>        <span class="kw">let </span>center = gaze_center(<span class="self">self</span>.position, forward);
+<a href=#71 id=71 data-nosnippet>71</a>        <span class="kw">let </span>location = unit_sphere_to_lat_lon(center);
+<a href=#72 id=72 data-nosnippet>72</a>        <span class="kw">let </span>(east, north, up) = local_axes(location);
+<a href=#73 id=73 data-nosnippet>73</a>        <span class="kw">let </span>in_local = |v: Vector3&lt;f64&gt;| Vector3::new(v.dot(east), v.dot(north), v.dot(up));
+<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">let </span>(bearing, pitch, roll) = view_angles(in_local(<span class="self">self</span>.axes.x), in_local(forward));
+<a href=#75 id=75 data-nosnippet>75</a>        SpherePose {
+<a href=#76 id=76 data-nosnippet>76</a>            center: location,
+<a href=#77 id=77 data-nosnippet>77</a>            distance_meters: ((<span class="self">self</span>.position - center).magnitude() * body.radius_meters).max(<span class="number">1.0</span>),
+<a href=#78 id=78 data-nosnippet>78</a>            bearing: bearing.into(),
+<a href=#79 id=79 data-nosnippet>79</a>            pitch: pitch.into(),
+<a href=#80 id=80 data-nosnippet>80</a>            roll: roll.into(),
+<a href=#81 id=81 data-nosnippet>81</a>        }
+<a href=#82 id=82 data-nosnippet>82</a>    }
+<a href=#83 id=83 data-nosnippet>83</a>}
+<a href=#84 id=84 data-nosnippet>84</a>
+<a href=#85 id=85 data-nosnippet>85</a><span class="doccomment">/// Unit vectors east, north and up at a location, in unit-sphere coordinates.
+<a href=#86 id=86 data-nosnippet>86</a></span><span class="kw">fn </span>local_axes(location: LatLon) -&gt; (Vector3&lt;f64&gt;, Vector3&lt;f64&gt;, Vector3&lt;f64&gt;) {
+<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">let </span>longitude = location.longitude.to_radians();
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">let </span>latitude = location.latitude.to_radians();
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">let </span>up = angular_radians_to_unit_sphere(longitude, latitude);
+<a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">let </span>east = Vector3::new(longitude.cos(), <span class="number">0.0</span>, -longitude.sin());
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">let </span>north = Vector3::new(
+<a href=#92 id=92 data-nosnippet>92</a>        -longitude.sin() * latitude.sin(),
+<a href=#93 id=93 data-nosnippet>93</a>        latitude.cos(),
+<a href=#94 id=94 data-nosnippet>94</a>        -longitude.cos() * latitude.sin(),
+<a href=#95 id=95 data-nosnippet>95</a>    );
+<a href=#96 id=96 data-nosnippet>96</a>    (east, north, up)
+<a href=#97 id=97 data-nosnippet>97</a>}
+<a href=#98 id=98 data-nosnippet>98</a>
+<a href=#99 id=99 data-nosnippet>99</a><span class="doccomment">/// How far along the gaze the center may lie, as a multiple of the eye's height above the
+<a href=#100 id=100 data-nosnippet>100</a>/// surface. A grazing gaze meets the surface near the horizon, and a center there would
+<a href=#101 id=101 data-nosnippet>101</a>/// have the covering keep tiles near the horizon and drop the ground beneath the eye.
+<a href=#102 id=102 data-nosnippet>102</a></span><span class="kw">const </span>GAZE_REACH_HEIGHTS: f64 = <span class="number">2.0</span>;
+<a href=#103 id=103 data-nosnippet>103</a><span class="doccomment">/// Angular reach applies equally to hits and misses, so crossing the limb cannot move
+<a href=#104 id=104 data-nosnippet>104</a>/// the loading center from nearby ground to the distant geometric horizon.
+<a href=#105 id=105 data-nosnippet>105</a></span><span class="kw">fn </span>gaze_center(origin: Vector3&lt;f64&gt;, direction: Vector3&lt;f64&gt;) -&gt; Vector3&lt;f64&gt; {
+<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">let </span>center =
+<a href=#107 id=107 data-nosnippet>107</a>        first_surface_hit(origin, direction).unwrap_or_else(|| missed_center(origin, direction));
+<a href=#108 id=108 data-nosnippet>108</a>    <span class="kw">let </span>distance = origin.magnitude();
+<a href=#109 id=109 data-nosnippet>109</a>    <span class="kw">let </span>beneath = origin / distance;
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">let </span>cosine = beneath.dot(center).clamp(-<span class="number">1.0</span>, <span class="number">1.0</span>);
+<a href=#111 id=111 data-nosnippet>111</a>    <span class="kw">let </span>reach = (GAZE_REACH_HEIGHTS * (distance - <span class="number">1.0</span>).max(<span class="number">0.0</span>) / distance).atan();
+<a href=#112 id=112 data-nosnippet>112</a>    <span class="kw">if </span>cosine.acos() &lt;= reach {
+<a href=#113 id=113 data-nosnippet>113</a>        <span class="kw">return </span>center;
+<a href=#114 id=114 data-nosnippet>114</a>    }
+<a href=#115 id=115 data-nosnippet>115</a>    <span class="kw">let </span>tangent = center - beneath * cosine;
+<a href=#116 id=116 data-nosnippet>116</a>    <span class="kw">if </span>tangent.magnitude2() &lt;= f64::EPSILON {
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">return </span>beneath;
+<a href=#118 id=118 data-nosnippet>118</a>    }
+<a href=#119 id=119 data-nosnippet>119</a>    beneath * reach.cos() + tangent.normalize() * reach.sin()
+<a href=#120 id=120 data-nosnippet>120</a>}
+<a href=#121 id=121 data-nosnippet>121</a>
+<a href=#122 id=122 data-nosnippet>122</a><span class="doccomment">/// Radii past the limb over which the center settles onto the point beneath the eye.
+<a href=#123 id=123 data-nosnippet>123</a></span><span class="kw">const </span>MISS_BLEND_RADII: f64 = <span class="number">0.25</span>;
+<a href=#124 id=124 data-nosnippet>124</a>
+<a href=#125 id=125 data-nosnippet>125</a><span class="doccomment">/// The center for a ray from `origin` along `direction` that misses the unit sphere: the
+<a href=#126 id=126 data-nosnippet>126</a>/// limb point under the ray's closest approach when the ray just misses, the point beneath
+<a href=#127 id=127 data-nosnippet>127</a>/// the eye once it misses by more than a quarter radius, and a blend between.
+<a href=#128 id=128 data-nosnippet>128</a></span><span class="kw">fn </span>missed_center(origin: Vector3&lt;f64&gt;, direction: Vector3&lt;f64&gt;) -&gt; Vector3&lt;f64&gt; {
+<a href=#129 id=129 data-nosnippet>129</a>    <span class="kw">let </span>beneath = origin / origin.magnitude();
+<a href=#130 id=130 data-nosnippet>130</a>    <span class="kw">let </span>closest = origin - direction * origin.dot(direction);
+<a href=#131 id=131 data-nosnippet>131</a>    <span class="kw">let </span>length = closest.magnitude();
+<a href=#132 id=132 data-nosnippet>132</a>    <span class="kw">if </span>length &lt;= <span class="number">0.0 </span>{
+<a href=#133 id=133 data-nosnippet>133</a>        <span class="kw">return </span>beneath;
+<a href=#134 id=134 data-nosnippet>134</a>    }
+<a href=#135 id=135 data-nosnippet>135</a>    <span class="kw">let </span>limb = closest / length;
+<a href=#136 id=136 data-nosnippet>136</a>    <span class="kw">let </span>share = ((length - <span class="number">1.0</span>) / MISS_BLEND_RADII).clamp(<span class="number">0.0</span>, <span class="number">1.0</span>);
+<a href=#137 id=137 data-nosnippet>137</a>    <span class="kw">let </span>blended = limb * (<span class="number">1.0 </span>- share) + beneath * share;
+<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">let </span>magnitude = blended.magnitude();
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="kw">if </span>magnitude &gt; <span class="number">0.0 </span>{
+<a href=#140 id=140 data-nosnippet>140</a>        blended / magnitude
+<a href=#141 id=141 data-nosnippet>141</a>    } <span class="kw">else </span>{
+<a href=#142 id=142 data-nosnippet>142</a>        beneath
+<a href=#143 id=143 data-nosnippet>143</a>    }
 <a href=#144 id=144 data-nosnippet>144</a>}
+<a href=#145 id=145 data-nosnippet>145</a>
+<a href=#146 id=146 data-nosnippet>146</a><span class="doccomment">/// Where a ray from `origin` along `direction` first meets the unit sphere.
+<a href=#147 id=147 data-nosnippet>147</a></span><span class="kw">fn </span>first_surface_hit(origin: Vector3&lt;f64&gt;, direction: Vector3&lt;f64&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;Vector3&lt;f64&gt;&gt; {
+<a href=#148 id=148 data-nosnippet>148</a>    <span class="kw">let </span>along = origin.dot(direction);
+<a href=#149 id=149 data-nosnippet>149</a>    <span class="kw">let </span>discriminant = along * along - (origin.magnitude2() - <span class="number">1.0</span>);
+<a href=#150 id=150 data-nosnippet>150</a>    <span class="kw">if </span>discriminant &lt; <span class="number">0.0 </span>{
+<a href=#151 id=151 data-nosnippet>151</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#152 id=152 data-nosnippet>152</a>    }
+<a href=#153 id=153 data-nosnippet>153</a>    <span class="kw">let </span>distance = -along - discriminant.sqrt();
+<a href=#154 id=154 data-nosnippet>154</a>    (distance &gt;= <span class="number">0.0</span>).then(|| origin + direction * distance)
+<a href=#155 id=155 data-nosnippet>155</a>}
 </code></pre></div></section></main></body></html>

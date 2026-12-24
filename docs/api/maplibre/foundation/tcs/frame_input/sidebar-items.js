@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["FrameInputError","ViewSource"],"fn":["frame_time"],"struct":["FrameInput"]};
+window.SIDEBAR_ITEMS = {"enum":["FrameInputError"],"fn":["frame_time"],"struct":["FrameInput"]};

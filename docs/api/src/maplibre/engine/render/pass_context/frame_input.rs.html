@@ -6,7 +6,7 @@
 <a href=#6 id=6 data-nosnippet>6</a>//! steering the map view directly, since they are that view's source; an external view replaces
 <a href=#7 id=7 data-nosnippet>7</a>//! it for the frame.
 <a href=#8 id=8 data-nosnippet>8</a>
-<a href=#9 id=9 data-nosnippet>9</a></span><span class="kw">pub use </span><span class="kw">crate</span>::tcs::frame_input::{frame_time, FrameInput, FrameInputError, ViewSource};
+<a href=#9 id=9 data-nosnippet>9</a></span><span class="kw">pub use </span><span class="kw">crate</span>::tcs::frame_input::{frame_time, FrameInput, FrameInputError};
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use crate</span>::{projection::ProjectionType, render::view_state::ViewState};
 <a href=#11 id=11 data-nosnippet>11</a>
 <a href=#12 id=12 data-nosnippet>12</a><span class="doccomment">/// Applies the frame input to the view state, with the style's projection deciding whether
@@ -20,11 +20,11 @@
 <a href=#20 id=20 data-nosnippet>20</a>    projection: <span class="kw-2">&amp;</span>ProjectionType,
 <a href=#21 id=21 data-nosnippet>21</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), FrameInputError&gt; {
 <a href=#22 id=22 data-nosnippet>22</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>input.view {
-<a href=#23 id=23 data-nosnippet>23</a>        ViewSource::MapView =&gt; {
+<a href=#23 id=23 data-nosnippet>23</a>        <span class="prelude-val">None </span>=&gt; {
 <a href=#24 id=24 data-nosnippet>24</a>            view_state.clear_external_view();
 <a href=#25 id=25 data-nosnippet>25</a>            <span class="prelude-val">Ok</span>(())
 <a href=#26 id=26 data-nosnippet>26</a>        }
-<a href=#27 id=27 data-nosnippet>27</a>        ViewSource::External(external) =&gt; {
+<a href=#27 id=27 data-nosnippet>27</a>        <span class="prelude-val">Some</span>(external) =&gt; {
 <a href=#28 id=28 data-nosnippet>28</a>            view_state.set_external_view(<span class="kw-2">*</span>external, projection)<span class="question-mark">?</span>;
 <a href=#29 id=29 data-nosnippet>29</a>            view_state.set_request_overscan(input.request_overscan);
 <a href=#30 id=30 data-nosnippet>30</a>            <span class="prelude-val">Ok</span>(())

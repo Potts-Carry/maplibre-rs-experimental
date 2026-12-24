@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `maplibre/src/foundation/tcs/frame_input.rs`."><title>frame_input.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../static.files/rustdoc-020b02a2.css"><meta name="rustdoc-vars" data-root-path="../../../../" data-static-root-path="../../../../static.files/" data-current-crate="maplibre" data-themes="" data-resource-suffix="" data-rustdoc-version="1.101.0 (4fe83d837 2026-12-22)" data-channel="1.101.0" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../src-files.js"></script><script defer src="../../../../static.files/main-b2682d9c.js"></script><noscript><link rel="stylesheet" href="../../../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">maplibre/foundation/tcs/</div>frame_input.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-2"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Per-frame input types from the host: frame timestamp and view source.
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `maplibre/src/foundation/tcs/frame_input.rs`."><title>frame_input.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../static.files/rustdoc-020b02a2.css"><meta name="rustdoc-vars" data-root-path="../../../../" data-static-root-path="../../../../static.files/" data-current-crate="maplibre" data-themes="" data-resource-suffix="" data-rustdoc-version="1.101.0 (4fe83d837 2026-12-22)" data-channel="1.101.0" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../src-files.js"></script><script defer src="../../../../static.files/main-b2682d9c.js"></script><noscript><link rel="stylesheet" href="../../../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">maplibre/foundation/tcs/</div>frame_input.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-2"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Per-frame input from the host: the frame's timestamp and its view.
 <a href=#2 id=2 data-nosnippet>2</a>
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>std::time::Duration;
 <a href=#4 id=4 data-nosnippet>4</a>
@@ -9,60 +9,51 @@
 <a href=#9 id=9 data-nosnippet>9</a>    tcs::world::World,
 <a href=#10 id=10 data-nosnippet>10</a>};
 <a href=#11 id=11 data-nosnippet>11</a>
-<a href=#12 id=12 data-nosnippet>12</a><span class="doccomment">/// Where the frame's view comes from.
-<a href=#13 id=13 data-nosnippet>13</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default)]
-<a href=#14 id=14 data-nosnippet>14</a></span><span class="kw">pub enum </span>ViewSource {
-<a href=#15 id=15 data-nosnippet>15</a>    <span class="doccomment">/// The map's own camera, steered by the gesture handlers and the pose API.
-<a href=#16 id=16 data-nosnippet>16</a>    </span><span class="attr">#[default]
-<a href=#17 id=17 data-nosnippet>17</a>    </span>MapView,
-<a href=#18 id=18 data-nosnippet>18</a>    <span class="doccomment">/// An eye supplied by the host, for head tracking or one eye of a stereo pair.
-<a href=#19 id=19 data-nosnippet>19</a>    </span>External(ExternalView),
-<a href=#20 id=20 data-nosnippet>20</a>}
-<a href=#21 id=21 data-nosnippet>21</a>
-<a href=#22 id=22 data-nosnippet>22</a><span class="doccomment">/// Why a frame's view cannot be applied.
-<a href=#23 id=23 data-nosnippet>23</a></span><span class="attr">#[derive(Error, Debug, Clone, Copy, PartialEq)]
-<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">pub enum </span>FrameInputError {
-<a href=#25 id=25 data-nosnippet>25</a>    <span class="doccomment">/// The external view was refused.
-<a href=#26 id=26 data-nosnippet>26</a>    </span><span class="attr">#[error(transparent)]
-<a href=#27 id=27 data-nosnippet>27</a>    </span>External(<span class="attr">#[from] </span>ExternalViewError),
-<a href=#28 id=28 data-nosnippet>28</a>}
-<a href=#29 id=29 data-nosnippet>29</a>
-<a href=#30 id=30 data-nosnippet>30</a><span class="doccomment">/// What the host knows about the frame it is about to render.
-<a href=#31 id=31 data-nosnippet>31</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
-<a href=#32 id=32 data-nosnippet>32</a></span><span class="kw">pub struct </span>FrameInput {
-<a href=#33 id=33 data-nosnippet>33</a>    <span class="doccomment">/// Time since the host started; animated properties read it.
-<a href=#34 id=34 data-nosnippet>34</a>    </span><span class="kw">pub </span>timestamp: Duration,
-<a href=#35 id=35 data-nosnippet>35</a>    <span class="doccomment">/// Where the frame's view comes from.
-<a href=#36 id=36 data-nosnippet>36</a>    </span><span class="kw">pub </span>view: ViewSource,
-<a href=#37 id=37 data-nosnippet>37</a>    <span class="doccomment">/// How far beyond an external eye's frustum tiles are requested, as a factor on its
-<a href=#38 id=38 data-nosnippet>38</a>    /// tangents: one requests what the frame shows, more keeps tiles ready for where a head
-<a href=#39 id=39 data-nosnippet>39</a>    /// may turn before they could load. Ignored for the map's own view.
-<a href=#40 id=40 data-nosnippet>40</a>    </span><span class="kw">pub </span>request_overscan: f64,
-<a href=#41 id=41 data-nosnippet>41</a>}
-<a href=#42 id=42 data-nosnippet>42</a>
-<a href=#43 id=43 data-nosnippet>43</a><span class="kw">impl </span>Default <span class="kw">for </span>FrameInput {
-<a href=#44 id=44 data-nosnippet>44</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
-<a href=#45 id=45 data-nosnippet>45</a>        <span class="self">Self </span>{
-<a href=#46 id=46 data-nosnippet>46</a>            timestamp: Duration::ZERO,
-<a href=#47 id=47 data-nosnippet>47</a>            view: ViewSource::MapView,
-<a href=#48 id=48 data-nosnippet>48</a>            request_overscan: <span class="number">1.0</span>,
-<a href=#49 id=49 data-nosnippet>49</a>        }
-<a href=#50 id=50 data-nosnippet>50</a>    }
-<a href=#51 id=51 data-nosnippet>51</a>}
-<a href=#52 id=52 data-nosnippet>52</a>
-<a href=#53 id=53 data-nosnippet>53</a><span class="kw">impl </span>FrameInput {
-<a href=#54 id=54 data-nosnippet>54</a>    <span class="doccomment">/// Moves the frame time forward, for hosts that count frames rather than read a clock.
-<a href=#55 id=55 data-nosnippet>55</a>    </span><span class="kw">pub fn </span>advance(<span class="kw-2">&amp;mut </span><span class="self">self</span>, by: Duration) {
-<a href=#56 id=56 data-nosnippet>56</a>        <span class="self">self</span>.timestamp = <span class="self">self</span>.timestamp.saturating_add(by);
-<a href=#57 id=57 data-nosnippet>57</a>    }
+<a href=#12 id=12 data-nosnippet>12</a><span class="doccomment">/// Why a frame's view cannot be applied.
+<a href=#13 id=13 data-nosnippet>13</a></span><span class="attr">#[derive(Error, Debug, Clone, Copy, PartialEq)]
+<a href=#14 id=14 data-nosnippet>14</a></span><span class="kw">pub enum </span>FrameInputError {
+<a href=#15 id=15 data-nosnippet>15</a>    <span class="doccomment">/// The external view was refused.
+<a href=#16 id=16 data-nosnippet>16</a>    </span><span class="attr">#[error(transparent)]
+<a href=#17 id=17 data-nosnippet>17</a>    </span>External(<span class="attr">#[from] </span>ExternalViewError),
+<a href=#18 id=18 data-nosnippet>18</a>}
+<a href=#19 id=19 data-nosnippet>19</a>
+<a href=#20 id=20 data-nosnippet>20</a><span class="doccomment">/// What the host knows about the frame it is about to render.
+<a href=#21 id=21 data-nosnippet>21</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
+<a href=#22 id=22 data-nosnippet>22</a></span><span class="kw">pub struct </span>FrameInput {
+<a href=#23 id=23 data-nosnippet>23</a>    <span class="doccomment">/// Time since the host started; animated properties read it.
+<a href=#24 id=24 data-nosnippet>24</a>    </span><span class="kw">pub </span>timestamp: Duration,
+<a href=#25 id=25 data-nosnippet>25</a>    <span class="doccomment">/// An eye supplied by the host, for head tracking or one eye of a stereo pair. `None` is
+<a href=#26 id=26 data-nosnippet>26</a>    /// the map's own camera, steered by the gesture handlers and the pose API.
+<a href=#27 id=27 data-nosnippet>27</a>    </span><span class="kw">pub </span>view: <span class="prelude-ty">Option</span>&lt;ExternalView&gt;,
+<a href=#28 id=28 data-nosnippet>28</a>    <span class="doccomment">/// How far beyond an external eye's frustum tiles are requested, as a factor on its
+<a href=#29 id=29 data-nosnippet>29</a>    /// tangents: one requests what the frame shows, more keeps tiles ready for where a head
+<a href=#30 id=30 data-nosnippet>30</a>    /// may turn before they could load. Ignored for the map's own view.
+<a href=#31 id=31 data-nosnippet>31</a>    </span><span class="kw">pub </span>request_overscan: f64,
+<a href=#32 id=32 data-nosnippet>32</a>}
+<a href=#33 id=33 data-nosnippet>33</a>
+<a href=#34 id=34 data-nosnippet>34</a><span class="kw">impl </span>Default <span class="kw">for </span>FrameInput {
+<a href=#35 id=35 data-nosnippet>35</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
+<a href=#36 id=36 data-nosnippet>36</a>        <span class="self">Self </span>{
+<a href=#37 id=37 data-nosnippet>37</a>            timestamp: Duration::ZERO,
+<a href=#38 id=38 data-nosnippet>38</a>            view: <span class="prelude-val">None</span>,
+<a href=#39 id=39 data-nosnippet>39</a>            request_overscan: <span class="number">1.0</span>,
+<a href=#40 id=40 data-nosnippet>40</a>        }
+<a href=#41 id=41 data-nosnippet>41</a>    }
+<a href=#42 id=42 data-nosnippet>42</a>}
+<a href=#43 id=43 data-nosnippet>43</a>
+<a href=#44 id=44 data-nosnippet>44</a><span class="kw">impl </span>FrameInput {
+<a href=#45 id=45 data-nosnippet>45</a>    <span class="doccomment">/// Moves the frame time forward, for hosts that count frames rather than read a clock.
+<a href=#46 id=46 data-nosnippet>46</a>    </span><span class="kw">pub fn </span>advance(<span class="kw-2">&amp;mut </span><span class="self">self</span>, by: Duration) {
+<a href=#47 id=47 data-nosnippet>47</a>        <span class="self">self</span>.timestamp = <span class="self">self</span>.timestamp.saturating_add(by);
+<a href=#48 id=48 data-nosnippet>48</a>    }
+<a href=#49 id=49 data-nosnippet>49</a>}
+<a href=#50 id=50 data-nosnippet>50</a>
+<a href=#51 id=51 data-nosnippet>51</a><span class="doccomment">/// The time of the frame being rendered, as the host wrote it, for systems that animate or
+<a href=#52 id=52 data-nosnippet>52</a>/// pace their work; zero until the host writes its first [`FrameInput`].
+<a href=#53 id=53 data-nosnippet>53</a></span><span class="kw">pub fn </span>frame_time(world: <span class="kw-2">&amp;</span>World) -&gt; Duration {
+<a href=#54 id=54 data-nosnippet>54</a>    world
+<a href=#55 id=55 data-nosnippet>55</a>        .resources
+<a href=#56 id=56 data-nosnippet>56</a>        .get::&lt;FrameInput&gt;()
+<a href=#57 id=57 data-nosnippet>57</a>        .map_or(Duration::ZERO, |input| input.timestamp)
 <a href=#58 id=58 data-nosnippet>58</a>}
-<a href=#59 id=59 data-nosnippet>59</a>
-<a href=#60 id=60 data-nosnippet>60</a><span class="doccomment">/// The time of the frame being rendered, as the host wrote it, for systems that animate or
-<a href=#61 id=61 data-nosnippet>61</a>/// pace their work; zero until the host writes its first [`FrameInput`].
-<a href=#62 id=62 data-nosnippet>62</a></span><span class="kw">pub fn </span>frame_time(world: <span class="kw-2">&amp;</span>World) -&gt; Duration {
-<a href=#63 id=63 data-nosnippet>63</a>    world
-<a href=#64 id=64 data-nosnippet>64</a>        .resources
-<a href=#65 id=65 data-nosnippet>65</a>        .get::&lt;FrameInput&gt;()
-<a href=#66 id=66 data-nosnippet>66</a>        .map_or(Duration::ZERO, |input| input.timestamp)
-<a href=#67 id=67 data-nosnippet>67</a>}
 </code></pre></div></section></main></body></html>

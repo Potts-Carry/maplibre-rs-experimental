@@ -6,7 +6,7 @@
 <a href=#6 id=6 data-nosnippet>6</a>
 <a href=#7 id=7 data-nosnippet>7</a><span class="kw">use super</span>::{
 <a href=#8 id=8 data-nosnippet>8</a>    bounds::lat_lon_at_mercator,
-<a href=#9 id=9 data-nosnippet>9</a>    external::{ExternalAnchor, ExternalView},
+<a href=#9 id=9 data-nosnippet>9</a>    external::{ExternalAnchor, ExternalView, SymbolUp},
 <a href=#10 id=10 data-nosnippet>10</a>    ViewState,
 <a href=#11 id=11 data-nosnippet>11</a>};
 <a href=#12 id=12 data-nosnippet>12</a><span class="kw">use crate</span>::{
@@ -188,29 +188,36 @@
 <a href=#188 id=188 data-nosnippet>188</a>    /// center elevation.
 <a href=#189 id=189 data-nosnippet>189</a>    ///
 <a href=#190 id=190 data-nosnippet>190</a>    /// Feeding it back through [`set_external_view`](Self::set_external_view) reproduces the
-<a href=#191 id=191 data-nosnippet>191</a>    /// frame, which is also how a host learns the frame the map would render on its own.
-<a href=#192 id=192 data-nosnippet>192</a>    </span><span class="kw">pub fn </span>external_view(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; ExternalView {
-<a href=#193 id=193 data-nosnippet>193</a>        <span class="kw">let </span>world_size = TILE_SIZE * <span class="number">2f64</span>.powf(<span class="self">self</span>.zoom().value());
-<a href=#194 id=194 data-nosnippet>194</a>        <span class="kw">let </span>center = <span class="self">self</span>.camera().position();
-<a href=#195 id=195 data-nosnippet>195</a>        <span class="kw">let </span>anchor = ExternalAnchor {
-<a href=#196 id=196 data-nosnippet>196</a>            position: lat_lon_at_mercator(Point2::new(
-<a href=#197 id=197 data-nosnippet>197</a>                center.x / world_size,
-<a href=#198 id=198 data-nosnippet>198</a>                center.y / world_size,
-<a href=#199 id=199 data-nosnippet>199</a>            )),
-<a href=#200 id=200 data-nosnippet>200</a>            altitude_meters: <span class="self">self</span>.center_elevation(),
-<a href=#201 id=201 data-nosnippet>201</a>        };
-<a href=#202 id=202 data-nosnippet>202</a>        <span class="kw">let </span>local_to_world = <span class="self">self</span>.local_meters_to_world_matrix(center);
-<a href=#203 id=203 data-nosnippet>203</a>        <span class="comment">// The view it comes with maps local metres to the map's camera pixels, so the clip
-<a href=#204 id=204 data-nosnippet>204</a>        // distances are in pixels too.
-<a href=#205 id=205 data-nosnippet>205</a>        </span><span class="kw">let </span>frustum = <span class="self">self</span>.external_frustum().unwrap_or_else(|| {
-<a href=#206 id=206 data-nosnippet>206</a>            <span class="kw">let </span>(near_z, far_z) = <span class="self">self</span>.depth_range(<span class="self">self</span>.center_offset());
-<a href=#207 id=207 data-nosnippet>207</a>            EyeFrustum::from_projection(FLIP_Y * <span class="self">self</span>.perspective_matrix() * FLIP_Y, near_z, far_z)
-<a href=#208 id=208 data-nosnippet>208</a>        });
-<a href=#209 id=209 data-nosnippet>209</a>        ExternalView {
-<a href=#210 id=210 data-nosnippet>210</a>            anchor,
-<a href=#211 id=211 data-nosnippet>211</a>            view: FLIP_Y * <span class="self">self</span>.camera_matrix() * local_to_world,
-<a href=#212 id=212 data-nosnippet>212</a>            frustum,
-<a href=#213 id=213 data-nosnippet>213</a>        }
-<a href=#214 id=214 data-nosnippet>214</a>    }
-<a href=#215 id=215 data-nosnippet>215</a>}
+<a href=#191 id=191 data-nosnippet>191</a>    /// frame, which is also how a host learns the frame the map would render on its own. Its
+<a href=#192 id=192 data-nosnippet>192</a>    /// symbols stand up to what the host chose for an external eye, and otherwise to the
+<a href=#193 id=193 data-nosnippet>193</a>    /// screen's up, as those of the map's own camera do.
+<a href=#194 id=194 data-nosnippet>194</a>    </span><span class="kw">pub fn </span>external_view(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; ExternalView {
+<a href=#195 id=195 data-nosnippet>195</a>        <span class="kw">let </span>world_size = TILE_SIZE * <span class="number">2f64</span>.powf(<span class="self">self</span>.zoom().value());
+<a href=#196 id=196 data-nosnippet>196</a>        <span class="kw">let </span>center = <span class="self">self</span>.camera().position();
+<a href=#197 id=197 data-nosnippet>197</a>        <span class="kw">let </span>anchor = ExternalAnchor {
+<a href=#198 id=198 data-nosnippet>198</a>            position: lat_lon_at_mercator(Point2::new(
+<a href=#199 id=199 data-nosnippet>199</a>                center.x / world_size,
+<a href=#200 id=200 data-nosnippet>200</a>                center.y / world_size,
+<a href=#201 id=201 data-nosnippet>201</a>            )),
+<a href=#202 id=202 data-nosnippet>202</a>            altitude_meters: <span class="self">self</span>.center_elevation(),
+<a href=#203 id=203 data-nosnippet>203</a>        };
+<a href=#204 id=204 data-nosnippet>204</a>        <span class="kw">let </span>local_to_world = <span class="self">self</span>.local_meters_to_world_matrix(center);
+<a href=#205 id=205 data-nosnippet>205</a>        <span class="comment">// The view it comes with maps local metres to the map's camera pixels, so the clip
+<a href=#206 id=206 data-nosnippet>206</a>        // distances are in pixels too.
+<a href=#207 id=207 data-nosnippet>207</a>        </span><span class="kw">let </span>frustum = <span class="self">self</span>.external_frustum().unwrap_or_else(|| {
+<a href=#208 id=208 data-nosnippet>208</a>            <span class="kw">let </span>(near_z, far_z) = <span class="self">self</span>.depth_range(<span class="self">self</span>.center_offset());
+<a href=#209 id=209 data-nosnippet>209</a>            EyeFrustum::from_projection(FLIP_Y * <span class="self">self</span>.perspective_matrix() * FLIP_Y, near_z, far_z)
+<a href=#210 id=210 data-nosnippet>210</a>        });
+<a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">let </span>view = FLIP_Y * <span class="self">self</span>.camera_matrix() * local_to_world;
+<a href=#212 id=212 data-nosnippet>212</a>        <span class="kw">let </span>symbol_up = <span class="self">self
+<a href=#213 id=213 data-nosnippet>213</a>            </span>.external_symbol_up()
+<a href=#214 id=214 data-nosnippet>214</a>            .unwrap_or_else(|| SymbolUp::Toward(Vector3::new(view.x.y, view.y.y, view.z.y)));
+<a href=#215 id=215 data-nosnippet>215</a>        ExternalView {
+<a href=#216 id=216 data-nosnippet>216</a>            anchor,
+<a href=#217 id=217 data-nosnippet>217</a>            view,
+<a href=#218 id=218 data-nosnippet>218</a>            frustum,
+<a href=#219 id=219 data-nosnippet>219</a>            symbol_up,
+<a href=#220 id=220 data-nosnippet>220</a>        }
+<a href=#221 id=221 data-nosnippet>221</a>    }
+<a href=#222 id=222 data-nosnippet>222</a>}
 </code></pre></div></section></main></body></html>

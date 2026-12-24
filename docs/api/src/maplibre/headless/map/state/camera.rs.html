@@ -58,10 +58,10 @@
 <a href=#58 id=58 data-nosnippet>58</a>        <span class="self">self</span>.map_context.set_navigation_mode(mode)
 <a href=#59 id=59 data-nosnippet>59</a>    }
 <a href=#60 id=60 data-nosnippet>60</a>
-<a href=#61 id=61 data-nosnippet>61</a>    <span class="doccomment">/// Clears any host-supplied external eye and switches [`crate::render::frame_input::FrameInput`]
-<a href=#62 id=62 data-nosnippet>62</a>    /// back to [`crate::render::frame_input::ViewSource::MapView`] so camera jumps govern the next frame.
+<a href=#61 id=61 data-nosnippet>61</a>    <span class="doccomment">/// Clears any host-supplied external eye, in the view state and in
+<a href=#62 id=62 data-nosnippet>62</a>    /// [`FrameInput`](crate::render::frame_input::FrameInput), so camera jumps govern the next frame.
 <a href=#63 id=63 data-nosnippet>63</a>    </span><span class="kw">pub fn </span>clear_external_view(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#64 id=64 data-nosnippet>64</a>        <span class="self">self</span>.frame_input_mut().view = <span class="kw">crate</span>::render::frame_input::ViewSource::MapView;
+<a href=#64 id=64 data-nosnippet>64</a>        <span class="self">self</span>.frame_input_mut().view = <span class="prelude-val">None</span>;
 <a href=#65 id=65 data-nosnippet>65</a>        <span class="self">self</span>.map_context.view_state.clear_external_view();
 <a href=#66 id=66 data-nosnippet>66</a>    }
 <a href=#67 id=67 data-nosnippet>67</a>

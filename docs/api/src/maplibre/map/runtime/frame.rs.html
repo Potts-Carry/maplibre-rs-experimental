@@ -5,7 +5,7 @@
 <a href=#5 id=5 data-nosnippet>5</a>    projection::ProjectionType,
 <a href=#6 id=6 data-nosnippet>6</a>    render::{
 <a href=#7 id=7 data-nosnippet>7</a>        eye_covering,
-<a href=#8 id=8 data-nosnippet>8</a>        frame_input::{apply_frame_input, FrameInput, ViewSource},
+<a href=#8 id=8 data-nosnippet>8</a>        frame_input::{apply_frame_input, FrameInput},
 <a href=#9 id=9 data-nosnippet>9</a>        frame_signals, frame_trace,
 <a href=#10 id=10 data-nosnippet>10</a>        memory_budget::FrameUploads,
 <a href=#11 id=11 data-nosnippet>11</a>        resolved_view::ResolvedFrameView,
@@ -112,7 +112,7 @@
 <a href=#112 id=112 data-nosnippet>112</a>    }
 <a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">if </span>!reuses_content {
 <a href=#114 id=114 data-nosnippet>114</a>        <span class="kw">let </span>moving = !input.timestamp.is_zero()
-<a href=#115 id=115 data-nosnippet>115</a>            &amp;&amp; <span class="macro">matches!</span>(input.view, ViewSource::MapView)
+<a href=#115 id=115 data-nosnippet>115</a>            &amp;&amp; input.view.is_none()
 <a href=#116 id=116 data-nosnippet>116</a>            &amp;&amp; frame_signals::camera_moved(world, view_state);
 <a href=#117 id=117 data-nosnippet>117</a>        world
 <a href=#118 id=118 data-nosnippet>118</a>            .resources
