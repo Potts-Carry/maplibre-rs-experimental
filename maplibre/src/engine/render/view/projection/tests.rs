@@ -391,7 +391,7 @@ mod orbit_target {
         render::{
             camera::EyeFrustum,
             projection::globe_camera_for_view,
-            view_state::{ExternalAnchor, ExternalView, ViewState},
+            view_state::{ExternalAnchor, ExternalView, SymbolUp, ViewState},
         },
         window::PhysicalSize,
     };
@@ -440,6 +440,7 @@ mod orbit_target {
             .invert()
             .expect("eye"),
             frustum: EyeFrustum::symmetric(Rad(1.2), 2330.0 / 1800.0, 0.1, 1.0e8),
+            symbol_up: SymbolUp::Ground,
         };
         state
             .set_external_view(external, &ProjectionType::VerticalPerspective)

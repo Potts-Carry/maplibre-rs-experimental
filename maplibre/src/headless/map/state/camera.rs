@@ -58,10 +58,10 @@ impl HeadlessMap {
         self.map_context.set_navigation_mode(mode)
     }
 
-    /// Clears any host-supplied external eye and switches [`crate::render::frame_input::FrameInput`]
-    /// back to [`crate::render::frame_input::ViewSource::MapView`] so camera jumps govern the next frame.
+    /// Clears any host-supplied external eye, in the view state and in
+    /// [`FrameInput`](crate::render::frame_input::FrameInput), so camera jumps govern the next frame.
     pub fn clear_external_view(&mut self) {
-        self.frame_input_mut().view = crate::render::frame_input::ViewSource::MapView;
+        self.frame_input_mut().view = None;
         self.map_context.view_state.clear_external_view();
     }
 

@@ -24,7 +24,8 @@ pub use frame::{
     maplibre_visionos_orbit_globe, maplibre_visionos_pan_globe, maplibre_visionos_render_frame,
     maplibre_visionos_render_globe_pose, maplibre_visionos_render_orbit,
     maplibre_visionos_screen_to_ground, maplibre_visionos_snap_globe_toward,
-    maplibre_visionos_zoom_globe, MaplibreVisionOSGlobePose,
+    maplibre_visionos_zoom_globe, MaplibreVisionOSGlobePose, MAPLIBRE_VISIONOS_SYMBOL_UP_GROUND,
+    MAPLIBRE_VISIONOS_SYMBOL_UP_TOWARD,
 };
 pub use geojson_async::{
     maplibre_visionos_apply_prepared_geojson, maplibre_visionos_free_geojson_snapshot,
@@ -39,8 +40,7 @@ use maplibre::{
     render::{
         camera::EyeFrustum,
         settings::{BufferPoolSizes, RendererSettings},
-        view_state::ExternalAnchor,
-        xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
+        xr::{EyeTarget, XrEye, XrFrame},
     },
     style::Style,
     RenderPlugin,
@@ -98,6 +98,12 @@ pub struct MaplibreVisionOSPlacement {
     /// Column-major 4x4 matrix from the scene, metres east, north and up from the anchor, to
     /// the host's world; a rotation, a translation and one uniform scale.
     pub world_from_scene: *const f32,
+    /// What the words and upright icons stand up to: one of the
+    /// `MAPLIBRE_VISIONOS_SYMBOL_UP_*` values. There is no default, zero is refused.
+    pub symbol_up: i32,
+    /// Direction in the host's world for `MAPLIBRE_VISIONOS_SYMBOL_UP_TOWARD`; not read
+    /// otherwise.
+    pub symbol_up_direction: [f32; 3],
 }
 
 /// One eye of a frame. Mirrors `MaplibreVisionOSEye` in the header.

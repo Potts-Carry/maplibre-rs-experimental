@@ -12,6 +12,17 @@ extern "C" {
 
 typedef struct MaplibreVisionOSMap MaplibreVisionOSMap;
 
+// What the words and upright icons of a frame stand up to. A host has to choose, zero is
+// refused. Ask what the viewer reads the words against:
+// - the sheet itself, if it hangs before them to be tipped and twisted by hand: the way to the
+//   top of its face, as it was before the twist and the tilt;
+// - the room, if the map lies around them or stands on a table: the room's up;
+// - the ground, if they are inside the full-size world.
+// With the ground's up, the words of a map seen by two cameras aimed at it would stand
+// differently in each.
+#define MAPLIBRE_VISIONOS_SYMBOL_UP_GROUND 1  // the ground's up where the eye looks
+#define MAPLIBRE_VISIONOS_SYMBOL_UP_TOWARD 2  // symbol_up_direction
+
 // Where the map's scene stands in the host's world.
 typedef struct {
     double anchor_latitude;
@@ -20,6 +31,11 @@ typedef struct {
     // Column-major 4x4 from the scene (metres east, north, up from the anchor) to the world:
     // a rotation, a translation and one uniform scale.
     const float *world_from_scene;
+    // One of MAPLIBRE_VISIONOS_SYMBOL_UP_*.
+    int32_t symbol_up;
+    // Direction in the world, not in the scene, for MAPLIBRE_VISIONOS_SYMBOL_UP_TOWARD, at any
+    // length but zero; not read otherwise.
+    float symbol_up_direction[3];
 } MaplibreVisionOSPlacement;
 
 // One eye of a frame.
@@ -84,9 +100,9 @@ uint32_t maplibre_visionos_width(const MaplibreVisionOSMap *map);
 uint32_t maplibre_visionos_height(const MaplibreVisionOSMap *map);
 
 // Draws every eye of a frame. Returns the id<MTLTexture> the map draws into when an eye has
-// no colour texture, owned by the map and valid until the next call; NULL on failure. Depth
-// textures are written before this returns. request_overscan widens each eye's frustum for
-// tile requests; 1 for none.
+// no colour texture, owned by the map and valid until the next call; NULL on failure, as when
+// a placement does not say what its symbols stand up to. Depth textures are written before
+// this returns. request_overscan widens each eye's frustum for tile requests; 1 for none.
 // prefetch, when not NULL, is where the scene will stand when a flight in progress ends:
 // the tiles that frame needs are requested now, and the levels passed on the way are not.
 const void *maplibre_visionos_render_frame(MaplibreVisionOSMap *map,

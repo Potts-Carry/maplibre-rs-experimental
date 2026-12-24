@@ -4,7 +4,7 @@ use super::*;
 /// Tile units span 512 pixels per 4096 at zoom 12; the view centre is the tile's corner.
 const PIXELS_PER_UNIT: f64 = 512.0 / 4096.0;
 
-fn line_style(layout: serde_json::Value) -> Style {
+pub(super) fn line_style(layout: serde_json::Value) -> Style {
     let mut layout_value = serde_json::json!({
         "symbol-placement": "line-center", "text-field": "Alps", "text-size": 28,
         "text-allow-overlap": true, "text-max-angle": 180
@@ -28,7 +28,7 @@ fn line_style(layout: serde_json::Value) -> Style {
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-async fn line_map(style: Style, line: &[[f64; 2]]) -> TestResult<HeadlessMap> {
+pub(super) async fn line_map(style: Style, line: &[[f64; 2]]) -> TestResult<HeadlessMap> {
     let coords = WorldTileCoords {
         x: 2048,
         y: 2048,

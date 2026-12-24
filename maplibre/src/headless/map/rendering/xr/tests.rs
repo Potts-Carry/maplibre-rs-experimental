@@ -10,7 +10,7 @@ use crate::{
     map::RenderPlugin,
     render::{
         camera::EyeFrustum,
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
     style::Style,
@@ -147,6 +147,7 @@ fn each_eye_draws_into_its_own_targets() {
                     altitude_meters: 0.0,
                 },
                 world_from_scene: Matrix4::identity(),
+                symbol_up: SymbolUp::Ground,
             },
             eyes: (0..2_u32)
                 .map(|index| XrEye {
@@ -289,6 +290,7 @@ fn both_eyes_of_a_frame_draw_the_same_tiles_over_terrain() {
                         altitude_meters: 0.0,
                     },
                     world_from_scene: Matrix4::identity(),
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes: (0..2_u32)
                     .map(|index| XrEye {

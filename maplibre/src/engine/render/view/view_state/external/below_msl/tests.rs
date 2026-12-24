@@ -18,7 +18,7 @@ use crate::{
     render::{
         camera::EyeFrustum,
         projection::{globe_camera_for_view, projection_data_for_view, terrain_region},
-        view_state::{ExternalAnchor, ExternalView, ViewState, ViewStatePadding},
+        view_state::{ExternalAnchor, ExternalView, SymbolUp, ViewState, ViewStatePadding},
     },
     style::Style,
     tcs::world::World,
@@ -91,6 +91,7 @@ fn external_view_below_msl_succeeds_across_all_attitudes() {
                 },
                 view: view_from_attitude(pitch_deg, roll_deg, 27.0),
                 frustum: EyeFrustum::symmetric(Rad(0.75), 16.0 / 9.0, 0.5, 250_000.0),
+                symbol_up: SymbolUp::Ground,
             };
             view_state
                 .set_external_view(external, &GLOBE)
@@ -139,6 +140,7 @@ fn external_view_retains_4000m_mountain_beyond_sea_level_horizon_and_handles_ope
                 },
                 view: view_from_attitude(0.0, 0.0, 0.0),
                 frustum: EyeFrustum::symmetric(Rad(0.6), 16.0 / 9.0, 1.0, 350_000.0),
+                symbol_up: SymbolUp::Ground,
             },
             &GLOBE,
         )
@@ -214,6 +216,7 @@ fn external_view_retains_4000m_mountain_beyond_sea_level_horizon_and_handles_ope
                     },
                     view: view_from_attitude(sky_pitch, 0.0, 0.0),
                     frustum: EyeFrustum::symmetric(Rad(0.5), 16.0 / 9.0, 1.0, 350_000.0),
+                    symbol_up: SymbolUp::Ground,
                 },
                 &GLOBE,
             )
@@ -261,6 +264,7 @@ fn three_degree_final_approach_at_15m_agl_selects_runway_zoom_from_lod_focal_pix
                 },
                 view: view_from_attitude(-3.0, 0.0, 0.0),
                 frustum: EyeFrustum::symmetric(fovy, 16.0 / 9.0, 0.5, 150_000.0),
+                symbol_up: SymbolUp::Ground,
             },
             &GLOBE,
         )
@@ -346,6 +350,7 @@ fn external_view_crossing_sea_level_and_poles_keeps_covering_bounded() {
                     },
                     view: view_from_attitude(pitch_deg, roll_deg, 14.0),
                     frustum: EyeFrustum::symmetric(Rad(0.75), 16.0 / 9.0, 0.5, 250_000.0),
+                    symbol_up: SymbolUp::Ground,
                 };
                 view_state
                     .set_external_view(external, &GLOBE)

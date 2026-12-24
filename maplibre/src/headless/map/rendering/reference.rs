@@ -20,7 +20,7 @@ use crate::{
     headless::map::{readback, xr::XrFrameError, HeadlessMap},
     render::{
         camera::EyeFrustum,
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
 };
@@ -193,6 +193,7 @@ impl ReferenceTarget {
                 placement: ScenePlacement {
                     anchor,
                     world_from_scene: Matrix4::identity(),
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes: vec![XrEye {
                     world_from_eye,
@@ -290,6 +291,7 @@ impl ReferenceTarget {
                 placement: ScenePlacement {
                     anchor,
                     world_from_scene: Matrix4::identity(),
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes,
                 request_overscan: 1.0,

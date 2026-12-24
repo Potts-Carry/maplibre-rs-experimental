@@ -11,7 +11,6 @@ use crate::{
     render::{
         eventually::Eventually,
         eye_covering::{EyeInFrame, EyePassCount},
-        frame_input::ViewSource,
         resource::TextureView,
         xr::{PrefetchView, ScenePlacement, XrEye, XrFrame},
     },
@@ -87,7 +86,7 @@ impl HeadlessMap {
             });
             let input = self.frame_input_mut();
             input.timestamp = frame.timestamp;
-            input.view = ViewSource::External(view);
+            input.view = Some(view);
             input.request_overscan = frame.request_overscan;
 
             let resources = &mut self.map_context.renderer.resources;

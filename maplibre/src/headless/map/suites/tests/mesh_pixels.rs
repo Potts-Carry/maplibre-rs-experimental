@@ -22,7 +22,7 @@ use crate::{
         camera::EyeFrustum,
         eventually::{Eventually, Eventually::Initialized},
         settings::{Msaa, RendererSettings},
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
     style::Style,
@@ -208,6 +208,7 @@ impl Harness {
                         altitude_meters: 0.0,
                     },
                     world_from_scene: Matrix4::identity(),
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes: vec![XrEye {
                     world_from_eye: pose,

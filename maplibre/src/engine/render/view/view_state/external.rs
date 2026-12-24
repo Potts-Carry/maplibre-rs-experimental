@@ -9,7 +9,9 @@
 
 use cgmath::{InnerSpace, Matrix4, Point2, Rad, SquareMatrix, Vector3, Vector4};
 
-pub use crate::projection::camera_math::{ExternalAnchor, ExternalView, ExternalViewError};
+pub use crate::projection::camera_math::{
+    ExternalAnchor, ExternalView, ExternalViewError, SymbolUp,
+};
 use crate::{
     coords::TILE_SIZE,
     projection::{body::Body, globe::camera::ExternalGlobeEye, ProjectionType},
@@ -26,6 +28,7 @@ use crate::{
 
 mod spatial;
 mod sphere;
+mod upright;
 pub(crate) use spatial::EyeFogParams;
 
 /// What the view state keeps of an external view for the frame.
@@ -47,6 +50,10 @@ pub(super) struct ExternalEye {
     zoom: f64,
     /// How much that zoom moved since the previous eye: a flight or a hand zoom in progress.
     zoom_rate: f64,
+    /// What the host lets the symbols stand up to.
+    symbol_up: SymbolUp,
+    /// The turn that makes them stand so, see [`upright::symbol_turn`].
+    symbol_turn: f64,
 }
 
 /// Zoom change between consecutive eyes below which the eye counts as settled. A six second
@@ -88,11 +95,12 @@ impl ViewState {
             return Err(ExternalViewError::InvalidFrustum { frustum });
         }
         let frame = EyeFrame::of(&external.view)?;
+        let host_up = upright::host_up(external.symbol_up, &frame)?;
         let body = self.body();
         let sphere = SphereEye::place(&frame, external.anchor, body);
         let on_sphere = sphere.pose(body);
         let zoom = self.zoom_for_center_distance(on_sphere.distance_meters, on_sphere.center);
-        if projection.uses_globe_rendering(zoom.value()) {
+        let ground_up = if projection.uses_globe_rendering(zoom.value()) {
             self.set_center_and_angles(
                 on_sphere.center,
                 zoom,
@@ -100,12 +108,14 @@ impl ViewState {
                 on_sphere.pitch,
                 on_sphere.roll,
             );
+            sphere.ground_up()
         } else {
             self.set_eye_pose(
                 flat_pose_of(&frame, external.anchor, body),
                 external.anchor.altitude_meters,
             );
-        }
+            [frame.right.z, frame.up.z]
+        };
         let nadir = crate::projection::globe::unit_sphere_to_lat_lon(sphere.position.normalize());
         let height = ((sphere.position.magnitude() - 1.0) * body.radius_meters).max(1.0);
         let zoom = self.zoom_for_center_distance(height, nadir).value();
@@ -121,6 +131,8 @@ impl ViewState {
             lod_focal_pixels: self.height / (frustum.top + frustum.bottom),
             zoom,
             zoom_rate,
+            symbol_up: external.symbol_up,
+            symbol_turn: upright::symbol_turn(host_up.unwrap_or(ground_up)),
         });
         Ok(())
     }
@@ -128,6 +140,17 @@ impl ViewState {
     /// Whether a host-supplied eye drives the map.
     pub fn has_external_view(&self) -> bool {
         self.external_eye.is_some()
+    }
+
+    /// The clockwise turn on the screen, in radians, that makes symbols stand upright: none
+    /// for the map's own camera, whose symbols stand along the screen.
+    pub(crate) fn symbol_turn(&self) -> f64 {
+        self.external_eye.map_or(0.0, |eye| eye.symbol_turn)
+    }
+
+    /// What the host lets the symbols stand up to, if an external view is in effect.
+    pub(super) fn external_symbol_up(&self) -> Option<SymbolUp> {
+        self.external_eye.map(|eye| eye.symbol_up)
     }
 
     /// Whether the eye's zoom has come to rest; the map's own camera always counts as
@@ -258,6 +281,7 @@ impl ViewState {
                     anchor: eye.anchor,
                     view,
                     frustum,
+                    symbol_up: eye.symbol_up,
                 },
                 projection,
             )

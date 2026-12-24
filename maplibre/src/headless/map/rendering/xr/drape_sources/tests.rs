@@ -20,7 +20,7 @@ use crate::{
     render::{
         camera::EyeFrustum,
         eventually::Eventually::Initialized,
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
     style::Style,
@@ -96,6 +96,7 @@ fn frame(timestamp: u64) -> XrFrame {
                 altitude_meters: 0.0,
             },
             world_from_scene: Matrix4::identity(),
+            symbol_up: SymbolUp::Ground,
         },
         eyes: vec![XrEye {
             world_from_eye: Matrix4::from_translation(Vector3::new(0.0, 0.0, 3000.0)),

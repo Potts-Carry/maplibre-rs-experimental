@@ -44,6 +44,7 @@ fn level_transition(pitch: f64, bearing: f64, near: f64, height: f64) -> ViewSta
                     near,
                     far: near * 1.0e10,
                 },
+                symbol_up: SymbolUp::Ground,
             },
             &ProjectionType::Mercator,
         )

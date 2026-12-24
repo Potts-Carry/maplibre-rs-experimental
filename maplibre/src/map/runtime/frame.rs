@@ -5,7 +5,7 @@ use crate::{
     projection::ProjectionType,
     render::{
         eye_covering,
-        frame_input::{apply_frame_input, FrameInput, ViewSource},
+        frame_input::{apply_frame_input, FrameInput},
         frame_signals, frame_trace,
         memory_budget::FrameUploads,
         resolved_view::ResolvedFrameView,
@@ -112,7 +112,7 @@ pub fn frame_input_system(
     }
     if !reuses_content {
         let moving = !input.timestamp.is_zero()
-            && matches!(input.view, ViewSource::MapView)
+            && input.view.is_none()
             && frame_signals::camera_moved(world, view_state);
         world
             .resources
