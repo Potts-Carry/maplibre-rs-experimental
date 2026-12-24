@@ -227,7 +227,10 @@ fn step_center_smoothing(
         && state.last_dem_zoom != dem_zoom
         && (target - current).abs() > 1.0;
 
-    if camera_moved || dt.is_zero() || dt > Duration::from_millis(250) {
+    // Only a camera that orbits the center would jump with it. An external eye stands where its
+    // host puts it, and its view may be made anew for each frame, where a glide never ends.
+    let orbits_center = !view_state.has_external_view();
+    if !orbits_center || camera_moved || dt.is_zero() || dt > Duration::from_millis(250) {
         state.smoothing_active = false;
     } else if dem_refined_only {
         state.smoothing_active = true;

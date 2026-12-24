@@ -196,10 +196,13 @@ fn polar_pole_elevations_configure_north_and_south_cap_ground_datums() {
     assert!((center - 4_252.5).abs() < 1.0);
 }
 
-#[test]
-fn coarse_to_fine_dem_refinement_damps_center_drop_without_camera_motion() {
-    use std::time::Duration;
-
+/// A tilted map over a valley whose heights have come from afar only, and the tile of the
+/// finer ones.
+fn valley_known_from_afar() -> (
+    crate::render::view_state::ViewState,
+    crate::tcs::world::World,
+    WorldTileCoords,
+) {
     use crate::{
         coords::{LatLon, WorldCoords, Zoom},
         render::view_state::ViewState,
@@ -223,29 +226,34 @@ fn coarse_to_fine_dem_refinement_damps_center_drop_without_camera_motion() {
         cgmath::Deg(36.87),
     );
     view.set_center_over_terrain(true);
-
     let mut world = World::default();
+    heights_arrive(&mut world, coarse, 1600.0);
+    (view, world, fine)
+}
+
+fn heights_arrive(world: &mut crate::tcs::world::World, tile: WorldTileCoords, elevation: f64) {
     world
         .tiles
-        .spawn_mut(coarse)
-        .expect("coarse")
-        .insert(DemTileComponent::Loaded(LoadedDem::new(flat_tile(1600.0))));
+        .spawn_mut(tile)
+        .expect("valid coords")
+        .insert(DemTileComponent::Loaded(LoadedDem::new(flat_tile(
+            elevation,
+        ))));
     world
         .resources
         .insert(TerrainCoverageIndex::build([], &world.tiles, &source(1.0)));
+}
 
+#[test]
+fn coarse_to_fine_dem_refinement_damps_center_drop_without_camera_motion() {
+    use std::time::Duration;
+
+    let (mut view, mut world, fine) = valley_known_from_afar();
     super::ground_center_smoothed(&mut view, &mut world, Some(Duration::from_millis(16)));
     assert!((view.center_elevation() - 1600.0).abs() < 1e-6);
 
     // Finer valley DEM arrives at 575 m while the user has not panned or zoomed.
-    world
-        .tiles
-        .spawn_mut(fine)
-        .expect("fine")
-        .insert(DemTileComponent::Loaded(LoadedDem::new(flat_tile(575.0))));
-    world
-        .resources
-        .insert(TerrainCoverageIndex::build([], &world.tiles, &source(1.0)));
+    heights_arrive(&mut world, fine, 575.0);
 
     super::ground_center_smoothed(&mut view, &mut world, Some(Duration::from_millis(32)));
     let after_one_frame = view.center_elevation();
@@ -262,6 +270,23 @@ fn coarse_to_fine_dem_refinement_damps_center_drop_without_camera_motion() {
             Some(Duration::from_millis(step * 16)),
         );
     }
+    assert!((view.center_elevation() - 575.0).abs() < 1e-6);
+}
+
+/// The height the map's own camera glides to is the one an external eye has at once: it does
+/// not orbit the center, so nothing jumps.
+#[test]
+fn an_external_eye_takes_at_once_the_height_a_glide_ends_on() {
+    use std::time::Duration;
+
+    let (mut view, mut world, fine) = valley_known_from_afar();
+    let eye = view.external_view();
+    view.set_external_view(eye, &crate::projection::ProjectionType::Mercator)
+        .expect("external view");
+    super::ground_center_smoothed(&mut view, &mut world, Some(Duration::from_millis(16)));
+    assert!((view.center_elevation() - 1600.0).abs() < 1e-6);
+    heights_arrive(&mut world, fine, 575.0);
+    super::ground_center_smoothed(&mut view, &mut world, Some(Duration::from_millis(32)));
     assert!((view.center_elevation() - 575.0).abs() < 1e-6);
 }
 

@@ -357,6 +357,10 @@ impl HeadlessMap {
                 .get_or_init_mut::<crate::schedule::system::timings::FrameTimings>();
             drop(timings.finish_frame());
             follow_up.leave(&mut self.map_context.world);
+            crate::render::frame_signals::remember_own_camera(
+                &mut self.map_context.world,
+                &self.map_context.view_state,
+            );
         }
         Ok(())
     }

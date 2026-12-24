@@ -31,22 +31,37 @@ pub(crate) fn uses_uniform_texture_covering(view_state: &ViewState) -> bool {
     })
 }
 
+/// The drapes `view_state` will show, planned ahead of the requests of the same frame.
 #[cfg(any(test, feature = "headless"))]
 pub(crate) fn target_specs(
     style: &Style,
     view_state: &ViewState,
     world: &mut World,
 ) -> Result<Vec<TargetSpec>, SystemError> {
-    target_specs_arc(style, view_state, world).map(|specs| (*specs).clone())
+    plan_specs(style, view_state, world).map(|(specs, _)| (*specs).clone())
 }
 
+/// The drapes this pass shows. One whose content was not requested yet needs the next frame.
 pub(crate) fn target_specs_arc(
     style: &Style,
     view_state: &ViewState,
     world: &mut World,
 ) -> Result<std::sync::Arc<Vec<TargetSpec>>, SystemError> {
+    let (specs, unrequested) = plan_specs(style, view_state, world)?;
+    if unrequested {
+        crate::render::frame_signals::keep_animating(world);
+    }
+    Ok(specs)
+}
+
+/// The drapes `view_state` shows, and whether one of them was not requested yet.
+fn plan_specs(
+    style: &Style,
+    view_state: &ViewState,
+    world: &mut World,
+) -> Result<(std::sync::Arc<Vec<TargetSpec>>, bool), SystemError> {
     let Some(dem) = crate::terrain::source::dem_source(style) else {
-        return Ok(std::sync::Arc::new(Vec::new()));
+        return Ok((std::sync::Arc::new(Vec::new()), false));
     };
     let owned_raster = resolve_frame_raster(style, view_state, world)?;
     let Some(view_region) = crate::terrain::coverage::take_or_compute_tight_terrain_region(
@@ -60,9 +75,10 @@ pub(crate) fn target_specs_arc(
         SystemError::Setup
     })?
     else {
-        return Ok(std::sync::Arc::new(Vec::new()));
+        return Ok((std::sync::Arc::new(Vec::new()), false));
     };
-    let (tiles, uniform_globe) = select_frame_drape_tiles(style, view_state, world, &view_region);
+    let (tiles, uniform_globe, unrequested) =
+        select_frame_drape_tiles(style, view_state, world, &view_region);
     let steep_pitch = view_state.camera().get_pitch().0.to_degrees() >= 25.0
         || view_state.free_globe_pitch().is_some_and(|p| p.0 >= 25.0);
     let max_descendant_depth = if cfg!(target_arch = "wasm32") && steep_pitch {
@@ -110,7 +126,7 @@ pub(crate) fn target_specs_arc(
         )
     };
     commit_spec_cache(world, &specs, pending, digests);
-    Ok(specs)
+    Ok((specs, unrequested))
 }
 
 fn resolve_frame_raster(
@@ -241,7 +257,7 @@ fn select_frame_drape_tiles(
     view_state: &ViewState,
     world: &mut World,
     view_region: &crate::coords::ViewRegion,
-) -> (Vec<WorldTileCoords>, bool) {
+) -> (Vec<WorldTileCoords>, bool, bool) {
     let memory = world
         .resources
         .get::<MemoryBudget>()
@@ -278,20 +294,18 @@ fn select_frame_drape_tiles(
         &tiles,
         (memory, allowance.targets),
     );
-    let (changed, had_new_drape) = match world
+    let previous = world
         .resources
         .get::<crate::terrain::request_system::DrapeRequests>()
-    {
-        Some(prev) => (
-            !crate::terrain::coverage::same_tile_set(&prev.0, &tiles),
-            tiles.iter().any(|tile| !prev.0.contains(tile)),
-        ),
-        None => (true, !tiles.is_empty()),
-    };
-    if had_new_drape {
-        crate::render::frame_signals::keep_animating(world);
-    }
-    if changed {
+        .map(|previous| previous.0.as_slice());
+    // A frame of several views requested the drapes of all of them before it draws the first.
+    let requested = world
+        .resources
+        .get::<crate::render::eye_covering::MultiViewExtractCovering>()
+        .filter(|multi| multi.active)
+        .map_or(previous.unwrap_or_default(), |multi| &multi.drape_tiles);
+    let unrequested = tiles.iter().any(|tile| !requested.contains(tile));
+    if previous.is_none_or(|shown| !crate::terrain::coverage::same_tile_set(shown, &tiles)) {
         world
             .resources
             .insert(crate::terrain::request_system::DrapeRequests(tiles.clone()));
@@ -303,7 +317,7 @@ fn select_frame_drape_tiles(
     {
         world.resources.insert(PrefetchDrapes::default());
     }
-    (tiles, uniform_globe)
+    (tiles, uniform_globe, unrequested)
 }
 
 type PrefetchPlan = (

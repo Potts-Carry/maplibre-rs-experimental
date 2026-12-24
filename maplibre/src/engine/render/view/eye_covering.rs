@@ -97,6 +97,7 @@ pub(crate) struct MultiViewExtractCovering {
     #[cfg_attr(not(feature = "raster"), allow(dead_code))]
     pub(crate) raster_regions: RasterCoverings,
     pub(crate) terrain_tiles: Vec<WorldTileCoords>,
+    pub(crate) drape_tiles: Vec<WorldTileCoords>,
     pub(crate) skipped_wanted_vector: FxHashSet<WorldTileCoords>,
     #[cfg_attr(not(feature = "raster"), allow(dead_code))]
     pub(crate) skipped_wanted_raster: FxHashSet<WorldTileCoords>,
