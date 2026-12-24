@@ -233,6 +233,11 @@ path = "tests/headless/gpu_resource_lifecycle.rs"
 required-features = ["headless", "raster", "thread-safe-futures"]
 
 [[test]]
+name = "vector_past_last_zoom"
+path = "tests/headless/vector_past_last_zoom.rs"
+required-features = ["headless", "geojson", "thread-safe-futures"]
+
+[[test]]
 name = "line_dasharray_zoom"
 path = "tests/headless/line_dasharray_zoom.rs"
 required-features = ["headless", "geojson"]
