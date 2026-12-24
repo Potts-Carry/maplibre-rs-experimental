@@ -121,7 +121,12 @@ impl ActiveEpoch {
         let groups = build_epoch_groups(style, layers);
         let gpu_vp = crate::sdf::covering::frame_gpu_view_projection(world, style, view_state);
         let shelf_volumes = super::layer_pass::volume_fit::ShelfVolumeIndex::build(
-            world, style, view_state, gpu_vp, &projection, &groups,
+            world,
+            style,
+            view_state,
+            gpu_vp,
+            &projection,
+            &groups,
         );
 
         Self {

@@ -5,8 +5,8 @@ mod uniforms;
 use std::hash::{Hash, Hasher};
 
 use rustc_hash::{FxHashMap, FxHashSet};
-pub(crate) use uniforms::{TranslucentPatternUniforms, TranslucentPatternView};
 use uniforms::resolved_pattern_name;
+pub(crate) use uniforms::{TranslucentPatternUniforms, TranslucentPatternView};
 
 use super::pattern::premultiplied;
 use crate::{
@@ -261,8 +261,7 @@ impl TranslucentPatternResources {
         view: TranslucentPatternView,
         active_fps: &mut FxHashSet<u64>,
     ) {
-        let floor_name =
-            resolved_pattern_name(paint.fill_extrusion_floor_pattern.as_ref(), zoom);
+        let floor_name = resolved_pattern_name(paint.fill_extrusion_floor_pattern.as_ref(), zoom);
         let wall_name = resolved_pattern_name(paint.fill_extrusion_wall_pattern.as_ref(), zoom);
         let (floor_fp_opt, floor_img) =
             self.ensure_image_texture(device, queue, floor_name, style, active_fps);
@@ -312,8 +311,7 @@ impl TranslucentPatternResources {
                 last_uniforms: uniforms,
             },
         );
-        self.bind_group_generation =
-            crate::render::render_bundle::next_render_bundle_generation();
+        self.bind_group_generation = crate::render::render_bundle::next_render_bundle_generation();
     }
 
     /// Synchronizes uniforms and pattern textures for visible patterned translucent layers.

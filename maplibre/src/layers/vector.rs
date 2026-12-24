@@ -465,7 +465,13 @@ pub struct MissingVectorLayerBucket {
 }
 
 /// One worker result; an available bucket may still have empty geometry.
-#[cfg_attr(target_pointer_width = "64", expect(clippy::large_enum_variant, reason = "AvailableLayer is the dominant hot-path variant; boxing adds a heap allocation per vector layer bucket"))]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(
+        clippy::large_enum_variant,
+        reason = "AvailableLayer is the dominant hot-path variant; boxing adds a heap allocation per vector layer bucket"
+    )
+)]
 pub enum VectorLayerBucket {
     /// Tessellation and paint data awaiting upload.
     AvailableLayer(AvailableVectorLayerBucket),

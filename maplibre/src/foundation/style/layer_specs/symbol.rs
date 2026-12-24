@@ -403,7 +403,13 @@ impl SymbolPaint {
     }
 
     /// Evaluates optional `symbol-volume-base` or `symbol-volume-top` in metres at `terrain`.
-    pub(crate) fn volume_bound(&self, key: &str, props: &FeatureProperties, zoom: f64, terrain: f32) -> Option<f32> {
+    pub(crate) fn volume_bound(
+        &self,
+        key: &str,
+        props: &FeatureProperties,
+        zoom: f64,
+        terrain: f32,
+    ) -> Option<f32> {
         shaping::volume_bound_value(self, key, props, zoom, terrain)
     }
 

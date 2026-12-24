@@ -87,10 +87,7 @@ fn atomic_sibling_wait_holds_partial_quadrant_until_non_failed_sibling_lands() {
     let parent = target_a.get_parent().expect("parent");
     assert_eq!(target_b.get_parent(), Some(parent));
 
-    let entries = vec![
-        (target_a, vec![(0, target_a)]),
-        (target_b, vec![(0, root)]),
-    ];
+    let entries = vec![(target_a, vec![(0, target_a)]), (target_b, vec![(0, root)])];
     let incomplete = collect_incomplete_from_iter(&world.tiles, Some(12), entries.clone());
     assert!(incomplete.contains(&(0, parent)));
     let mut wait = AtomicSiblingWait::default();
