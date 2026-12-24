@@ -349,8 +349,7 @@ mod ao_tests {
     }
 
     #[test]
-    fn translucent_patterns_and_profiles_parse_cleanly()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn translucent_patterns_and_profiles_parse_cleanly() -> Result<(), Box<dyn std::error::Error>> {
         use crate::style::layer::TranslucentProfile;
         let layer_json = serde_json::json!({
             "id": "airspace",

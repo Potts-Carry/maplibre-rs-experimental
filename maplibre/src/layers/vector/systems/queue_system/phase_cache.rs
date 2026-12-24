@@ -12,8 +12,8 @@ use crate::{
 
 mod rule;
 
-use super::atomic_cover::{AtomicSiblingWait, UnmaskedCover};
 use self::rule::CompiledLayerRule;
+use super::atomic_cover::{AtomicSiblingWait, UnmaskedCover};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct VectorPhaseCacheKey {

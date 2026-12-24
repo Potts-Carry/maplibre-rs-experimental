@@ -4,9 +4,8 @@ use geozero::mvt::{Message, Tile};
 use rstar::AABB;
 
 use super::{
-    super::cluster::Clustered,
-    line_metrics, simplify, GeoJsonIndex, Geometry, IndexedFeature, Point, TileEncoder, TileWindow,
-    EXTENT,
+    super::cluster::Clustered, line_metrics, simplify, GeoJsonIndex, Geometry, IndexedFeature,
+    Point, TileEncoder, TileWindow, EXTENT,
 };
 use crate::coords::WorldTileCoords;
 

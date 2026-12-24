@@ -4,10 +4,8 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
-    coords::WorldTileCoords,
-    io::tile_sources::TileKind,
-    render::tile_view_pattern::WgpuTileViewPattern,
-    tcs::tiles::Tiles,
+    coords::WorldTileCoords, io::tile_sources::TileKind,
+    render::tile_view_pattern::WgpuTileViewPattern, tcs::tiles::Tiles,
     vector::VectorLayerBucketComponent,
 };
 

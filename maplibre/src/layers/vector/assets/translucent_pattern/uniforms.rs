@@ -99,7 +99,10 @@ fn finite_4(raw: Option<[f32; 4]>, fallback: [f32; 4]) -> [f32; 4] {
     }
 }
 
-pub(super) fn resolved_pattern_name(value: Option<&serde_json::Value>, zoom: f64) -> Option<String> {
+pub(super) fn resolved_pattern_name(
+    value: Option<&serde_json::Value>,
+    zoom: f64,
+) -> Option<String> {
     let value = value?;
     StyleProperty::<PatternName>::parse(value)
         .evaluate_at_zoom(zoom)
@@ -148,7 +151,12 @@ fn barrier_uniforms_from_style(style: &crate::style::Style) -> ([f32; 4], [f32; 
     (
         [mx, my, alt, mpm],
         [ve, vn, vu, 1.0],
-        [stop_h.max(0.0), warn_h.max(stop_h + 1.0), stop_v.max(0.0), warn_v.max(stop_v + 1.0)],
+        [
+            stop_h.max(0.0),
+            warn_h.max(stop_h + 1.0),
+            stop_v.max(0.0),
+            warn_v.max(stop_v + 1.0),
+        ],
     )
 }
 
@@ -160,9 +168,15 @@ impl TranslucentPatternUniforms {
         view: TranslucentPatternView,
         style: &crate::style::Style,
     ) -> Self {
-        let floor_cells = finite_2(paint.fill_extrusion_floor_pattern_cells, DEFAULT_FLOOR_CELLS);
+        let floor_cells = finite_2(
+            paint.fill_extrusion_floor_pattern_cells,
+            DEFAULT_FLOOR_CELLS,
+        );
         let floor_lod = finite_2(paint.fill_extrusion_floor_pattern_lod, DEFAULT_FLOOR_LOD);
-        let floor_style = finite_4(paint.fill_extrusion_floor_pattern_style, DEFAULT_FLOOR_STYLE);
+        let floor_style = finite_4(
+            paint.fill_extrusion_floor_pattern_style,
+            DEFAULT_FLOOR_STYLE,
+        );
         let wall_cells = finite_2(paint.fill_extrusion_wall_pattern_cells, DEFAULT_WALL_CELLS);
         let wall_lod = finite_2(paint.fill_extrusion_wall_pattern_lod, DEFAULT_WALL_LOD);
         let wall_style = finite_4(paint.fill_extrusion_wall_pattern_style, DEFAULT_WALL_STYLE);
@@ -186,9 +200,10 @@ impl TranslucentPatternUniforms {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::{TranslucentPatternUniforms, TranslucentPatternView};
     use crate::style::{layer::FillExtrusionPaint, Style};
-    use serde_json::json;
 
     #[test]
     fn pattern_uniforms_store_view_metrics() {

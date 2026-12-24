@@ -205,8 +205,11 @@ fn geojson_tile_if_non_empty_skips_empty_sources_and_non_intersecting_tiles() {
     let empty_src: GeoJsonSource =
         serde_json::from_value(json!({"data": {"type": "FeatureCollection", "features": []}}))
             .expect("empty source");
-    let empty_idx = GeoJsonIndex::from_value(&json!({"type": "FeatureCollection", "features": []}), &empty_src)
-        .expect("index");
+    let empty_idx = GeoJsonIndex::from_value(
+        &json!({"type": "FeatureCollection", "features": []}),
+        &empty_src,
+    )
+    .expect("index");
     assert!(empty_idx.is_empty());
     assert!(empty_idx
         .tile_if_non_empty(WorldTileCoords::from((0, 0, ZoomLevel::new(0))))

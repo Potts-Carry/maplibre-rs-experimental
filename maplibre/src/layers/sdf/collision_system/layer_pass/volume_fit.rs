@@ -113,13 +113,14 @@ impl ShelfVolumeIndex {
         layer_id: StyleLayerId,
         feature: &Feature,
         paint: &SymbolPaint,
-        (zoom, ground_m): (f64, f32),
+        ground: (f64, f32),
         rectangles: &[Option<[f64; 4]>; 2],
     ) -> bool {
         paint.fit_polygon()
-            && rectangles.iter().flatten().any(|rect| {
-                !self.allows_label(layer, layer_id, feature, paint, zoom, ground_m, *rect)
-            })
+            && rectangles
+                .iter()
+                .flatten()
+                .any(|rect| !self.allows_label(layer, layer_id, feature, paint, ground, *rect))
     }
 
     /// Returns `true` when `rect` satisfies own-shelf containment and cross-shelf non-intrusion.
@@ -129,8 +130,7 @@ impl ShelfVolumeIndex {
         layer_id: StyleLayerId,
         feature: &Feature,
         paint: &SymbolPaint,
-        zoom: f64,
-        ground_m: f32,
+        (zoom, ground_m): (f64, f32),
         rect: [f64; 4],
     ) -> bool {
         if feature.polygon.is_none() {
