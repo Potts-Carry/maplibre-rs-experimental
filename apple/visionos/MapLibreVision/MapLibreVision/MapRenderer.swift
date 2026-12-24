@@ -442,16 +442,22 @@ final class MapRenderer {
                prefetchPointer.withMemoryRebound(to: Float.self, capacity: 16) { prefetchFloats in
                 matrices.withUnsafeBufferPointer { matrixBuffer in
                     tangents.withUnsafeBufferPointer { tangentBuffer in
+                        // The words stand up to the room, on the table as in the open: from
+                        // above, the globe's own up turns over as the gaze crosses its middle.
                         var placementC = MaplibreVisionOSPlacement(
                             anchor_latitude: anchor.latitude,
                             anchor_longitude: anchor.longitude,
                             anchor_altitude_meters: anchor.altitudeMeters,
-                            world_from_scene: sceneFloats)
+                            world_from_scene: sceneFloats,
+                            symbol_up: MAPLIBRE_VISIONOS_SYMBOL_UP_TOWARD,
+                            symbol_up_direction: (0, 1, 0))
                         var prefetchC = MaplibreVisionOSPlacement(
                             anchor_latitude: prefetchAnchor.latitude,
                             anchor_longitude: prefetchAnchor.longitude,
                             anchor_altitude_meters: prefetchAnchor.altitudeMeters,
-                            world_from_scene: prefetchFloats)
+                            world_from_scene: prefetchFloats,
+                            symbol_up: placementC.symbol_up,
+                            symbol_up_direction: placementC.symbol_up_direction)
                         var eyes = group.map { index -> MaplibreVisionOSEye in
                             let color: MTLTexture? = colors[index]
                             let depth = depths[index]

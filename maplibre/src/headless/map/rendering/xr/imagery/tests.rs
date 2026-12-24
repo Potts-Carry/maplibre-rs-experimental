@@ -14,7 +14,7 @@ use crate::{
     raster::{AvailableRasterLayerData, DefaultRasterTransferables, RasterPlugin},
     render::{
         camera::EyeFrustum,
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
     style::Style,
@@ -72,6 +72,7 @@ async fn render(projection: &str) -> Vec<u8> {
                     altitude_meters: 0.0,
                 },
                 world_from_scene: Matrix4::identity(),
+                symbol_up: SymbolUp::Ground,
             },
             eyes: vec![XrEye {
                 world_from_eye: Matrix4::from_translation(Vector3::new(0.0, 0.0, 130.0)),
@@ -252,6 +253,7 @@ fn forward_pitched_external_eye_requests_high_zoom_terminal_raster_tiles() {
                     altitude_meters: 0.0,
                 },
                 world_from_scene: Matrix4::identity(),
+                symbol_up: SymbolUp::Ground,
             },
             eyes: vec![XrEye {
                 world_from_eye: Matrix4::from_translation(Vector3::new(0.0, 0.0, 320.0))

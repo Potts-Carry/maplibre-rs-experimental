@@ -6,7 +6,7 @@
 //! steering the map view directly, since they are that view's source; an external view replaces
 //! it for the frame.
 
-pub use crate::tcs::frame_input::{frame_time, FrameInput, FrameInputError, ViewSource};
+pub use crate::tcs::frame_input::{frame_time, FrameInput, FrameInputError};
 use crate::{projection::ProjectionType, render::view_state::ViewState};
 
 /// Applies the frame input to the view state, with the style's projection deciding whether
@@ -20,11 +20,11 @@ pub fn apply_frame_input(
     projection: &ProjectionType,
 ) -> Result<(), FrameInputError> {
     match &input.view {
-        ViewSource::MapView => {
+        None => {
             view_state.clear_external_view();
             Ok(())
         }
-        ViewSource::External(external) => {
+        Some(external) => {
             view_state.set_external_view(*external, projection)?;
             view_state.set_request_overscan(input.request_overscan);
             Ok(())

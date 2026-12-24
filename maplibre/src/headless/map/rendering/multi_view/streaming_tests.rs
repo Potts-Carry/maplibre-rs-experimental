@@ -28,7 +28,7 @@ use crate::{
     render::{
         camera::EyeFrustum,
         settings::{BufferPoolSizes, Msaa, RendererSettings},
-        view_state::{ExternalAnchor, ExternalView},
+        view_state::{ExternalAnchor, ExternalView, SymbolUp},
     },
     style::Style,
     terrain::{
@@ -138,6 +138,7 @@ pub(super) fn eastbound_eye(position: LatLon, altitude: f64) -> ExternalView {
         },
         view: Matrix4::from(eye_from_north_facing * north_from_east),
         frustum: EyeFrustum::symmetric(Rad(45_f64.to_radians()), 16.0 / 9.0, 1.0, 350_000.0),
+        symbol_up: SymbolUp::Ground,
     }
 }
 

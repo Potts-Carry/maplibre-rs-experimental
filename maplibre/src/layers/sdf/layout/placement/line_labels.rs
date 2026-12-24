@@ -271,7 +271,8 @@ fn map_poses_read_backwards(
     };
     matches!(
         (poses.first().and_then(screen), poses.last().and_then(screen)),
-        (Some(first), Some(last)) if reads_backwards(first, last)
+        (Some(first), Some(last))
+            if reads_backwards(first, last, f64::from(placement.projection.symbol_turn))
     )
 }
 
@@ -417,7 +418,9 @@ fn viewport_poses(
     let Some(poses) = place(false) else {
         return LinePoses::DoesNotFit;
     };
-    if text_m.keep_upright && viewport_poses_read_backwards(&poses, on_screen) {
+    if text_m.keep_upright
+        && viewport_poses_read_backwards(&poses, on_screen, projection.symbol_turn)
+    {
         return place(true).map_or(LinePoses::DoesNotFit, LinePoses::Poses);
     }
     LinePoses::Poses(poses)
@@ -426,12 +429,15 @@ fn viewport_poses(
 fn viewport_poses_read_backwards(
     poses: &[GlyphPose],
     on_screen: impl Fn([f64; 2]) -> Option<OnScreen>,
+    symbol_turn: f32,
 ) -> bool {
+    let turn = f64::from(symbol_turn);
     let at = |point| on_screen(point).map_or([0.0; 2], |point| point.screen);
     match (poses.first(), poses.last()) {
         (Some(first), Some(last)) if poses.len() > 1 => reads_backwards(
             at([f64::from(first.point[0]), f64::from(first.point[1])]),
             at([f64::from(last.point[0]), f64::from(last.point[1])]),
+            turn,
         ),
         // A lone glyph reads backwards when its line runs leftward on the screen.
         (Some(only), _) => {
@@ -442,6 +448,7 @@ fn viewport_poses_read_backwards(
             reads_backwards(
                 at([f64::from(only.point[0]), f64::from(only.point[1])]),
                 at(along),
+                turn,
             )
         }
         _ => false,

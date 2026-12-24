@@ -14,7 +14,7 @@ use crate::{
             snapshot_lod_history, CurrentViewSlot, DrapeView, EyeInFrame, MultiViewExtractCovering,
             SlotResidencyFloor,
         },
-        frame_input::{FrameInput, ViewSource},
+        frame_input::FrameInput,
         frame_signals::FollowUp,
         view_state::ViewState,
     },
@@ -143,10 +143,10 @@ impl HeadlessMap {
                 .get_or_init_mut::<FrameInput>();
             input.timestamp = frame.timestamp;
             if let SlotView::External(ext) = first_entry.view {
-                input.view = ViewSource::External(ext);
+                input.view = Some(ext);
                 input.request_overscan = frame.request_overscan;
             } else {
-                input.view = ViewSource::MapView;
+                input.view = None;
             }
         }
         crate::map::runtime::frame::run_stages_only(

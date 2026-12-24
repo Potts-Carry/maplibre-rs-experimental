@@ -54,6 +54,7 @@ fn a_globe_on_a_table_requests_only_the_levels_it_shows() {
                         altitude_meters: 0.0,
                     },
                     world_from_scene,
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes: (0..2_u32)
                     .map(|index| XrEye {
@@ -150,6 +151,7 @@ fn a_flight_from_the_table_requests_tiles_a_few_at_a_time() {
                 placement: ScenePlacement {
                     anchor,
                     world_from_scene: table,
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes: (0..2_u32)
                     .map(|index| XrEye {
@@ -169,6 +171,7 @@ fn a_flight_from_the_table_requests_tiles_a_few_at_a_time() {
                 prefetch: Some(ScenePlacement {
                     anchor,
                     world_from_scene: ground,
+                    symbol_up: SymbolUp::Ground,
                 }),
             };
             map.run_xr_frame(frame).expect("the frame renders");
@@ -245,6 +248,7 @@ fn a_flights_prefetch_is_built_once_and_does_not_follow_the_head() {
                 placement: ScenePlacement {
                     anchor,
                     world_from_scene: table,
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes: (0..2_u32)
                     .map(|index| XrEye {
@@ -266,6 +270,7 @@ fn a_flights_prefetch_is_built_once_and_does_not_follow_the_head() {
                 prefetch: Some(ScenePlacement {
                     anchor,
                     world_from_scene: ground,
+                    symbol_up: SymbolUp::Ground,
                 }),
             };
             map.run_xr_frame(frame).expect("the frame renders");
@@ -345,6 +350,7 @@ fn terrain_draws_reuse_their_bind_groups_from_frame_to_frame() {
                         altitude_meters: 0.0,
                     },
                     world_from_scene: table,
+                    symbol_up: SymbolUp::Ground,
                 },
                 eyes: (0..2_u32)
                     .map(|index| XrEye {

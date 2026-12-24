@@ -38,6 +38,7 @@ All functions in `maplibre_visionos.h` catch Rust panics at the FFI boundary, re
 - **`MaplibreVisionOSPlacement`** maps directly to `ScenePlacement`:
   - `anchor`: geographic `lon_deg`, `lat_deg`, and `altitude_m` standing at the origin of the map's local East-North-Up scene frame.
   - `world_from_scene`: column-major `4x4` rigid + uniform-scale transform from scene metres into `LayerRenderer` tracking space. Tabletop globes and room-scale terrain use the exact same renderer; transitioning between them only updates `world_from_scene`.
+  - `symbol_up` (required, zero is refused): what words and upright icons stand up to. `MAPLIBRE_VISIONOS_SYMBOL_UP_GROUND` is for a world the viewer is inside of; `MAPLIBRE_VISIONOS_SYMBOL_UP_TOWARD` takes `symbol_up_direction`, a direction in tracking space, for a map that hangs in the room as an object: the way to the top of its face, as it was before any twist or tilt.
 - **`prefetch`**: optional destination `MaplibreVisionOSPlacement` during an animated camera flight. `PrefetchView` requests destination tiles ahead of arrival without requesting intermediate zoom levels swept through mid-flight.
 - **`request_overscan`**: factor (`>= 1.0`) expanding each eye's frustum tangents for tile selection so head rotation finds neighbouring tiles already resident in VRAM.
 - **`MaplibreVisionOSEye`** (`eyes[0..eye_count]`):

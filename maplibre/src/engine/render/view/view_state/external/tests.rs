@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use cgmath::{Deg, InnerSpace, Matrix4, Rad, SquareMatrix, Vector3};
 
-use super::{ExternalAnchor, ExternalView, ExternalViewError};
+use super::{ExternalAnchor, ExternalView, ExternalViewError, SymbolUp};
 use crate::{
     coords::{LatLon, WorldCoords, WorldTileCoords, Zoom, ZoomLevel},
     projection::ProjectionType,
@@ -427,6 +427,7 @@ fn a_model_globe_places_the_eye_above_the_anchor_at_the_model_scale() {
                 Vector3::unit_y(),
             ),
         frustum: EyeFrustum::symmetric(Rad(1.2), 1.5, 0.05, 20.0),
+        symbol_up: SymbolUp::Ground,
     };
 
     injected

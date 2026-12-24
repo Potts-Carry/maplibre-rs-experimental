@@ -7,7 +7,7 @@ use crate::{
     projection::{globe::covering::TileElevationRange, ProjectionType},
     render::{
         camera::EyeFrustum,
-        view_state::{ExternalAnchor, ExternalView},
+        view_state::{ExternalAnchor, ExternalView, SymbolUp},
     },
     window::PhysicalSize,
 };
@@ -32,6 +32,7 @@ fn eye(height: f64, pitch: f64, roll: f64) -> ViewState {
             .invert()
             .expect("eye"),
             frustum: EyeFrustum::symmetric(Rad(1.4), 1888.0 / 1792.0, 0.05, 1.0e8),
+            symbol_up: SymbolUp::Ground,
         },
         &ProjectionType::Mercator,
     )

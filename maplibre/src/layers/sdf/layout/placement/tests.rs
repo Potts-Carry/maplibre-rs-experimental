@@ -1,8 +1,14 @@
+use cgmath::Matrix4;
+
 use super::*;
 use crate::{
     coords::{LatLon, WorldCoords, Zoom, ZoomLevel},
     projection::{ProjectionSpecification, ProjectionType},
-    render::{projection::projection_data_for_view, view_state::NavigationMode},
+    render::{
+        camera::EyeFrustum,
+        projection::projection_data_for_view,
+        view_state::{ExternalAnchor, ExternalView, NavigationMode, SymbolUp},
+    },
     style::{layer::SymbolPaint, Style},
     window::PhysicalSize,
 };
@@ -32,7 +38,7 @@ fn free_camera_symbols_keep_their_pixel_size_at_nearby_visible_anchors() {
     .expect("free camera");
     let projection = projection_data_for_view(&style, &view).expect("projection");
     assert_eq!(projection.globe_circle[2], 1.0);
-    assert_eq!(projection.external_view, 0.0);
+    assert_eq!(projection.symbol_turn, 0.0);
     let mut uniforms = SymbolUniforms::new(&SymbolPaint::default(), 3.0, [1, 1]);
     uniforms.icon_layout = [0.0; 4];
     uniforms.placement[1] = 0.0;
@@ -105,7 +111,7 @@ fn free_symbol_scale_survives_precise_globe_projection_without_changing_world_up
         .expect("free camera");
         let free = projection_data_for_view(&style, &view).expect("free projection");
         assert_eq!(free.globe_circle[2], 1.0);
-        assert_eq!(free.external_view, 0.0);
+        assert_eq!(free.symbol_turn, 0.0);
         view.set_navigation_mode(
             NavigationMode::Constrained,
             &ProjectionType::VerticalPerspective,
@@ -228,4 +234,70 @@ fn viewport_aligned_bounds_reject_behind_camera_and_past_far_plane_anchors() {
     assert!(check_clip(cgmath::Vector4::new(0.0, 0.0, -0.01, 1.0)).is_none());
     assert!(check_clip(cgmath::Vector4::new(0.0, 0.0, 1.01, 1.0)).is_none());
     assert!(check_clip(cgmath::Vector4::new(0.0, 0.0, 0.5, -1.0)).is_none());
+}
+
+/// The turn of a view's symbols is what the projection makes of a post that stands in the
+/// middle of the eye's sight, on the flat map and on the globe.
+#[test]
+fn symbols_stand_the_way_a_post_in_the_middle_of_the_sight_does() {
+    let coords = WorldTileCoords {
+        x: 4824,
+        y: 6160,
+        z: ZoomLevel::new(14),
+    };
+    let middle = |tile: i32| (f64::from(tile) + 0.5) / 2_f64.powi(14);
+    let north = std::f64::consts::PI * (1.0 - 2.0 * middle(coords.y));
+    let anchor = ExternalAnchor {
+        position: LatLon::new(
+            north.sinh().atan().to_degrees(),
+            middle(coords.x) * 360.0 - 180.0,
+        ),
+        altitude_meters: 0.0,
+    };
+    for projection_type in [
+        ProjectionType::Mercator,
+        ProjectionType::VerticalPerspective,
+    ] {
+        let style = Style::from_document(crate::style::StyleDocument {
+            projection: Some(ProjectionSpecification {
+                projection_type: projection_type.clone(),
+            }),
+            ..Default::default()
+        });
+        for (tilt, roll) in [20.0, 56.0, 80.0]
+            .into_iter()
+            .flat_map(|tilt| [-120.0, 0.0, 30.0, 90.0].map(|roll| (tilt, roll)))
+        {
+            let zoom = Zoom::new(14.0);
+            let mut view = ViewState::new(
+                PhysicalSize::new(800, 600).expect("viewport"),
+                WorldCoords::from_lat_lon(anchor.position, zoom),
+                zoom,
+                cgmath::Deg(0.0),
+                cgmath::Deg(36.869_897_645_844_02),
+            );
+            let external = ExternalView {
+                anchor,
+                view: Matrix4::from_angle_z(cgmath::Deg(-roll))
+                    * Matrix4::from_translation(cgmath::Vector3::new(0.0, 0.0, -2000.0))
+                    * Matrix4::from_angle_x(cgmath::Deg(-tilt)),
+                frustum: EyeFrustum::symmetric(cgmath::Rad(1.0), 800.0 / 600.0, 1.0, 1e6),
+                symbol_up: SymbolUp::Ground,
+            };
+            view.set_external_view(external, &projection_type)
+                .expect("external view");
+            let projection = projection_data_for_view(&style, &view).expect("projection");
+            let [foot, top] = [0.0, 100.0].map(|height| {
+                let clip = project(coords, [2048.0, 2048.0], height, &view, &projection)
+                    .expect("a post in sight");
+                [clip.x / clip.w * 800.0, clip.y / clip.w * 600.0]
+            });
+            let leans = (top[0] - foot[0]).atan2(top[1] - foot[1]);
+            assert!(
+                (leans - f64::from(projection.symbol_turn)).abs() < 1e-3,
+                "a post leans {leans} and symbols {} at {tilt}, {roll} on {projection_type:?}",
+                projection.symbol_turn
+            );
+        }
+    }
 }

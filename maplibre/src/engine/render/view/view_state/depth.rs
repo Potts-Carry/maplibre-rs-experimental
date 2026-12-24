@@ -6,7 +6,7 @@ use cgmath::{Matrix4, Point2, Rad, Vector2, Vector3};
 
 use super::{
     bounds::lat_lon_at_mercator,
-    external::{ExternalAnchor, ExternalView},
+    external::{ExternalAnchor, ExternalView, SymbolUp},
     ViewState,
 };
 use crate::{
@@ -188,7 +188,9 @@ impl ViewState {
     /// center elevation.
     ///
     /// Feeding it back through [`set_external_view`](Self::set_external_view) reproduces the
-    /// frame, which is also how a host learns the frame the map would render on its own.
+    /// frame, which is also how a host learns the frame the map would render on its own. Its
+    /// symbols stand up to what the host chose for an external eye, and otherwise to the
+    /// screen's up, as those of the map's own camera do.
     pub fn external_view(&self) -> ExternalView {
         let world_size = TILE_SIZE * 2f64.powf(self.zoom().value());
         let center = self.camera().position();
@@ -206,10 +208,15 @@ impl ViewState {
             let (near_z, far_z) = self.depth_range(self.center_offset());
             EyeFrustum::from_projection(FLIP_Y * self.perspective_matrix() * FLIP_Y, near_z, far_z)
         });
+        let view = FLIP_Y * self.camera_matrix() * local_to_world;
+        let symbol_up = self
+            .external_symbol_up()
+            .unwrap_or_else(|| SymbolUp::Toward(Vector3::new(view.x.y, view.y.y, view.z.y)));
         ExternalView {
             anchor,
-            view: FLIP_Y * self.camera_matrix() * local_to_world,
+            view,
             frustum,
+            symbol_up,
         }
     }
 }

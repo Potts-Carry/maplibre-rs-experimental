@@ -121,7 +121,7 @@ fn head(yaw: f64, drift: f64, clock: u32) -> crate::render::xr::XrFrame {
 
     use crate::render::{
         camera::EyeFrustum,
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     };
     XrFrame {
@@ -133,6 +133,7 @@ fn head(yaw: f64, drift: f64, clock: u32) -> crate::render::xr::XrFrame {
                 altitude_meters: 0.0,
             },
             world_from_scene: Matrix4::from_scale(1.0),
+            symbol_up: SymbolUp::Ground,
         },
         eyes: vec![XrEye {
             world_from_eye: Matrix4::from_translation(Vector3::new(drift, -600.0, 350.0))

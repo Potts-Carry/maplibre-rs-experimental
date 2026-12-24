@@ -186,7 +186,7 @@ mod alignment_tests {
             projection::ProjectionType,
             render::{
                 camera::EyeFrustum,
-                view_state::{ExternalAnchor, ExternalView},
+                view_state::{ExternalAnchor, ExternalView, SymbolUp},
             },
         };
         let mut view = view(0.0);
@@ -200,6 +200,7 @@ mod alignment_tests {
                 .invert()
                 .expect("eye"),
             frustum: EyeFrustum::symmetric(Rad(1.0), 2.0, 0.05, 1.0e8),
+            symbol_up: SymbolUp::Ground,
         };
         view.set_external_view(external, &ProjectionType::Mercator)
             .expect("external view");
