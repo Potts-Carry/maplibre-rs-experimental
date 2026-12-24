@@ -238,7 +238,10 @@ async fn a_picture_that_changes_every_second_does_not_ask_for_a_refused_tile_bes
     .expect("style");
     test.source.set(Response::Status(403));
     let mut asked_at = Vec::new();
-    for second in 0..300 {
+    for second in (0..300).chain((300..800).step_by(10)) {
+        if second == 300 {
+            test.source.set(Response::Bytes(plain([0, 255, 0, 255])));
+        }
         if second > 0 {
             let next = format!("{url}/healthy/{second}.png");
             test.context
@@ -258,7 +261,20 @@ async fn a_picture_that_changes_every_second_does_not_ask_for_a_refused_tile_bes
     }
     assert_eq!(
         asked_at,
-        [0, 30, 90, 210],
-        "the refused tile waits out its own pauses, which grow"
+        [0, 30, 90, 210, 450],
+        "the refused tile waits out its own pauses, which grow, until it comes"
+    );
+    let base = crate::raster::RasterSourceId::new(Some("base".to_owned()));
+    let layers = test
+        .context
+        .world
+        .tiles
+        .query::<&RasterLayersDataComponent>(Default::default())
+        .expect("tile");
+    assert!(
+        layers.layers.iter().any(|layer| matches!(
+            layer, RasterLayerData::Available(data) if data.source == base
+        )),
+        "the tile that came again is kept"
     );
 }

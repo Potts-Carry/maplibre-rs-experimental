@@ -156,7 +156,10 @@ async fn new_geojson_data_every_second_does_not_ask_for_a_base_map_that_is_refus
         crate::io::tile_retry::RequestKind::Vector,
     );
     let mut asked_at = Vec::new();
-    for second in 0..300 {
+    for second in 0..800 {
+        if second == 300 {
+            test.source.set(Response::Bytes(super::tile()));
+        }
         let covered = second % 2 == 0;
         if second > 0 {
             let data = if covered { WORLD_POLYGON } else { NOTHING };
@@ -183,8 +186,8 @@ async fn new_geojson_data_every_second_does_not_ask_for_a_base_map_that_is_refus
     }
     assert_eq!(
         asked_at,
-        [0, 30, 90, 210],
-        "the base map waits out its own pauses, which grow"
+        [0, 30, 90, 210, 450],
+        "the base map waits out its own pauses, which grow, until it comes"
     );
 }
 
