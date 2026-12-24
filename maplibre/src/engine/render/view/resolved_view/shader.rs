@@ -336,7 +336,8 @@ mod tests {
                 far: 100_000.0,
             },
         };
-        let _ = view.set_external_view(ext, &ProjectionType::VerticalPerspective);
+        view.set_external_view(ext, &ProjectionType::VerticalPerspective)
+            .expect("external view");
         view
     }
 

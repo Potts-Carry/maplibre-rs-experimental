@@ -253,7 +253,14 @@ fn upload_tile_buckets(
                 if did_upload && is_atomic_airspace_or_overlay_layer(style_layer) {
                     atomic_3d_started = true;
                 }
-                commit_tile_layer_step(tiles, coords, style_layer, pass, (replacement, did_upload, release_cpu), &mut pending_cpu_releases);
+                commit_tile_layer_step(
+                    tiles,
+                    coords,
+                    style_layer,
+                    pass,
+                    (replacement, did_upload, release_cpu),
+                    &mut pending_cpu_releases,
+                );
             }
         }
     }

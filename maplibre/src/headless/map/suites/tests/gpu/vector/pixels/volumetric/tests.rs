@@ -161,24 +161,36 @@ fn pattern_mask_style(
     });
     if let Some(obj) = paint.as_object_mut() {
         if let Some(floor) = floor_pattern {
-            obj.insert("fill-extrusion-floor-pattern".into(), serde_json::json!(floor));
+            obj.insert(
+                "fill-extrusion-floor-pattern".into(),
+                serde_json::json!(floor),
+            );
             obj.insert(
                 "fill-extrusion-floor-pattern-cells".into(),
                 serde_json::json!([131072.0, 131072.0]),
             );
-            obj.insert("fill-extrusion-floor-pattern-lod".into(), serde_json::json!(lod));
+            obj.insert(
+                "fill-extrusion-floor-pattern-lod".into(),
+                serde_json::json!(lod),
+            );
             obj.insert(
                 "fill-extrusion-floor-pattern-style".into(),
                 serde_json::json!([0.75, 1.8, 0.55, 0.72]),
             );
         }
         if let Some(wall) = wall_pattern {
-            obj.insert("fill-extrusion-wall-pattern".into(), serde_json::json!(wall));
+            obj.insert(
+                "fill-extrusion-wall-pattern".into(),
+                serde_json::json!(wall),
+            );
             obj.insert(
                 "fill-extrusion-wall-pattern-cells".into(),
                 serde_json::json!([65536.0, 600.0]),
             );
-            obj.insert("fill-extrusion-wall-pattern-lod".into(), serde_json::json!(lod));
+            obj.insert(
+                "fill-extrusion-wall-pattern-lod".into(),
+                serde_json::json!(lod),
+            );
             obj.insert(
                 "fill-extrusion-wall-pattern-style".into(),
                 serde_json::json!([0.35, 1.2, 0.45, 0.55]),
@@ -199,8 +211,8 @@ fn pattern_mask_style(
 }
 
 #[test]
-fn translucent_floor_pattern_is_visible_only_below_exposed_floor()
--> Result<(), serde_json::Error> {
+fn translucent_floor_pattern_is_visible_only_below_exposed_floor() -> Result<(), serde_json::Error>
+{
     let mut style = pattern_mask_style(Some("test:grid-sdf"), None, "floor", 2133.6, [0.0, 0.0])?;
     style
         .images
@@ -243,8 +255,8 @@ fn translucent_floor_pattern_is_visible_only_below_exposed_floor()
 }
 
 #[test]
-fn translucent_lod_sdf_and_rgba_patterns_render_and_fallback_cleanly()
--> Result<(), serde_json::Error> {
+fn translucent_lod_sdf_and_rgba_patterns_render_and_fallback_cleanly(
+) -> Result<(), serde_json::Error> {
     let mut floor_style = pattern_mask_style(
         Some("test:lod-sdf"),
         Some("test:lod-sdf"),
@@ -330,7 +342,11 @@ fn translucent_lod_sdf_and_rgba_patterns_render_and_fallback_cleanly()
         tile,
     ));
     let rgba_below = view(&mut rgba_map, 335.28, std::f64::consts::FRAC_PI_2 + 0.17);
-    assert!(center_pixel(&rgba_below)[2] > 20, "rgba_below={:?}", center_pixel(&rgba_below));
+    assert!(
+        center_pixel(&rgba_below)[2] > 20,
+        "rgba_below={:?}",
+        center_pixel(&rgba_below)
+    );
     Ok(())
 }
 

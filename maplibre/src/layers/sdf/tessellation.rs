@@ -450,11 +450,12 @@ impl FeatureProcessor for TextTessellator {
                     let tile = 0.0..crate::coords::EXTENT;
                     let repeat = layout::polygon_repeat_key(&self.paint, source);
                     let keep_polygon = self.paint.fit_polygon();
-                    for (anchor, polygon) in layout::anchors_with_footprints(&geometry, keep_polygon)
-                        .into_iter()
-                        .filter(|(anchor, _)| {
-                            tile.contains(&anchor.x()) && tile.contains(&anchor.y())
-                        })
+                    for (anchor, polygon) in
+                        layout::anchors_with_footprints(&geometry, keep_polygon)
+                            .into_iter()
+                            .filter(|(anchor, _)| {
+                                tile.contains(&anchor.x()) && tile.contains(&anchor.y())
+                            })
                     {
                         self.collect(
                             anchor,
