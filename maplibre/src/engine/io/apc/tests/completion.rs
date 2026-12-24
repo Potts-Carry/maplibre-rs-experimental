@@ -55,8 +55,19 @@ async fn corrupt_vector_source_finishes_after_reporting_missing_layers() {
     let outcome = messages
         .pop()
         .expect("final request disposition")
-        .into_transferable::<crate::io::tile_retry::TileRequestOutcome>()
-        .expect("request outcome");
+        .into_transferable::<crate::io::tile_retry::TileRequestReport>()
+        .expect("request report");
+    let failed: Vec<_> = outcome
+        .failures
+        .iter()
+        .map(|failure| (failure.source.as_str(), failure.disposition))
+        .collect();
+    assert_eq!(
+        failed,
+        [("bad", crate::io::tile_retry::RequestDisposition::Failed)],
+        "the report names the source that failed"
+    );
+    let outcome = outcome.outcome;
     assert_eq!(outcome.kind, crate::io::tile_retry::RequestKind::Vector);
     assert_eq!(outcome.coords, WorldTileCoords::default());
     assert_eq!(

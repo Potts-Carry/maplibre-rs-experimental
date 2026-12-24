@@ -1,9 +1,7 @@
 //! Requests the worker transport refused to take, which wait out a backoff like failed ones
 //! instead of being offered again every frame.
 
-use super::{
-    index::RetryIndex, mark_refresh_sources, now, observed_now, RequestKind, TileRequestRetries,
-};
+use super::{index::RetryIndex, now, observed_now, RequestKind, TileRequestRetries};
 use crate::{coords::WorldTileCoords, tcs::world::World};
 
 /// Records that the transport refused the request for the tile, so it is offered again once
@@ -29,12 +27,13 @@ pub(crate) fn rejected(
     let Some(retries) = world.tiles.query_mut::<&mut TileRequestRetries>(coords) else {
         return;
     };
-    retries.slot_mut(kind).mark_rejected(now, out_of_view);
+    retries
+        .slot_mut(kind)
+        .mark_rejected(now, out_of_view, issued_for);
     world
         .resources
         .get_or_init_mut::<RetryIndex>()
         .finish_pending(kind, coords, true);
-    mark_refresh_sources(world, coords, kind, issued_for);
 }
 
 /// Whether the tile waits out a backoff before its next request, with none in flight.

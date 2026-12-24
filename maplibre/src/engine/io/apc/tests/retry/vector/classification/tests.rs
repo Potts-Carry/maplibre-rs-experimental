@@ -76,12 +76,14 @@ async fn healthy_vector_source_does_not_reset_the_failed_source_backoff() {
     test.source
         .set_healthy(Response::Bytes(super::super::tile()));
     let mut time = 0;
-    let mut requests = 0;
+    // The first request asks both sources, and each retry the one that failed.
+    let mut requests = 1;
     for delay in [1000, 2000, 4000, 8000, 16000, 30000, 30000] {
         test.frame(time);
         test.receive().await;
-        requests += 2;
+        requests += 1;
         assert_eq!(test.source.requests(), requests);
+        assert_eq!(test.source.requests_for("/healthy/"), 1);
         assert!(
             !test.loaded(),
             "incomplete source coverage retains fallback"
@@ -105,7 +107,7 @@ async fn healthy_vector_source_does_not_reset_the_failed_source_backoff() {
     test.receive().await;
     assert_eq!(
         test.source.requests(),
-        requests + 2,
+        requests + 1,
         "complete success cancels retries"
     );
 }

@@ -2,6 +2,15 @@ use std::collections::HashSet;
 
 use super::*;
 
+/// The sources that the request which is due is limited to; `None` for every source.
+fn asked(world: &World, coords: WorldTileCoords, kind: RequestKind) -> Option<Vec<String>> {
+    match ask(world, coords, kind, false, || None) {
+        Ask::Every => None,
+        Ask::Only(sources) => Some(sources),
+        Ask::Nothing => Some(Vec::new()),
+    }
+}
+
 #[test]
 fn only_requests_out_of_use_that_nobody_wanted_are_given_up() {
     let mut world = World::default();
@@ -42,20 +51,37 @@ fn a_refresh_for_some_sources_is_taken_once_and_a_refresh_for_every_source_outra
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["b".into()]);
     assert!(due(&mut world, coords, RequestKind::Vector));
     assert_eq!(
-        take_refresh_sources(&mut world, coords, RequestKind::Vector),
+        asked(&world, coords, RequestKind::Vector),
         Some(vec!["a".into(), "b".into()]),
         "refreshes for some sources add up"
     );
-    assert_eq!(
-        take_refresh_sources(&mut world, coords, RequestKind::Vector),
-        None,
-        "the request that took them leaves none behind"
+    started(
+        &mut world,
+        coords,
+        RequestKind::Vector,
+        2,
+        Some(&["a".into(), "b".into()]),
     );
+    completed(
+        &mut world,
+        TileRequestOutcome {
+            coords,
+            kind: RequestKind::Vector,
+            attempt: Some(2),
+            disposition: RequestDisposition::Complete,
+        },
+    );
+    assert!(!due(&mut world, coords, RequestKind::Vector));
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["a".into()]);
+    assert_eq!(
+        asked(&world, coords, RequestKind::Vector),
+        Some(vec!["a".into()]),
+        "the request that was made for them leaves none behind"
+    );
     refresh_tiles(&mut world, RequestKind::Vector, &[coords]);
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["b".into()]);
     assert_eq!(
-        take_refresh_sources(&mut world, coords, RequestKind::Vector),
+        asked(&world, coords, RequestKind::Vector),
         None,
         "a refresh for every source outranks the ones for some, before or after it"
     );
@@ -71,11 +97,14 @@ fn a_retried_attempt_is_for_what_it_was_issued_for_whatever_changed_meanwhile() 
     };
     let coords = WorldTileCoords::default();
     let mut world = World::default();
+    pass(&mut world, Duration::from_secs(7));
     started(&mut world, coords, RequestKind::Vector, 1, None);
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["a".into()]);
     completed(&mut world, outcome(1));
+    pass(&mut world, Duration::from_secs(1));
+    assert!(due(&mut world, coords, RequestKind::Vector));
     assert_eq!(
-        take_refresh_sources(&mut world, coords, RequestKind::Vector),
+        asked(&world, coords, RequestKind::Vector),
         None,
         "an attempt for every source is retried for every source"
     );
@@ -88,8 +117,10 @@ fn a_retried_attempt_is_for_what_it_was_issued_for_whatever_changed_meanwhile() 
     );
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["b".into()]);
     completed(&mut world, outcome(2));
+    pass(&mut world, Duration::from_secs(2));
+    assert!(due(&mut world, coords, RequestKind::Vector));
     assert_eq!(
-        take_refresh_sources(&mut world, coords, RequestKind::Vector),
+        asked(&world, coords, RequestKind::Vector),
         Some(vec!["a".into(), "b".into()]),
         "an attempt for some sources is retried for them and what changed since"
     );
@@ -136,7 +167,7 @@ fn cancelled_kept_resident_tile_stays_quiet_offscreen_and_is_due_on_reentry() {
         "kept tile must immediately be due for refresh on re-entry"
     );
     assert_eq!(
-        take_refresh_sources(&mut world, coords, RequestKind::Vector),
+        asked(&world, coords, RequestKind::Vector),
         None,
         "full-tile refresh must supersede any partial source scope"
     );
@@ -283,7 +314,7 @@ fn new_data_of_one_source_leaves_the_pause_of_what_was_refused_alone() {
         refresh_tiles_for_sources(&mut world, kind, &[coords], &live);
         assert!(due(&mut world, coords, kind));
         assert_eq!(
-            take_refresh_sources(&mut world, coords, kind),
+            asked(&world, coords, kind),
             Some(live.to_vec()),
             "the new data alone is asked for"
         );
@@ -296,7 +327,7 @@ fn new_data_of_one_source_leaves_the_pause_of_what_was_refused_alone() {
     refresh_tiles_for_sources(&mut world, kind, &[coords], &live);
     assert!(due(&mut world, coords, kind));
     assert_eq!(
-        take_refresh_sources(&mut world, coords, kind),
+        asked(&world, coords, kind),
         None,
         "once the pause has run out, new data does not narrow the request"
     );
@@ -373,7 +404,7 @@ fn a_failure_of_one_request_family_does_not_widen_the_requests_of_another() {
             assert!(due(&mut world, coords, other));
             refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &live);
             assert_eq!(
-                take_refresh_sources(&mut world, coords, RequestKind::Vector),
+                asked(&world, coords, RequestKind::Vector),
                 Some(live.to_vec()),
                 "{other:?} ended with {disposition:?}"
             );

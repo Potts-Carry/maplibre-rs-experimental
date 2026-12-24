@@ -428,8 +428,12 @@ impl PrewarmedRequests {
                     tile.overscaled_zoom = item.overscaled_zoom;
                 }
                 tile_retry::started(world, item.coords, RequestKind::Vector, item.attempt, None);
-                let _restarted =
-                    crate::sdf::provided::restarted(world, item.coords, self.pixel_ratio, None);
+                let _restarted = crate::sdf::provided::restarted(
+                    world,
+                    item.coords,
+                    self.pixel_ratio,
+                    (None, true),
+                );
             }
             tile_retry::want(world, RequestKind::Vector, &self.wanted_vectors);
         }

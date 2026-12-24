@@ -18,7 +18,7 @@ use crate::{
         frame_style::FrameStyle,
         source_client::limiter::{SharedTileClaim, SharedTileSlot},
         tile_backpressure::dem_request_budget,
-        tile_retry::{self, RequestDisposition, RequestKind, TileRequestOutcome},
+        tile_retry::{self, Failures, RequestDisposition, RequestKind, SourceEnding},
         tile_sources::{missing_tile_fallback, RASTER_LAYER_TYPES},
     },
     kernel::Kernel,
@@ -261,6 +261,10 @@ fn dispatch_wanted<E: Environment, T: DemTransferables>(
         {
             continue;
         }
+        if tile_retry::holds(world, coords, RequestKind::Dem, Some(&dem.name)) {
+            tile_retry::clear_due(world, coords, RequestKind::Dem);
+            continue;
+        }
         // The rest wait for a later frame, once tiles in flight have landed.
         if budget == 0 {
             deferred = true;
@@ -331,16 +335,14 @@ pub fn fetch_dem_apc<K: OffscreenKernel, T: DemTransferables, C: Context + Clone
         let Some(dem) = dem_source(&style) else {
             return Ok(());
         };
-        let (context, shared_slot, disposition) =
+        let name = dem.name.clone();
+        let (context, shared_slot, ending) =
             load_and_send_dem::<K, T, C>(kernel, context, dem, coords).await?;
-        let outcome = IntoMessage::into(TileRequestOutcome {
-            coords,
-            kind: RequestKind::Dem,
-            attempt: Some(attempt),
-            disposition,
-        });
+        let mut failures = Failures::default();
+        failures.note(Some(&name), ending);
+        let report = failures.into_report(coords, RequestKind::Dem, Some(attempt));
         context
-            .send_back(outcome.with_shared_slot(shared_slot))
+            .send_back(IntoMessage::into(report).with_shared_slot(shared_slot))
             .map_err(ProcedureError::Send)
     })
 }
@@ -350,7 +352,7 @@ async fn load_and_send_dem<K: OffscreenKernel, T: DemTransferables, C: Context>(
     context: AttemptContext<C>,
     dem: crate::terrain::source::DemSource,
     coords: WorldTileCoords,
-) -> Result<(AttemptContext<C>, SharedTileSlot, RequestDisposition), ProcedureError> {
+) -> Result<(AttemptContext<C>, SharedTileSlot, SourceEnding), ProcedureError> {
     use crate::{io::source_client::tile_cache::CachedTileFailure, projection::body::Body};
     let client = kernel.source_client();
     let circumference = Body::EARTH.circumference_meters();
@@ -365,9 +367,9 @@ async fn load_and_send_dem<K: OffscreenKernel, T: DemTransferables, C: Context>(
         &claim,
     )
     .await;
-    let disposition = answer
+    let ending = answer
         .as_ref()
-        .map_or_else(RequestDisposition::from, |_| RequestDisposition::Complete);
+        .map_or_else(SourceEnding::from, |_| RequestDisposition::Complete.into());
     let (loaded, shared_slot) = match answer {
         Ok((entry, slot)) => (Some(entry), slot),
         Err(CachedTileFailure::NotFound) => {
@@ -400,7 +402,7 @@ async fn load_and_send_dem<K: OffscreenKernel, T: DemTransferables, C: Context>(
             .send_back(T::LayerDemMissing::build_from(coords))
             .map_err(ProcedureError::Send),
     }?;
-    Ok((context, shared_slot, disposition))
+    Ok((context, shared_slot, ending))
 }
 
 #[cfg(test)]

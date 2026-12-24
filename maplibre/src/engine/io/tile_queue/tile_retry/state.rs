@@ -4,7 +4,11 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::RequestKind;
+use super::{
+    scope::{Ask, Scope},
+    source_pause::{Pause, SourceFailure, SourcePauses},
+    RequestKind,
+};
 use crate::{
     io::{
         source_client::{tile_cache::CachedTileFailure, AssetFailure, SourceFetchError},
@@ -65,74 +69,36 @@ impl From<&AssetFailure> for RequestDisposition {
     }
 }
 
-/// The first and the longest wait before a tile that failed temporarily is requested again.
-const RETRY_PAUSES: (Duration, Duration) = (Duration::from_secs(1), Duration::from_secs(30));
+/// The first and the longest wait before what failed temporarily is requested again.
+pub(super) const RETRY_PAUSES: (Duration, Duration) =
+    (Duration::from_secs(1), Duration::from_secs(30));
 
-/// The first wait before a tile that failed for good is requested again.
+/// The first wait before what failed for good is requested again.
 pub(crate) const FAILED_PAUSE: Duration = Duration::from_secs(30);
 
 /// The longest one. A source can refuse a tile for ever, as a store does that answers 403 for
 /// what it does not have, or one whose key has run out.
-const LONGEST_FAILED_PAUSE: Duration = Duration::from_secs(300);
+pub(super) const LONGEST_FAILED_PAUSE: Duration = Duration::from_secs(300);
 
-/// The pause after one more failure: twice the last one, within the first and the longest.
-fn next_pause(last: Duration, (first, longest): (Duration, Duration)) -> Duration {
-    last.saturating_mul(2).clamp(first, longest)
-}
-
-/// How much of the tile's data changed while a request for it was in flight, which its answer
-/// does not show yet.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Stale {
-    /// Nothing.
-    #[default]
-    Nothing,
-    /// The data of some of its sources.
-    #[cfg(any(test, feature = "geojson", feature = "raster"))]
-    SomeSources,
-    /// Anything about the tile.
-    Everything,
-}
-
-/// A request that failed for good, waiting for its pause to run out. The tile counts as answered
-/// until then: nothing waits for it, and any other reason to request it stands.
-struct Refusal {
-    until: Duration,
-    /// The sources that the request was limited to, `None` for one that processed every source.
-    issued_for: Option<Vec<String>>,
-}
-
-impl Refusal {
-    /// What still waits once `asked`, or every source, is asked for anew.
-    fn without(mut self, asked: Option<&[String]>) -> Option<Self> {
-        let asked = asked?;
-        if let Some(waiting) = &mut self.issued_for {
-            waiting.retain(|source| !asked.contains(source));
-            if waiting.is_empty() {
-                return None;
-            }
-        }
-        Some(self)
-    }
-}
-
+/// How one tile's requests of one family stand.
 #[derive(Default)]
 pub(super) struct RetryState {
     attempt: Option<u64>,
     pending: bool,
-    /// The pause after the last temporary failure, zero when none is counted.
-    delay: Duration,
-    /// The pause after the last failure for good, zero when none is counted. A temporary
-    /// failure in between leaves it as it is.
-    failed_delay: Duration,
-    /// When to request the tile for data that changed, or once more after a temporary failure.
-    deadline: Option<Duration>,
-    /// What failed for good. A request for other sources of the tile leaves it as it is.
-    refused: Option<Refusal>,
-    /// What changed while this request was in flight, which is refetched.
-    stale: Stale,
-    /// The sources the attempt was limited to, so that a retry of it is for them again;
-    /// `None` for an attempt that processed every source.
+    /// When to request the tile for data that changed.
+    refresh_at: Option<Duration>,
+    /// What the next request is for.
+    scope: Scope,
+    /// When to request the whole tile once more, because part of what its worker sent later was
+    /// temporarily unavailable. Requests for other reasons do not wait for it.
+    later: Option<Duration>,
+    /// The pause of a whole request that no worker took, or that failed without naming a source.
+    whole: Pause,
+    /// What that request was for.
+    whole_for: Scope,
+    /// The pauses of the sources that failed.
+    sources: SourcePauses,
+    /// The sources the attempt was limited to; `None` for one that processed every source.
     issued_for: Option<Vec<String>>,
     /// The family left the tile out of what it wanted in its last frame, so a passed retry
     /// deadline waits for the tile to come back into view instead of asking for frames.
@@ -156,38 +122,105 @@ impl RetryState {
         self.pending.then_some(self.attempt).flatten()
     }
 
-    /// When the tile is to be requested next. What failed for good waits for a retry or a
-    /// refresh that is under way.
+    /// When the tile is to be requested next. A temporary failure of the whole request holds up
+    /// everything else.
     #[inline]
     fn due_at(&self) -> Option<Duration> {
-        self.deadline
-            .or_else(|| self.refused.as_ref().map(|refused| refused.until))
+        if self.whole.is_temporary() {
+            return self.whole.until();
+        }
+        [
+            self.refresh_at,
+            self.later,
+            self.whole.until(),
+            self.sources.next(),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
-    /// Whether the next frame has a retry of this tile to issue.
+    /// Whether the next frame has a request for this tile to issue.
     pub(super) fn retry_due(&self, now: Duration) -> bool {
         !self.out_of_view && self.due_at().is_some_and(|due| due <= now)
     }
 
-    #[inline]
-    pub(super) fn is_due(&self, now: Duration) -> bool {
-        !self.pending && self.due_at().is_some_and(|due| due <= now)
+    /// Whether the tile is to be requested now. The pauses that have run out are over from then
+    /// on, and what waited for them joins the scope of the request.
+    pub(super) fn is_due(&mut self, now: Duration) -> bool {
+        if self.pending || self.due_at().is_none_or(|due| due > now) {
+            return false;
+        }
+        if self.whole.end(now) {
+            self.scope.unite(std::mem::take(&mut self.whole_for));
+        }
+        if self.later.take_if(|at| *at <= now).is_some() {
+            self.scope.add(None);
+        }
+        let over = self.sources.end(now);
+        if !over.is_empty() {
+            self.scope.add(Some(&over));
+        }
+        self.refresh_at = Some(now);
+        true
     }
 
+    /// What the request that is being made is to ask for: what is in scope, or every source of
+    /// `all` if `everything` is needed, without the sources that wait out a pause.
+    pub(super) fn ask(&self, everything: bool, all: impl FnOnce() -> Option<Vec<String>>) -> Ask {
+        let wanted = match &self.scope {
+            Scope::Sources(scope) if !everything => scope.iter().cloned().collect(),
+            _ if !self.sources.holds_any() => return Ask::Every,
+            _ => match all() {
+                Some(sources) => sources,
+                None => return Ask::Every,
+            },
+        };
+        let asked: Vec<String> = wanted
+            .into_iter()
+            .filter(|source| !self.sources.holds(source))
+            .collect();
+        if asked.is_empty() {
+            Ask::Nothing
+        } else {
+            Ask::Only(asked)
+        }
+    }
+
+    /// Whether the refresh that is due is for the source, which waits out no pause.
+    #[cfg(any(test, feature = "raster"))]
+    pub(super) fn has_in_scope(&self, source: Option<&str>) -> bool {
+        match (&self.scope, source) {
+            (Scope::Sources(scope), Some(source)) => scope.contains(source),
+            (Scope::Sources(_), None) => false,
+            (Scope::Nothing | Scope::Everything, _) => true,
+        }
+    }
+
+    pub(super) fn sources(&self) -> &SourcePauses {
+        &self.sources
+    }
+
+    /// Whether a source that the attempt left out has nothing to draw in the tile.
+    pub(super) fn misses_shapes_besides_attempt(&self) -> bool {
+        self.sources
+            .misses_shapes_besides(self.issued_for.as_deref())
+    }
+
+    /// Whether the whole tile is requested again before anything else can be.
     #[inline]
     pub(super) fn is_waiting(&self) -> bool {
-        self.pending || self.awaits_retry()
+        self.pending || self.refresh_at.is_some() || self.whole.is_temporary()
     }
 
-    /// Whether a retry is scheduled that is likely to bring the tile.
-    #[inline]
-    fn awaits_retry(&self) -> bool {
-        self.deadline.is_some()
-    }
-
+    /// Whether a request is scheduled that is likely to bring something new.
     #[inline]
     pub(super) fn awaits_visible_retry(&self) -> bool {
-        !self.out_of_view && self.awaits_retry()
+        !self.out_of_view
+            && (self.refresh_at.is_some()
+                || self.later.is_some()
+                || self.whole.is_worth_waiting()
+                || self.sources.any_worth_waiting())
     }
 
     #[inline]
@@ -202,7 +235,7 @@ impl RetryState {
 
     #[inline]
     pub(super) fn is_backing_off(&self, now: Duration) -> bool {
-        !self.pending && self.deadline.is_some_and(|due| due > now)
+        !self.pending && self.whole.is_temporary() && self.whole.until().is_some_and(|t| t > now)
     }
 
     pub(super) fn sync_view_presence(&mut self, in_view: bool) -> bool {
@@ -213,68 +246,13 @@ impl RetryState {
         true
     }
 
-    /// Schedules the next attempt after a delay that doubles with each failure.
-    fn back_off(&mut self, now: Duration) {
-        self.delay = next_pause(self.delay, RETRY_PAUSES);
-        self.deadline = Some(now.saturating_add(self.delay));
-    }
-
-    /// Schedules the next attempt at what failed for good, after a longer pause.
-    fn back_off_failed(&mut self, now: Duration) {
-        self.delay = Duration::ZERO;
-        self.failed_delay = next_pause(self.failed_delay, (FAILED_PAUSE, LONGEST_FAILED_PAUSE));
-        let earlier = self.refused.take().map(|refused| refused.issued_for);
-        self.refused = Some(Refusal {
-            until: now.saturating_add(self.failed_delay),
-            issued_for: match (earlier, self.issued_for.clone()) {
-                (Some(None), _) | (_, None) => None,
-                (None, Some(sources)) => Some(sources),
-                (Some(Some(mut earlier)), Some(sources)) => {
-                    earlier.extend(sources);
-                    Some(earlier)
-                }
-            },
-        });
-    }
-
-    /// Counts no failure any more of what was asked for; what else failed for good waits on.
-    fn count_answered(&mut self) {
-        self.delay = Duration::ZERO;
-        if self.refused.is_none() {
-            self.failed_delay = Duration::ZERO;
-        }
-    }
-
-    /// Counts no failure any more, because everything about the tile changed.
-    fn reset_pauses(&mut self) {
-        self.delay = Duration::ZERO;
-        self.failed_delay = Duration::ZERO;
-        self.refused = None;
-    }
-
-    /// Ends a pause that has run out, so that the tile is due; returns what the request that
-    /// failed was for.
-    pub(super) fn end_pause(&mut self, now: Duration) -> Option<Option<Vec<String>>> {
-        if !self.is_due(now)
-            || self
-                .refused
-                .as_ref()
-                .is_none_or(|refused| refused.until > now)
-        {
-            return None;
-        }
-        self.deadline = Some(now);
-        self.refused.take().map(|refused| refused.issued_for)
-    }
-
-    #[cfg(any(feature = "raster", test))]
-    pub(super) fn clear_due_deadline(&mut self) -> bool {
-        if self.pending || self.deadline.is_none() {
+    /// Drops the refresh that is due, because no source of it is to be asked.
+    pub(super) fn drop_refresh(&mut self) -> bool {
+        if self.pending || self.refresh_at.is_none() {
             return false;
         }
-        self.deadline = None;
-        self.stale = Stale::Nothing;
-        self.count_answered();
+        self.refresh_at = None;
+        self.scope = Scope::Nothing;
         true
     }
 
@@ -284,10 +262,10 @@ impl RetryState {
         delay: Duration,
         out_of_view: bool,
     ) -> bool {
-        if self.is_waiting() {
+        if self.is_waiting() || self.later.is_some() {
             return false;
         }
-        self.deadline = Some(now.saturating_add(delay));
+        self.later = Some(now.saturating_add(delay));
         self.out_of_view = out_of_view;
         true
     }
@@ -300,85 +278,99 @@ impl RetryState {
     ) {
         self.attempt = Some(attempt);
         self.pending = true;
-        self.deadline = None;
-        self.stale = Stale::Nothing;
+        self.refresh_at = None;
+        self.scope = Scope::Nothing;
+        if only_sources.is_none() {
+            self.later = None;
+        }
+        if self.whole_for.is_within(only_sources) {
+            self.whole_for = Scope::Nothing;
+            self.whole.ask();
+        }
+        self.sources.ask(only_sources);
         self.out_of_view = out_of_view;
         self.issued_for = only_sources.map(<[String]>::to_vec);
-        self.refused = self
-            .refused
-            .take()
-            .and_then(|refused| refused.without(only_sources));
     }
 
-    /// Schedules a request for what `changed`. New data of some sources says nothing about the
-    /// others, so what failed for good waits on unless everything changed.
+    /// Notes that the data of `sources`, or anything about the tile (`None`), changed, and
+    /// schedules a request for it. Returns whether one was not scheduled before.
     pub(super) fn schedule_refresh(
         &mut self,
         now: Duration,
         out_of_view: bool,
-        changed: Stale,
+        sources: Option<&[String]>,
     ) -> bool {
+        self.scope.add(sources);
         if self.attempt.is_none() {
             return false;
         }
-        if changed == Stale::Everything {
-            self.failed_delay = Duration::ZERO;
-            self.refused = None;
-        }
-        if self.pending {
-            self.stale = self.stale.max(changed);
+        let mut changed = Scope::Nothing;
+        changed.add(sources);
+        self.mend(&changed);
+        if self.pending || self.is_waiting() {
+            // The request that ends the wait brings the new data.
             return false;
         }
-        if self.awaits_retry() {
-            // A tile already backing off retries at its deadline with the new data.
+        if sources.is_some_and(|sources| sources.iter().all(|source| self.sources.holds(source))) {
+            // So does the one after the pause of a source that is unavailable.
             return false;
         }
-        self.deadline = Some(now);
+        self.refresh_at = Some(now);
         self.out_of_view = out_of_view;
         true
     }
 
-    pub(super) fn begin_completion(&mut self, attempt: Option<u64>) -> Option<Stale> {
-        if !self.pending || self.attempt != attempt {
-            return None;
+    pub(super) fn begin_completion(&mut self, attempt: Option<u64>) -> bool {
+        let mine = self.pending && self.attempt == attempt;
+        if mine {
+            self.pending = false;
         }
-        self.pending = false;
-        Some(std::mem::take(&mut self.stale))
+        mine
     }
 
     pub(super) fn apply_completion(
         &mut self,
         disposition: RequestDisposition,
-        stale: Stale,
+        failures: Vec<SourceFailure>,
         now: Duration,
-    ) -> Option<Option<Vec<String>>> {
+    ) {
+        if failures.is_empty() && disposition != RequestDisposition::Complete {
+            self.whole.fail(disposition, None, now);
+            self.whole_for.add(self.issued_for.as_deref());
+        } else {
+            if matches!(self.whole_for, Scope::Nothing) {
+                self.whole = Pause::default();
+            }
+            self.sources
+                .answer(self.issued_for.as_deref(), failures, now);
+        }
         // Data that changed since the request was made is asked for at once.
-        self.deadline = (stale != Stale::Nothing).then_some(now);
-        match disposition {
-            RequestDisposition::Complete => {
-                self.count_answered();
-                None
-            }
-            RequestDisposition::Failed if stale == Stale::Everything => {
-                self.reset_pauses();
-                None
-            }
-            RequestDisposition::Failed => {
-                self.back_off_failed(now);
-                None
-            }
-            RequestDisposition::Retry => {
-                self.back_off(now);
-                Some(self.issued_for.clone())
-            }
+        if !matches!(self.scope, Scope::Nothing) {
+            self.mend(&self.scope.clone());
+            self.refresh_at = Some(now);
         }
     }
 
-    pub(super) fn mark_rejected(&mut self, now: Duration, out_of_view: bool) {
+    /// Ends the pauses of what was refused, as far as `changed` can mend it.
+    fn mend(&mut self, changed: &Scope) {
+        self.sources.change(changed);
+        if matches!(changed, Scope::Everything) && !self.whole.is_temporary() {
+            self.whole = Pause::default();
+            self.whole_for = Scope::Nothing;
+        }
+    }
+
+    pub(super) fn mark_rejected(
+        &mut self,
+        now: Duration,
+        out_of_view: bool,
+        issued_for: Option<&[String]>,
+    ) {
         self.pending = false;
-        self.stale = Stale::Nothing;
+        self.refresh_at = None;
         self.out_of_view = out_of_view;
-        self.back_off(now);
+        self.whole.fail(RequestDisposition::Retry, None, now);
+        self.whole_for.add(issued_for);
     }
 
     pub(super) fn cancel_if_pending(&mut self) -> Option<Option<u64>> {
@@ -386,20 +378,25 @@ impl RetryState {
             return None;
         }
         let attempt = self.attempt;
-        *self = Self::default();
+        // Going out of view mends nothing, so the sources that failed keep their pauses.
+        *self = Self {
+            sources: std::mem::take(&mut self.sources),
+            ..Self::default()
+        };
         Some(attempt)
     }
 
     /// Reschedules a cancelled refresh on a kept resident tile so late replies from the old attempt
     /// are rejected while the tile quietly becomes `due` again upon re-entering view.
     pub(super) fn reschedule_after_cancel(&mut self, sentinel_attempt: u64, now: Duration) {
-        self.attempt = Some(sentinel_attempt);
-        self.pending = false;
-        self.stale = Stale::Nothing;
-        self.reset_pauses();
-        self.deadline = Some(now);
-        self.out_of_view = true;
-        self.issued_for = None;
+        *self = Self {
+            attempt: Some(sentinel_attempt),
+            refresh_at: Some(now),
+            scope: Scope::Everything,
+            sources: std::mem::take(&mut self.sources),
+            out_of_view: true,
+            ..Self::default()
+        };
     }
 }
 

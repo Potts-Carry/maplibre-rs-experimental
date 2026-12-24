@@ -69,7 +69,12 @@ pub(crate) fn discard_pending_symbols(world: &mut World, coords: WorldTileCoords
 
 /// Drops symbol layers the finished request was asked to build (`requested`) but did not deliver,
 /// leaving symbol layers owned by other sources untouched.
-pub(crate) fn drop_undelivered_symbols(world: &mut World, coords: WorldTileCoords) {
+/// The layers that `keeps` names stay.
+pub(crate) fn drop_undelivered_symbols(
+    world: &mut World,
+    coords: WorldTileCoords,
+    keeps: impl Fn(&str) -> bool,
+) {
     let Some(pending) = world
         .tiles
         .query_mut::<&mut SymbolLayerReplacements>(coords)
@@ -80,7 +85,7 @@ pub(crate) fn drop_undelivered_symbols(world: &mut World, coords: WorldTileCoord
     let delivered = std::mem::take(&mut pending.delivered);
     let omitted: Vec<String> = requested
         .iter()
-        .filter(|id| !delivered.contains(id))
+        .filter(|id| !delivered.contains(id) && !keeps(id))
         .cloned()
         .collect();
     if omitted.is_empty() {
@@ -317,9 +322,10 @@ pub(crate) fn has_evicted_symbol_geometry(
                     .iter()
                     .any(|item| item.style_layer_id == layer.style_layer_id)
             })
-            && style
-                .layers
-                .iter()
-                .any(|l| l.id == layer.style_layer_id && !l.is_hidden())
+            && style.layers.iter().any(|l| {
+                l.id == layer.style_layer_id
+                    && !l.is_hidden()
+                    && !crate::vector::content::left_alone(world, coords, l)
+            })
     })
 }

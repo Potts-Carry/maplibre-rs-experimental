@@ -1,17 +1,21 @@
 //! Completion and bounded retry scheduling for vector, raster and elevation requests.
 
-use std::{cell::Cell, collections::BTreeSet, rc::Rc, time::Duration};
+use std::{cell::Cell, rc::Rc, time::Duration};
 
+pub use report::TileRequestReport;
+pub(crate) use report::{Failures, SourceEnding};
+pub(crate) use scope::Ask;
 use serde::{Deserialize, Serialize};
+pub use source_pause::SourceFailure;
 pub use state::RequestDisposition;
+use state::TileRequestRetries;
 pub(crate) use state::FAILED_PAUSE;
-use state::{Stale, TileRequestRetries};
 
 pub use super::tile_load::RequestKind;
 use crate::{
     coords::WorldTileCoords,
     io::apc::{IntoMessage, Message},
-    tcs::{tiles::TileComponent, world::World},
+    tcs::world::World,
 };
 
 /// Final worker result; its attempt identifies the admitted request across tile eviction.
@@ -29,7 +33,7 @@ pub struct TileRequestOutcome {
 
 impl IntoMessage for TileRequestOutcome {
     fn into(self) -> Message {
-        Message::new(self.kind.message_tag(), Box::new(self))
+        IntoMessage::into(TileRequestReport::from(self))
     }
 }
 
@@ -85,24 +89,6 @@ pub(crate) fn refresh(world: &mut World, kind: RequestKind) {
     refresh_tiles(world, kind, &coords);
 }
 
-/// What the pending refresh of a tile is for, so that the request made for it can leave the
-/// tile's other sources as they are.
-#[derive(Default)]
-enum RefreshScope {
-    /// No refresh is pending, or the request for it has been made.
-    #[default]
-    None,
-    /// The data of these sources changed.
-    Some(BTreeSet<String>),
-    /// Anything about the tile may have changed.
-    Every,
-}
-
-/// The scope of each request family, for which the others' failures and changes are nothing.
-#[derive(Default)]
-struct RefreshSources([RefreshScope; 3]);
-impl TileComponent for RefreshSources {}
-
 /// Like [`refresh_tiles`], for a change to the data of `sources` alone: a request made for
 /// the refresh processes those sources and keeps what the tile shows of the others.
 #[cfg(any(test, feature = "geojson", feature = "raster"))]
@@ -112,96 +98,108 @@ pub(crate) fn refresh_tiles_for_sources(
     tiles: &[WorldTileCoords],
     sources: &[String],
 ) {
-    for coords in tiles {
-        mark_refresh_sources(world, *coords, kind, Some(sources));
-    }
-    refresh_due(world, kind, tiles, Stale::SomeSources);
+    refresh_due(world, kind, tiles, Some(sources));
 }
 
-/// Whether `source_name` is included in the scope of `coords`'s pending refresh for `kind` (or
-/// every source if unscoped).
+/// Whether the request that is due for the tile is for `source`, or every source.
 #[cfg(any(test, feature = "raster"))]
 pub(crate) fn source_pending_refresh(
     world: &World,
     coords: WorldTileCoords,
     kind: RequestKind,
-    source_name: Option<&str>,
+    source: Option<&str>,
 ) -> bool {
-    let Some(pending) = world.tiles.query::<&RefreshSources>(coords) else {
-        return true;
-    };
-    match index::slot(&pending.0, kind) {
-        RefreshScope::Some(sources) => source_name.is_some_and(|name| sources.contains(name)),
-        RefreshScope::None | RefreshScope::Every => true,
-    }
+    world
+        .tiles
+        .query::<&TileRequestRetries>(coords)
+        .is_none_or(|retries| retries.slot(kind).has_in_scope(source))
 }
 
-/// Clears a due retry deadline on `coords` when no source actually needs fetching.
-#[cfg(any(test, feature = "raster"))]
+/// Whether `source` failed to bring its part of the tile and is left alone for now, whatever
+/// else the tile is requested for.
+pub(crate) fn holds(
+    world: &World,
+    coords: WorldTileCoords,
+    kind: RequestKind,
+    source: Option<&str>,
+) -> bool {
+    let Some(source) = source else {
+        return false;
+    };
+    world
+        .tiles
+        .query::<&TileRequestRetries>(coords)
+        .is_some_and(|retries| retries.slot(kind).sources().holds(source))
+}
+
+/// What the next request for the tile is to ask for: what is due, or if `everything` is needed
+/// every source of `all`, without the sources that are left alone for now. If `all` cannot name
+/// its sources, a request for everything asks them all.
+pub(crate) fn ask(
+    world: &World,
+    coords: WorldTileCoords,
+    kind: RequestKind,
+    everything: bool,
+    all: impl FnOnce() -> Option<Vec<String>>,
+) -> Ask {
+    world
+        .tiles
+        .query::<&TileRequestRetries>(coords)
+        .map_or(Ask::Every, |retries| {
+            retries.slot(kind).ask(everything, all)
+        })
+}
+
+/// Whether it is known which sources of the tile failed, so that the others can be requested
+/// without them.
+pub(crate) fn knows_what_failed(world: &World, coords: WorldTileCoords, kind: RequestKind) -> bool {
+    world
+        .tiles
+        .query::<&TileRequestRetries>(coords)
+        .is_some_and(|retries| !retries.slot(kind).sources().is_empty())
+}
+
+/// Whether a source that the tile's last request left out has nothing to draw in the tile, so
+/// that the tile stays incomplete however that request ends.
+pub(crate) fn misses_what_was_left_out(
+    world: &World,
+    coords: WorldTileCoords,
+    kind: RequestKind,
+) -> bool {
+    world
+        .tiles
+        .query::<&TileRequestRetries>(coords)
+        .is_some_and(|retries| retries.slot(kind).misses_shapes_besides_attempt())
+}
+
+/// Drops the refresh of `coords` that is due, because no source is to be asked for it.
 pub(crate) fn clear_due(world: &mut World, coords: WorldTileCoords, kind: RequestKind) {
     let Some(retries) = world.tiles.query_mut::<&mut TileRequestRetries>(coords) else {
         return;
     };
-    if retries.slot_mut(kind).clear_due_deadline() {
+    let state = retries.slot_mut(kind);
+    if state.drop_refresh() {
+        let has_deadline = state.has_deadline();
         world
             .resources
             .get_or_init_mut::<index::RetryIndex>()
-            .finish_pending(kind, coords, false);
-    }
-}
-
-/// Notes which sources a pending refresh of the tile is for: those given add to the ones
-/// noted before, and a refresh for every source (`None`) outranks any for some, whichever
-/// comes first.
-fn mark_refresh_sources(
-    world: &mut World,
-    coords: WorldTileCoords,
-    kind: RequestKind,
-    sources: Option<&[String]>,
-) {
-    let marked = match sources {
-        None => RefreshScope::Every,
-        Some(sources) => RefreshScope::Some(sources.iter().cloned().collect()),
-    };
-    if world.tiles.query::<&RefreshSources>(coords).is_none() {
-        if let Some(mut tile) = world.tiles.spawn_mut(coords) {
-            tile.insert(RefreshSources::default());
-        }
-    }
-    let Some(pending) = world.tiles.query_mut::<&mut RefreshSources>(coords) else {
-        return;
-    };
-    match (index::slot_mut(&mut pending.0, kind), marked) {
-        (RefreshScope::Every, _) => {}
-        (RefreshScope::Some(scope), RefreshScope::Some(sources)) => scope.extend(sources),
-        (existing, marked) => *existing = marked,
-    }
-}
-
-/// The sources the pending refresh of the tile for `kind` is for, cleared for the request that
-/// takes them; `None` when the refresh is for every source, or none is pending.
-pub(crate) fn take_refresh_sources(
-    world: &mut World,
-    coords: WorldTileCoords,
-    kind: RequestKind,
-) -> Option<Vec<String>> {
-    let pending = world.tiles.query_mut::<&mut RefreshSources>(coords)?;
-    match std::mem::take(index::slot_mut(&mut pending.0, kind)) {
-        RefreshScope::Some(sources) => Some(sources.into_iter().collect()),
-        RefreshScope::None | RefreshScope::Every => None,
+            .finish_pending(kind, coords, has_deadline);
     }
 }
 
 /// Requests `tiles` again for `kind`, keeping what they show until the new data lands.
 pub(crate) fn refresh_tiles(world: &mut World, kind: RequestKind, tiles: &[WorldTileCoords]) {
-    for coords in tiles {
-        mark_refresh_sources(world, *coords, kind, None);
-    }
-    refresh_due(world, kind, tiles, Stale::Everything);
+    refresh_due(world, kind, tiles, None);
 }
 
-/// Makes the next request for each of `tiles` due now, or once the one in flight lands.
-fn refresh_due(world: &mut World, kind: RequestKind, tiles: &[WorldTileCoords], changed: Stale) {
+/// Makes the next request for each of `tiles` due now, or once the one in flight lands, because
+/// the data of `sources`, or anything about the tiles, changed.
+fn refresh_due(
+    world: &mut World,
+    kind: RequestKind,
+    tiles: &[WorldTileCoords],
+    sources: Option<&[String]>,
+) {
     let now = now(world);
     let mut newly_scheduled = Vec::new();
     let mut any_in_view = false;
@@ -218,7 +216,7 @@ fn refresh_due(world: &mut World, kind: RequestKind, tiles: &[WorldTileCoords], 
         };
         if retries
             .slot_mut(kind)
-            .schedule_refresh(now, out_of_view, changed)
+            .schedule_refresh(now, out_of_view, sources)
         {
             newly_scheduled.push(*coords);
         }
@@ -260,23 +258,16 @@ pub(crate) fn retry_later(
         .resources
         .get_or_init_mut::<index::RetryIndex>()
         .mark_scheduled(kind, coords);
-    // The retry brings what the whole tile was asked for, not what a later data change was.
-    mark_refresh_sources(world, coords, kind, None);
 }
 
-/// Whether the tile is to be requested now. What failed for good and has waited out its pause
-/// joins the scope of the refresh that the request is for.
+/// Whether the tile is to be requested now. What has waited out its pause joins what the
+/// request is for.
 pub(crate) fn due(world: &mut World, coords: WorldTileCoords, kind: RequestKind) -> bool {
     let now = now(world);
     let Some(retries) = world.tiles.query_mut::<&mut TileRequestRetries>(coords) else {
         return false;
     };
-    let state = retries.slot_mut(kind);
-    if let Some(failed_for) = state.end_pause(now) {
-        mark_refresh_sources(world, coords, kind, failed_for.as_deref());
-        return true;
-    }
-    state.is_due(now)
+    retries.slot_mut(kind).is_due(now)
 }
 
 pub(crate) fn is_pending(world: &World, coords: WorldTileCoords, kind: RequestKind) -> bool {
@@ -298,12 +289,20 @@ pub(crate) fn pending_attempt(
         .and_then(|retries| retries.slot(kind).pending_attempt())
 }
 
-#[cfg(any(test, feature = "raster"))]
-pub(crate) fn waiting(world: &World, coords: WorldTileCoords, kind: RequestKind) -> bool {
+/// Whether a request for the tile is in flight, or another cannot be made before a pause of the
+/// whole tile ends.
+#[cfg(feature = "raster")]
+pub(crate) fn holds_whole_tile(world: &World, coords: WorldTileCoords, kind: RequestKind) -> bool {
     world
         .tiles
         .query::<&TileRequestRetries>(coords)
         .is_some_and(|retries| retries.slot(kind).is_waiting())
+}
+
+/// Whether a request for the tile is in flight or scheduled.
+#[cfg(test)]
+pub(crate) fn waiting(world: &World, coords: WorldTileCoords, kind: RequestKind) -> bool {
+    is_waiting_or_pending(&world.tiles, coords, kind)
 }
 
 #[cfg(feature = "geojson")]
@@ -322,7 +321,7 @@ pub(crate) fn max_in_view_zoom(world: &World, kind: RequestKind) -> Option<u8> {
         .and_then(|idx| idx.max_in_view_zoom(kind))
 }
 
-#[cfg(feature = "geojson")]
+#[cfg(any(test, feature = "geojson"))]
 pub(crate) fn is_waiting_or_pending(
     tiles: &crate::tcs::tiles::Tiles,
     coords: WorldTileCoords,
@@ -330,7 +329,10 @@ pub(crate) fn is_waiting_or_pending(
 ) -> bool {
     tiles
         .query::<&TileRequestRetries>(coords)
-        .is_some_and(|retries| retries.slot(kind).is_waiting())
+        .is_some_and(|retries| {
+            let state = retries.slot(kind);
+            state.is_pending() || state.has_deadline()
+        })
 }
 
 pub(crate) fn next_attempt(world: &mut World) -> u64 {
@@ -369,49 +371,36 @@ pub(crate) fn started(
     crate::io::tile_load::issued(world, coords, kind);
 }
 
-pub(crate) fn completed(world: &mut World, outcome: TileRequestOutcome) {
+/// Takes the final result of a request, which starts the pauses of the sources that failed.
+pub(crate) fn completed(world: &mut World, report: impl Into<TileRequestReport>) {
+    let TileRequestReport { outcome, failures } = report.into();
+    let TileRequestOutcome {
+        coords,
+        kind,
+        attempt,
+        disposition,
+    } = outcome;
     let now = now(world);
-    let Some(retries) = world
-        .tiles
-        .query_mut::<&mut TileRequestRetries>(outcome.coords)
-    else {
+    let Some(retries) = world.tiles.query_mut::<&mut TileRequestRetries>(coords) else {
         return;
     };
-    let Some(stale) = retries
-        .slot_mut(outcome.kind)
-        .begin_completion(outcome.attempt)
-    else {
+    let state = retries.slot_mut(kind);
+    if !state.begin_completion(attempt) {
         return;
-    };
-    let loaded = matches!(outcome.disposition, RequestDisposition::Complete);
-    crate::io::tile_load::landed(world, outcome.coords, outcome.kind, !loaded);
-    let Some(retries) = world
-        .tiles
-        .query_mut::<&mut TileRequestRetries>(outcome.coords)
-    else {
-        world
-            .resources
-            .get_or_init_mut::<index::RetryIndex>()
-            .clear_kind(outcome.kind, outcome.coords);
-        return;
-    };
-    let state = retries.slot_mut(outcome.kind);
-    let retried_for = state.apply_completion(outcome.disposition, stale, now);
+    }
+    state.apply_completion(disposition, failures, now);
     let has_deadline = state.has_deadline();
+    let loaded = disposition == RequestDisposition::Complete;
+    crate::io::tile_load::landed(world, coords, kind, !loaded);
     world
         .resources
         .get_or_init_mut::<index::RetryIndex>()
-        .finish_pending(outcome.kind, outcome.coords, has_deadline);
-    // The retry is for what the attempt was for, so a data change noted since cannot
-    // narrow it to its own sources and lose the ones that failed.
-    if let Some(issued_for) = retried_for {
-        mark_refresh_sources(world, outcome.coords, outcome.kind, issued_for.as_deref());
-    }
+        .finish_pending(kind, coords, has_deadline);
     crate::io::frame_signals::resource_ready(
         world,
         crate::io::frame_signals::ResourceReady::Tile {
-            coords: outcome.coords,
-            kind: outcome.kind,
+            coords,
+            kind,
             loaded,
         },
     );
@@ -436,9 +425,6 @@ pub(crate) fn reschedule_cancelled_kept(
         .resources
         .get_or_init_mut::<index::RetryIndex>()
         .mark_scheduled(kind, coords);
-    if kind == RequestKind::Vector {
-        mark_refresh_sources(world, coords, kind, None);
-    }
 }
 
 /// Payloads from a finished attempt remain valid until a new attempt replaces its identity.
@@ -459,6 +445,9 @@ pub(crate) fn accepts(
 mod clock;
 mod index;
 mod rejection;
+mod report;
+mod scope;
+mod source_pause;
 mod state;
 
 use clock::{now, observed_now, observed_now_at};

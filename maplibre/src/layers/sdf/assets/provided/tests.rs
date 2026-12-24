@@ -249,7 +249,7 @@ fn partial_only_sources_refresh_preserves_other_sources_provided_images() {
             &mut world,
             coords,
             2.0,
-            Some(&["airport_runways".to_owned()])
+            (Some(&["airport_runways".to_owned()]), false)
         ),
         None
     );
