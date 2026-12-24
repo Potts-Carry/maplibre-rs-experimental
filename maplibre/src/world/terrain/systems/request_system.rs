@@ -338,9 +338,8 @@ pub fn fetch_dem_apc<K: OffscreenKernel, T: DemTransferables, C: Context + Clone
         let name = dem.name.clone();
         let (context, shared_slot, ending) =
             load_and_send_dem::<K, T, C>(kernel, context, dem, coords).await?;
-        let mut failures = Failures::default();
-        failures.note(Some(&name), ending);
-        let report = failures.into_report(coords, RequestKind::Dem, Some(attempt));
+        let report =
+            Failures::of(&name, ending).into_report(coords, RequestKind::Dem, Some(attempt));
         context
             .send_back(IntoMessage::into(report).with_shared_slot(shared_slot))
             .map_err(ProcedureError::Send)
@@ -380,7 +379,9 @@ async fn load_and_send_dem<K: OffscreenKernel, T: DemTransferables, C: Context>(
             tracing::warn!(%coords, source = %dem.name, %error, "DEM tile is not an image");
             (None, SharedTileSlot::default())
         }
-        Err(CachedTileFailure::Transport { retryable, message }) => {
+        Err(CachedTileFailure::Transport {
+            retryable, message, ..
+        }) => {
             if retryable {
                 tracing::warn!(%coords, source = %dem.name, error = %message, "DEM tile fetch failed");
             } else {

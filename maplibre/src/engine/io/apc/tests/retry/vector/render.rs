@@ -17,7 +17,8 @@ impl Frames {
             Box::new(crate::background::BackgroundPlugin),
             Box::new(VectorPlugin::<DefaultVectorTransferables>::default()),
         ];
-        if test.context.style.terrain.is_some() {
+        let style = &test.context.style;
+        if style.terrain.is_some() || style.layers.iter().any(|layer| layer.type_ == "raster") {
             plugins.push(Box::new(crate::raster::RasterPlugin::<
                 crate::raster::DefaultRasterTransferables,
             >::default()));

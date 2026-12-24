@@ -187,7 +187,9 @@ async fn fetch_source<T: RasterTransferables, HC: HttpClient, C: Context + Clone
                     ))
                     .map_err(ProcedureError::Send)?;
             }
-            Err(CachedTileFailure::Transport { retryable, message }) => {
+            Err(CachedTileFailure::Transport {
+                retryable, message, ..
+            }) => {
                 if retryable {
                     tracing::warn!(
                         %coords,
@@ -375,7 +377,9 @@ async fn fetch_dem_source<T: RasterTransferables, HC: HttpClient, C: Context>(
                 .map_err(ProcedureError::Send)?;
             Ok((ending, SharedTileSlot::default()))
         }
-        Err(CachedTileFailure::Transport { retryable, message }) => {
+        Err(CachedTileFailure::Transport {
+            retryable, message, ..
+        }) => {
             if retryable {
                 tracing::warn!(%coords, source = ?group.source_name, error = %message, "DEM raster tile fetch failed");
             } else {

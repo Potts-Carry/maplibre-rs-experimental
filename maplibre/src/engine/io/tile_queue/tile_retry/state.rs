@@ -2,83 +2,12 @@
 
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
-
 use super::{
     scope::{Ask, Scope},
     source_pause::{Pause, SourceFailure, SourcePauses},
-    RequestKind,
+    RequestDisposition, RequestKind,
 };
-use crate::{
-    io::{
-        source_client::{tile_cache::CachedTileFailure, AssetFailure, SourceFetchError},
-        source_type::InvalidTileCoords,
-    },
-    tcs::tiles::TileComponent,
-};
-
-/// Disposition after all sources in one tile request have completed. The greater of two is
-/// the one for a tile whose sources ended differently.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum RequestDisposition {
-    /// Every source answered, if only that it has no such tile.
-    Complete,
-    /// At least one source failed in a way that asking again soon does not mend: it refused
-    /// the request, or sent a body that is no tile. Asked again after 30 seconds, and after
-    /// a longer pause each time that it fails once more, up to 5 minutes.
-    Failed,
-    /// At least one source failed temporarily and can be requested again.
-    Retry,
-}
-
-impl RequestDisposition {
-    /// What a source's failure to deliver a tile leaves to do.
-    pub(crate) fn after(error: &SourceFetchError) -> Self {
-        if error.is_retryable() {
-            Self::Retry
-        } else if error.is_not_found() || error.0.is::<InvalidTileCoords>() {
-            Self::Complete
-        } else {
-            Self::Failed
-        }
-    }
-}
-
-impl From<&CachedTileFailure> for RequestDisposition {
-    fn from(failure: &CachedTileFailure) -> Self {
-        match failure {
-            CachedTileFailure::NotFound => Self::Complete,
-            CachedTileFailure::Decode(_)
-            | CachedTileFailure::Transport {
-                retryable: false, ..
-            } => Self::Failed,
-            CachedTileFailure::Transport {
-                retryable: true, ..
-            } => Self::Retry,
-        }
-    }
-}
-
-impl From<&AssetFailure> for RequestDisposition {
-    fn from(failure: &AssetFailure) -> Self {
-        match failure {
-            AssetFailure::NotFound => Self::Complete,
-            AssetFailure::Terminal(_) => Self::Failed,
-            AssetFailure::Retryable(_) => Self::Retry,
-        }
-    }
-}
-
-/// The first and the longest wait before what failed temporarily is requested again.
-pub(super) const RETRY_PAUSES: (Duration, Duration) =
-    (Duration::from_secs(1), Duration::from_secs(30));
-
-/// The first wait before what failed for good is requested again.
-pub(crate) const FAILED_PAUSE: Duration = Duration::from_secs(30);
-
-/// The longest one. A source can refuse a tile for ever, as a store does that answers 403 for
-/// what it does not have, or one whose key has run out.
-pub(super) const LONGEST_FAILED_PAUSE: Duration = Duration::from_secs(300);
+use crate::tcs::tiles::TileComponent;
 
 /// How one tile's requests of one family stand.
 #[derive(Default)]

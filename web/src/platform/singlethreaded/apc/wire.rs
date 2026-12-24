@@ -9,13 +9,11 @@ use std::{
 
 use js_sys::{ArrayBuffer, Uint8Array};
 #[cfg(any(test, feature = "renderer"))]
-use maplibre::coords::{WorldTileCoords, ZoomLevel};
-#[cfg(any(test, feature = "renderer"))]
 use maplibre::io::apc::CallError;
 use maplibre::{
     io::{
         apc::{Context, IntoMessage, Message, SendError},
-        tile_retry::{RequestDisposition, RequestKind, TileRequestOutcome},
+        tile_retry::{RequestKind, TileRequestReport},
     },
     sdf::provided::ProvidedImagesReport,
 };
@@ -25,11 +23,12 @@ use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{DedicatedWorkerGlobalScope, MessagePort};
 
 #[cfg(any(test, feature = "renderer"))]
-use self::provided::decode_provided_report;
-use self::provided::encode_provided_report;
+use self::{outcome::decode_report, provided::decode_provided_report};
+use self::{outcome::encode_report, provided::encode_provided_report};
 use super::WebMessageTag;
 use crate::{error::WebError, platform::singlethreaded::transferables::FlatBufferTransferable};
 
+mod outcome;
 mod provided;
 
 pub(crate) const BATCH_ITEM_HEADER_BYTES: usize = 20;
@@ -229,10 +228,10 @@ fn prepare_payload_bytes(message: Message) -> Result<(WebMessageTag, PayloadByte
         || message.has_tag(RequestKind::Dem.message_tag())
         || message.has_tag(RequestKind::Vector.message_tag())
     {
-        let outcome = message.into_transferable::<TileRequestOutcome>()?;
+        let report = message.into_transferable::<TileRequestReport>()?;
         return Ok((
             WebMessageTag::TileRequestOutcome,
-            PayloadBytes::Vec(encode_outcome(&outcome)),
+            PayloadBytes::Vec(encode_report(&report)),
         ));
     }
     if message.has_tag(ProvidedImagesReport::message_tag()) {
@@ -269,9 +268,9 @@ pub(crate) fn decode_message(
 #[cfg(any(test, feature = "renderer"))]
 pub(crate) fn decode_outcome_slice(tag: WebMessageTag, slice: &[u8]) -> Result<Message, CallError> {
     if tag == WebMessageTag::TileRequestOutcome {
-        let outcome = decode_outcome(slice)
+        let report = decode_report(slice)
             .ok_or_else(|| CallError::Deserialize(Box::new(TrackedPayloadError::WirePayload)))?;
-        return Ok(IntoMessage::into(outcome));
+        return Ok(IntoMessage::into(report));
     }
     if tag == WebMessageTag::ProvidedImages {
         let report = decode_provided_report(slice)
@@ -363,59 +362,4 @@ pub(crate) enum TrackedPayloadError {
     Finished { bytes: usize },
     #[error("worker status payload could not be decoded")]
     WirePayload,
-}
-
-fn encode_outcome(outcome: &TileRequestOutcome) -> Vec<u8> {
-    let mut out = Vec::with_capacity(20);
-    out.extend_from_slice(&outcome.coords.x.to_le_bytes());
-    out.extend_from_slice(&outcome.coords.y.to_le_bytes());
-    out.push(u8::from(outcome.coords.z));
-    out.push(match outcome.kind {
-        RequestKind::Raster => 0,
-        RequestKind::Dem => 1,
-        RequestKind::Vector => 2,
-    });
-    out.push(match outcome.disposition {
-        RequestDisposition::Complete => 0,
-        RequestDisposition::Retry => 1,
-        RequestDisposition::Failed => 2,
-    });
-    out.push(u8::from(outcome.attempt.is_some()));
-    out.extend_from_slice(&outcome.attempt.unwrap_or(0).to_le_bytes());
-    out
-}
-
-#[cfg(any(test, feature = "renderer"))]
-fn decode_outcome(slice: &[u8]) -> Option<TileRequestOutcome> {
-    let bytes = <[u8; 20]>::try_from(slice).ok()?;
-    let coords = WorldTileCoords {
-        x: i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
-        y: i32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
-        z: ZoomLevel::new(bytes[8]),
-    };
-    let kind = match bytes[9] {
-        0 => RequestKind::Raster,
-        1 => RequestKind::Dem,
-        2 => RequestKind::Vector,
-        _ => return None,
-    };
-    let disposition = match bytes[10] {
-        0 => RequestDisposition::Complete,
-        1 => RequestDisposition::Retry,
-        2 => RequestDisposition::Failed,
-        _ => return None,
-    };
-    let attempt = match bytes[11] {
-        0 => None,
-        1 => Some(u64::from_le_bytes([
-            bytes[12], bytes[13], bytes[14], bytes[15], bytes[16], bytes[17], bytes[18], bytes[19],
-        ])),
-        _ => return None,
-    };
-    Some(TileRequestOutcome {
-        coords,
-        kind,
-        attempt,
-        disposition,
-    })
 }

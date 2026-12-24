@@ -406,6 +406,7 @@ impl ReqwestHttpClient {
             return Err(SourceFetchError::not_found(url));
         }
         let status = response.status().as_u16();
+        let retry_after = classify::retry_after(response.headers());
         match response.error_for_status() {
             Ok(response) => {
                 if response.status() == StatusCode::NOT_MODIFIED {
@@ -439,7 +440,10 @@ impl ReqwestHttpClient {
                     no_store,
                 })
             }
-            Err(error) => Err(SourceFetchError::http_response(url, status, error)),
+            Err(error) => {
+                Err(SourceFetchError::http_response(url, status, error)
+                    .with_retry_after(retry_after))
+            }
         }
     }
 }

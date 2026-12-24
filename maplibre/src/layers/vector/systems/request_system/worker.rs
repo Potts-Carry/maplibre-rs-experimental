@@ -215,11 +215,14 @@ async fn run_single_group<T: VectorTransferables, C: Context + Clone + Send, H: 
     {
         Ok(symbols) => state.images.add(symbols),
         Err(ProcessVectorError::SendError(source)) => return Err(ProcedureError::Send(source)),
-        Err(error @ ProcessVectorError::SymbolAssets(_)) => {
-            tracing::warn!(coords = %target.coords, source = ?target.group.source_name, error = %error, "symbol assets unavailable");
+        Err(ProcessVectorError::SymbolAssets(error)) => {
+            tracing::warn!(coords = %target.coords, source = ?target.group.source_name, %error, "symbol assets unavailable");
             state.failures.add(
                 target.group.source_name.as_deref(),
-                RequestDisposition::Retry.into(),
+                SourceEnding {
+                    disposition: RequestDisposition::Retry,
+                    retry_after: error.retry_after,
+                },
                 true,
             );
         }

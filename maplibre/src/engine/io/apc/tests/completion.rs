@@ -64,7 +64,10 @@ async fn corrupt_vector_source_finishes_after_reporting_missing_layers() {
         .collect();
     assert_eq!(
         failed,
-        [("bad", crate::io::tile_retry::RequestDisposition::Failed)],
+        [(
+            "source-0",
+            crate::io::tile_retry::RequestDisposition::Failed
+        )],
         "the report names the source that failed"
     );
     let outcome = outcome.outcome;

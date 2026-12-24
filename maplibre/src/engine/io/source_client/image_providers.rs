@@ -408,8 +408,8 @@ impl ImageProviders {
                     Gate::enter(&registry.gate, limits.max_running, limits.max_waiting).await
                 else {
                     Counters::add(&registry.counters.refused);
-                    return Err(AssetFailure::Retryable(
-                        "the image generation queue is full".to_owned(),
+                    return Err(AssetFailure::retryable(
+                        "the image generation queue is full",
                     ));
                 };
                 Counters::add(&registry.counters.calls);
@@ -424,7 +424,7 @@ impl ImageProviders {
             })
             .await;
         answer.map_err(|failure| match failure {
-            AssetFailure::Retryable(reason) | AssetFailure::Terminal(reason) => reason,
+            AssetFailure::Retryable { reason, .. } | AssetFailure::Terminal(reason) => reason,
             AssetFailure::NotFound => "not found".to_owned(),
         })
     }
@@ -466,7 +466,7 @@ impl ImageProviders {
             Err(ImageProviderError::Unavailable(reason)) => {
                 Counters::add(&counters.unavailable);
                 tracing::warn!(%name, %reason, "provided image temporarily unavailable");
-                Err(AssetFailure::Retryable(reason))
+                Err(AssetFailure::retryable(reason))
             }
         }
     }

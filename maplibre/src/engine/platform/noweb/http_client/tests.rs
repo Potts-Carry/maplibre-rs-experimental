@@ -439,3 +439,38 @@ async fn request_transform_rewrites_custom_scheme_and_injects_headers_on_wire() 
 
     server.await.expect("server verified headers and path");
 }
+
+#[tokio::test]
+async fn an_answer_that_failed_carries_how_long_the_server_asks_to_be_left_alone() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().expect("local addr");
+    let server = tokio::spawn(async move {
+        for headers in [
+            "Retry-After: 120",
+            "Date: Sun, 06 Nov 1994 08:49:37 GMT\r\nRetry-After: Sun, 06 Nov 1994 08:50:22 GMT",
+            "Server: test",
+        ] {
+            let (mut stream, _) = listener.accept().await.expect("accept");
+            let mut buf = vec![0_u8; 4096];
+            let read = stream.read(&mut buf).await.expect("read");
+            assert!(read > 0, "a request");
+            let answer = format!(
+                "HTTP/1.1 429 Too Many Requests\r\n{headers}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            stream.write_all(answer.as_bytes()).await.expect("answer");
+        }
+    });
+    let client = ReqwestHttpClient::new::<String>(None);
+    for seconds in [Some(120), Some(45), None] {
+        let error = client
+            .fetch(&format!("http://{addr}/0/0/0.pbf"))
+            .await
+            .expect_err("a refusal");
+        assert_eq!(error.http_status(), Some(429));
+        assert_eq!(
+            error.retry_after(),
+            seconds.map(std::time::Duration::from_secs)
+        );
+    }
+    server.await.expect("server");
+}

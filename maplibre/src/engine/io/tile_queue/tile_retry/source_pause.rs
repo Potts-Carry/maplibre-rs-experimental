@@ -5,10 +5,17 @@ use std::{collections::BTreeMap, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
-use super::{
-    scope::Scope,
-    state::{RequestDisposition, FAILED_PAUSE, LONGEST_FAILED_PAUSE, RETRY_PAUSES},
-};
+use super::{scope::Scope, RequestDisposition};
+
+/// The first and the longest wait before what failed temporarily is requested again.
+const RETRY_PAUSES: (Duration, Duration) = (Duration::from_secs(1), Duration::from_secs(30));
+
+/// The first wait before what failed for good is requested again.
+pub(crate) const FAILED_PAUSE: Duration = Duration::from_secs(30);
+
+/// The longest one. A source can refuse a tile for ever, as a store does that answers 403 for
+/// what it does not have, or one whose key has run out.
+const LONGEST_FAILED_PAUSE: Duration = Duration::from_secs(300);
 
 /// How one source of a tile failed to bring its part.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +54,8 @@ pub(super) struct Pause {
     wait: Wait,
     /// The failure was temporary, so that the pause ends in a request that is likely to work.
     temporary: bool,
+    /// When the pause would end if the server had not asked for a longer one.
+    own_end: Duration,
     /// The pause is no longer than those of temporary failures are when the server asks for
     /// nothing, so it is worth waiting for.
     short: bool,
@@ -83,12 +92,19 @@ impl Pause {
                 self.failed_delay
             }
         };
-        self.wait_for(pause.max(retry_after.unwrap_or_default()), now);
-    }
-
-    fn wait_for(&mut self, pause: Duration, now: Duration) {
+        self.own_end = now.saturating_add(pause);
+        let pause = pause.max(retry_after.unwrap_or_default());
         self.short = pause <= RETRY_PAUSES.1;
         self.wait = Wait::Until(now.saturating_add(pause));
+    }
+
+    /// Ends the pause where it would end if the server had not asked for a longer one, because
+    /// what it was asked for changed.
+    fn forget_what_the_server_asked(&mut self) {
+        if let Wait::Until(until) = self.wait {
+            self.wait = Wait::Until(until.min(self.own_end));
+            self.short |= self.temporary;
+        }
     }
 
     /// Notes that what failed is asked now, whatever its pause.
@@ -142,7 +158,7 @@ impl SourcePauses {
         self.0.values().any(Pause::is_worth_waiting)
     }
 
-    /// Whether the source is left alone for now.
+    /// Whether the source waits out a pause.
     pub(super) fn holds(&self, source: &str) -> bool {
         self.0
             .get(source)
@@ -199,16 +215,20 @@ impl SourcePauses {
     }
 
     /// Forgets the sources that were refused and that `changed` can mend. One that is only
-    /// unavailable is left alone until its pause runs out.
+    /// unavailable is left alone until its own pause runs out, unless its shapes came and just
+    /// the labels are missing: what it has to show is not held up by a glyph server.
     pub(super) fn change(&mut self, changed: &Scope) {
         self.0.retain(|source, pause| {
-            pause.wait == Wait::Over
-                || pause.is_temporary()
-                || match changed {
-                    Scope::Nothing => true,
-                    Scope::Sources(sources) => !sources.contains(source),
-                    Scope::Everything => false,
-                }
+            let concerned = match changed {
+                Scope::Nothing => false,
+                Scope::Sources(sources) => sources.contains(source),
+                Scope::Everything => true,
+            };
+            if !concerned || pause.wait == Wait::Over {
+                return true;
+            }
+            pause.forget_what_the_server_asked();
+            pause.is_temporary() && !pause.labels_only
         });
     }
 }

@@ -16,7 +16,7 @@ use crate::{
 /// Whether a request for the tile can be limited to the sources that are due: the tile otherwise
 /// holds what a request would bring, or knows which of its sources failed, and waits for no
 /// provided images, whose bookkeeping a partial request would lose. A request for any other
-/// reason asks every source that is not left alone for now.
+/// reason asks every source that waits out no pause.
 pub(super) fn can_ask_for_some(
     world: &crate::tcs::world::World,
     style: &crate::style::Style,
@@ -39,7 +39,7 @@ pub(super) fn can_ask_for_some(
 }
 
 /// Requests the tile for `only_sources`, or for every source. `whole` says that the request is
-/// for all that the tile draws, less the sources that are left alone for now.
+/// for all that the tile draws, less the sources that wait out a pause.
 pub(super) fn request_tile<E: Environment, T: VectorTransferables>(
     kernel: &Rc<Kernel<E>>,
     coords: crate::coords::WorldTileCoords,

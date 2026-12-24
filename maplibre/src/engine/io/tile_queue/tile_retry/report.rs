@@ -30,19 +30,34 @@ impl From<RequestDisposition> for SourceEnding {
 
 impl From<&SourceFetchError> for SourceEnding {
     fn from(error: &SourceFetchError) -> Self {
-        RequestDisposition::after(error).into()
+        Self {
+            disposition: RequestDisposition::after(error),
+            retry_after: error.retry_after(),
+        }
     }
 }
 
 impl From<&CachedTileFailure> for SourceEnding {
     fn from(failure: &CachedTileFailure) -> Self {
-        RequestDisposition::from(failure).into()
+        Self {
+            disposition: failure.into(),
+            retry_after: match failure {
+                CachedTileFailure::Transport { retry_after, .. } => *retry_after,
+                CachedTileFailure::NotFound | CachedTileFailure::Decode(_) => None,
+            },
+        }
     }
 }
 
 impl From<&AssetFailure> for SourceEnding {
     fn from(failure: &AssetFailure) -> Self {
-        RequestDisposition::from(failure).into()
+        Self {
+            disposition: failure.into(),
+            retry_after: match failure {
+                AssetFailure::Retryable { retry_after, .. } => *retry_after,
+                AssetFailure::NotFound | AssetFailure::Terminal(_) => None,
+            },
+        }
     }
 }
 
@@ -81,6 +96,13 @@ pub(crate) struct Failures {
 }
 
 impl Failures {
+    /// The failures of a request for `source` alone.
+    pub(crate) fn of(source: &str, ending: SourceEnding) -> Self {
+        let mut failures = Self::default();
+        failures.note(Some(source), ending);
+        failures
+    }
+
     /// Notes how `source` ended, unless it brought its part.
     pub(crate) fn note(&mut self, source: Option<&str>, ending: SourceEnding) {
         if ending.disposition != RequestDisposition::Complete {

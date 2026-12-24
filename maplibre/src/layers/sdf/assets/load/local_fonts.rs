@@ -281,10 +281,14 @@ async fn ensure_style_font_faces<HC: HttpClient>(
                         break;
                     }
                 }
-                Err(AssetFailure::Retryable(reason)) => {
+                Err(AssetFailure::Retryable {
+                    reason,
+                    retry_after,
+                }) => {
                     return Err(SymbolAssetError {
                         url: url.clone(),
                         reason,
+                        retry_after,
                     });
                 }
                 Err(_) => {}

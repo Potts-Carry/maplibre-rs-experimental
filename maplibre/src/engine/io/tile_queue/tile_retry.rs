@@ -2,14 +2,14 @@
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
+pub use disposition::RequestDisposition;
 pub use report::TileRequestReport;
 pub(crate) use report::{Failures, SourceEnding};
 pub(crate) use scope::Ask;
 use serde::{Deserialize, Serialize};
 pub use source_pause::SourceFailure;
-pub use state::RequestDisposition;
+pub(crate) use source_pause::FAILED_PAUSE;
 use state::TileRequestRetries;
-pub(crate) use state::FAILED_PAUSE;
 
 pub use super::tile_load::RequestKind;
 use crate::{
@@ -115,7 +115,7 @@ pub(crate) fn source_pending_refresh(
         .is_none_or(|retries| retries.slot(kind).has_in_scope(source))
 }
 
-/// Whether `source` failed to bring its part of the tile and is left alone for now, whatever
+/// Whether `source` failed to bring its part of the tile and waits out a pause, whatever
 /// else the tile is requested for.
 pub(crate) fn holds(
     world: &World,
@@ -133,7 +133,7 @@ pub(crate) fn holds(
 }
 
 /// What the next request for the tile is to ask for: what is due, or if `everything` is needed
-/// every source of `all`, without the sources that are left alone for now. If `all` cannot name
+/// every source of `all`, without the sources that wait out a pause. If `all` cannot name
 /// its sources, a request for everything asks them all.
 pub(crate) fn ask(
     world: &World,
@@ -443,6 +443,7 @@ pub(crate) fn accepts(
 }
 
 mod clock;
+mod disposition;
 mod index;
 mod rejection;
 mod report;

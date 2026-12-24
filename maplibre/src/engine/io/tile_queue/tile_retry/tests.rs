@@ -2,6 +2,8 @@ use std::collections::HashSet;
 
 use super::*;
 
+mod sources;
+
 /// The sources that the request which is due is limited to; `None` for every source.
 fn asked(world: &World, coords: WorldTileCoords, kind: RequestKind) -> Option<Vec<String>> {
     match ask(world, coords, kind, false, || None) {
