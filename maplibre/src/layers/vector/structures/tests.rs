@@ -115,7 +115,7 @@ fn incremental_structure_cache_marks_only_affected_tiles_dirty() {
         style::Style,
         tcs::world::World,
         vector::{
-            AvailableVectorLayerBucket, OverAlignedVertexBuffer, VectorLayerBucket,
+            tessellation::OverAlignedVertexBuffer, AvailableVectorLayerBucket, VectorLayerBucket,
             VectorLayerBucketComponent,
         },
     };

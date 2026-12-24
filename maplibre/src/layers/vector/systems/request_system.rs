@@ -274,7 +274,11 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 .chain(coarse_fallbacks)
                 .chain(view_tiles.iter().copied().filter(|_| needs_view_tiles))
                 .chain(prefetch.iter().copied().filter(|_| !motion.rapid_tilt))
-                .chain(lookahead_fallbacks.into_iter().filter(|_| !motion.rapid_tilt))
+                .chain(
+                    lookahead_fallbacks
+                        .into_iter()
+                        .filter(|_| !motion.rapid_tilt),
+                )
             {
                 // Past the deepest source zoom the ancestor tile is fetched once and the view
                 // pattern scales it into every descendant in view; a source that ends sooner
