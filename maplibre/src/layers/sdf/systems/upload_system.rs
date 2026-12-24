@@ -325,7 +325,9 @@ pub fn upload_system(
         last_needs_refetch: needs_refetch,
         quad_scratch,
     });
-    if deferred || needs_atlas_settle {
+    if deferred {
+        crate::render::frame_signals::defer_uploads(world);
+    } else if needs_atlas_settle {
         crate::render::frame_signals::keep_animating(world);
     }
     if needs_refetch {

@@ -203,6 +203,11 @@ path = "tests/headless/web_host_gpu_render.rs"
 required-features = ["headless", "raster"]
 
 [[test]]
+name = "deferred_uploads"
+path = "tests/headless/deferred_uploads.rs"
+required-features = ["headless", "raster", "thread-safe-futures"]
+
+[[test]]
 name = "empty_tile_test"
 path = "tests/headless/empty_tile_test.rs"
 required-features = ["headless", "raster", "thread-safe-futures"]

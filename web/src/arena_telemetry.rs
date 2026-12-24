@@ -19,6 +19,7 @@ struct RedrawSnapshot {
     awaiting_images: bool,
     camera_moved: bool,
     worker_results: bool,
+    uploads_deferred: bool,
 }
 
 #[derive(Serialize)]
@@ -127,8 +128,7 @@ impl MapController {
                         map.apc(),
                     );
                     let reasons = context.redraw_reasons();
-                    let loaded = !reasons.loading
-                        && !reasons.awaiting_images
+                    let loaded = !reasons.awaits_tiles()
                         && !reasons.camera_moved
                         && !has_arrivals
                         && !context.has_scheduled_retries();
@@ -168,6 +168,7 @@ impl MapController {
                             awaiting_images: reasons.awaiting_images,
                             camera_moved: reasons.camera_moved,
                             worker_results: reasons.worker_results || has_arrivals,
+                            uploads_deferred: reasons.uploads_deferred,
                         },
                         stages: stats
                             .stages
@@ -202,8 +203,7 @@ impl MapController {
                 let stats = context.last_frame_stats();
                 let reasons = context.redraw_reasons();
                 if stats.frame > 0
-                    && !reasons.loading
-                    && !reasons.awaiting_images
+                    && !reasons.awaits_tiles()
                     && !reasons.camera_moved
                     && !has_arrivals
                     && !context.has_scheduled_retries()
