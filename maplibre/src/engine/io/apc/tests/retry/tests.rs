@@ -111,32 +111,32 @@ async fn failed_for_good(kind: Kind, response: Response) {
     assert_eq!(
         test.source.requests(),
         1,
-        "not asked again before the longest pause ends"
+        "not asked again before the pause ends"
     );
     test.frame(30000);
     test.receive().await;
     assert_eq!(test.source.requests(), 2);
     assert!(!test.loaded());
     test.source.set(Response::Image);
-    test.frame(59999);
+    test.frame(89999);
     test.receive().await;
     assert_eq!(
         test.source.requests(),
         2,
-        "each failure is followed by the longest pause"
+        "the second pause is twice the first"
     );
-    test.frame(60000);
+    test.frame(90000);
     test.receive().await;
     assert_eq!(test.source.requests(), 3);
     assert!(test.loaded(), "a source that recovers reaches the map");
     assert_eq!(test.context.next_retry_delay(), None);
 }
 #[tokio::test]
-async fn raster_invalid_images_are_asked_for_again_after_the_longest_pause() {
+async fn raster_invalid_images_are_asked_for_again_after_a_pause() {
     failed_for_good(Kind::Raster, Response::Corrupt).await;
 }
 #[tokio::test]
-async fn dem_invalid_images_are_asked_for_again_after_the_longest_pause() {
+async fn dem_invalid_images_are_asked_for_again_after_a_pause() {
     failed_for_good(Kind::Dem, Response::Corrupt).await;
 }
 #[tokio::test]

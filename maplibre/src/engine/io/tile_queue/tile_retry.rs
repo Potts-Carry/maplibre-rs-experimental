@@ -5,7 +5,7 @@ use std::{cell::Cell, collections::BTreeSet, rc::Rc, time::Duration};
 use serde::{Deserialize, Serialize};
 pub use state::RequestDisposition;
 use state::TileRequestRetries;
-pub(crate) use state::LONGEST_PAUSE;
+pub(crate) use state::FAILED_PAUSE;
 
 pub use super::tile_load::RequestKind;
 use crate::{
@@ -283,7 +283,7 @@ pub(crate) fn waiting(world: &World, coords: WorldTileCoords, kind: RequestKind)
         .is_some_and(|retries| retries.slot(kind).is_waiting())
 }
 
-/// Whether a source of the tile failed for good, and the tile waits out the longest pause.
+/// Whether a source of the tile failed for good, and the tile waits out a pause.
 #[cfg(any(test, feature = "raster"))]
 pub(crate) fn has_failed(world: &World, coords: WorldTileCoords, kind: RequestKind) -> bool {
     world

@@ -43,7 +43,7 @@ async fn a_vector_tile_that_does_not_exist_is_asked_for_once() {
 }
 
 #[tokio::test]
-async fn vector_client_and_decode_failures_are_asked_for_again_after_the_longest_pause() {
+async fn vector_client_and_decode_failures_are_asked_for_again_after_a_pause() {
     for response in [
         Response::Status(403),
         Response::Status(400),

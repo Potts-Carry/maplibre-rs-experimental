@@ -13,7 +13,7 @@ use std::{
 use instant::{Duration, Instant};
 use rustc_hash::FxHashMap as HashMap;
 
-use crate::io::{source_client::SourceFetchError, tile_retry::LONGEST_PAUSE};
+use crate::io::{source_client::SourceFetchError, tile_retry::FAILED_PAUSE};
 
 /// Decoded assets are evicted least recently used once they exceed this many bytes.
 pub(crate) const DEFAULT_BUDGET_BYTES: usize = if cfg!(not(target_arch = "wasm32")) {
@@ -24,9 +24,10 @@ pub(crate) const DEFAULT_BUDGET_BYTES: usize = if cfg!(not(target_arch = "wasm32
     1024 * 1024
 };
 
-/// A missing or undecodable asset is not requested again for this long. Ends before a tile that
-/// failed for good is asked for again, so that request reaches the source.
-const NEGATIVE_TTL: Duration = LONGEST_PAUSE.saturating_sub(Duration::from_secs(5));
+/// A missing or undecodable asset is not requested again for this long. Ends before the first
+/// time that a tile that failed for good is asked for again, so every such request reaches the
+/// source.
+const NEGATIVE_TTL: Duration = FAILED_PAUSE.saturating_sub(Duration::from_secs(5));
 
 /// Why an asset could not be loaded.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -307,14 +307,14 @@ fn failed_for_good(kind: Kind, answer: Answer) {
 }
 
 #[test]
-fn a_refused_tile_is_asked_for_again_after_the_longest_pause() {
+fn a_refused_tile_is_asked_for_again_after_a_pause() {
     for kind in KINDS {
         failed_for_good(kind, Answer::Refused);
     }
 }
 
 #[test]
-fn a_tile_that_cannot_be_decoded_is_asked_for_again_after_the_longest_pause() {
+fn a_tile_that_cannot_be_decoded_is_asked_for_again_after_a_pause() {
     for kind in KINDS {
         failed_for_good(kind, Answer::Garbage);
     }

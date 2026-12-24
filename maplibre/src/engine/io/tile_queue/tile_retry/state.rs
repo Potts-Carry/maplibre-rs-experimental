@@ -20,7 +20,8 @@ pub enum RequestDisposition {
     /// Every source answered, if only that it has no such tile.
     Complete,
     /// At least one source failed in a way that asking again soon does not mend: it refused
-    /// the request, or sent a body that is no tile. Asked again at the longest pause.
+    /// the request, or sent a body that is no tile. Asked again after 30 seconds, and after
+    /// a longer pause each time that it fails once more, up to 5 minutes.
     Failed,
     /// At least one source failed temporarily and can be requested again.
     Retry,
@@ -64,14 +65,30 @@ impl From<&AssetFailure> for RequestDisposition {
     }
 }
 
-/// The longest wait before a failed tile is requested again.
-pub(crate) const LONGEST_PAUSE: Duration = Duration::from_secs(30);
+/// The first and the longest wait before a tile that failed temporarily is requested again.
+const RETRY_PAUSES: (Duration, Duration) = (Duration::from_secs(1), Duration::from_secs(30));
+
+/// The first wait before a tile that failed for good is requested again.
+pub(crate) const FAILED_PAUSE: Duration = Duration::from_secs(30);
+
+/// The longest one. A source can refuse a tile for ever, as a store does that answers 403 for
+/// what it does not have, or one whose key has run out.
+const LONGEST_FAILED_PAUSE: Duration = Duration::from_secs(300);
+
+/// The pause after one more failure: twice the last one, within the first and the longest.
+fn next_pause(last: Duration, (first, longest): (Duration, Duration)) -> Duration {
+    last.saturating_mul(2).clamp(first, longest)
+}
 
 #[derive(Default)]
 pub(super) struct RetryState {
     attempt: Option<u64>,
     pending: bool,
+    /// The pause after the last temporary failure, zero when none is counted.
     delay: Duration,
+    /// The pause after the last failure for good, zero when none is counted. A temporary
+    /// failure in between leaves it as it is.
+    failed_delay: Duration,
     deadline: Option<Duration>,
     /// The deadline is for a tile that failed for good. It counts as answered until then:
     /// nothing waits for it, and any other reason to request it stands.
@@ -160,13 +177,23 @@ impl RetryState {
 
     /// Schedules the next attempt after a delay that doubles with each failure.
     fn back_off(&mut self, now: Duration) {
-        self.delay = if self.delay.is_zero() {
-            Duration::from_secs(1)
-        } else {
-            self.delay.saturating_mul(2).min(LONGEST_PAUSE)
-        };
+        self.delay = next_pause(self.delay, RETRY_PAUSES);
         self.failed = false;
         self.deadline = Some(now.saturating_add(self.delay));
+    }
+
+    /// Schedules the next attempt at a tile that failed for good, after a longer pause.
+    fn back_off_failed(&mut self, now: Duration) {
+        self.delay = Duration::ZERO;
+        self.failed_delay = next_pause(self.failed_delay, (FAILED_PAUSE, LONGEST_FAILED_PAUSE));
+        self.failed = true;
+        self.deadline = Some(now.saturating_add(self.failed_delay));
+    }
+
+    /// Counts no failure any more, because the tile came or what it is made of changed.
+    fn reset_pauses(&mut self) {
+        self.delay = Duration::ZERO;
+        self.failed_delay = Duration::ZERO;
     }
 
     #[cfg(any(feature = "raster", test))]
@@ -176,7 +203,7 @@ impl RetryState {
         }
         self.deadline = None;
         self.failed = false;
-        self.delay = Duration::ZERO;
+        self.reset_pauses();
         self.stale = false;
         true
     }
@@ -221,7 +248,7 @@ impl RetryState {
         } else if !self.awaits_retry() {
             // A tile already backing off retries at its deadline with the new data.
             self.failed = false;
-            self.delay = Duration::ZERO;
+            self.reset_pauses();
             self.deadline = Some(now);
             self.out_of_view = out_of_view;
             true
@@ -246,19 +273,18 @@ impl RetryState {
     ) -> Option<Option<Vec<String>>> {
         match disposition {
             RequestDisposition::Complete => {
-                self.delay = Duration::ZERO;
+                self.reset_pauses();
                 self.deadline = stale.then_some(now);
                 None
             }
+            // Data that changed since the request was made is asked for at once.
+            RequestDisposition::Failed if stale => {
+                self.reset_pauses();
+                self.deadline = Some(now);
+                Some(self.issued_for.clone())
+            }
             RequestDisposition::Failed => {
-                self.delay = Duration::ZERO;
-                // Data that changed since the request was made is asked for at once.
-                self.failed = !stale;
-                self.deadline = Some(if stale {
-                    now
-                } else {
-                    now.saturating_add(LONGEST_PAUSE)
-                });
+                self.back_off_failed(now);
                 Some(self.issued_for.clone())
             }
             RequestDisposition::Retry => {
@@ -290,7 +316,7 @@ impl RetryState {
         self.attempt = Some(sentinel_attempt);
         self.pending = false;
         self.stale = false;
-        self.delay = Duration::ZERO;
+        self.reset_pauses();
         self.failed = false;
         self.deadline = Some(now);
         self.out_of_view = true;

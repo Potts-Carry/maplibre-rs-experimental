@@ -19,7 +19,8 @@ impl MapContext {
     }
 
     /// Shortest wait until a failed tile is requested again, or `None` when none waits. Tiles
-    /// that failed for good count too; they are asked for again at the longest pause.
+    /// that failed for good count too. They are asked for again after 30 seconds, and after a
+    /// longer pause each time that they fail once more, up to 5 minutes.
     pub fn next_retry_delay(&self) -> Option<Duration> {
         self.next_retry_delay_at(None)
     }
