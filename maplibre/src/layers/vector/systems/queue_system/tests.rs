@@ -65,11 +65,10 @@ fn target_aware_overscale_guard_rejects_coarse_root_and_allows_clamped_maxzoom()
     assert!(within_shared_overscale(7, 9));
     assert!(within_shared_overscale(8, 9));
     assert!(within_shared_overscale(9, 9));
-    // Target z=13 clamped to source_maxzoom=10 gives effective_target_z=10 -> delta 0 allowed.
-    let eff = 13_u8.min(10);
-    assert!(within_shared_overscale(10, eff));
-    assert!(within_shared_overscale(8, eff));
-    assert!(!within_shared_overscale(0, eff));
+    // Past the source's last zoom 10 a target counts as one of zoom 10.
+    assert!(allows_shared_overscale(10, 13, Some(10)));
+    assert!(allows_shared_overscale(8, 13, Some(10)));
+    assert!(!allows_shared_overscale(0, 13, Some(10)));
     assert!(allows_shared_overscale(10, 14, None));
     assert!(allows_shared_overscale(10, 14, Some(10)));
     assert!(!allows_shared_overscale(8, 14, Some(12)));

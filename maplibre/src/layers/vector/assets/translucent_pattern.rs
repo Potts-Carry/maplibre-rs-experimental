@@ -86,6 +86,15 @@ impl Drop for LayerEntry {
     }
 }
 
+/// What every layer of one update is prepared with.
+struct PatternUpdate<'a> {
+    device: &'a wgpu::Device,
+    queue: &'a UploadQueue,
+    style: &'a Style,
+    zoom: f64,
+    view: TranslucentPatternView,
+}
+
 fn image_fingerprint(name: &str, image: &StyleImage) -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
     name.hash(&mut hasher);
@@ -207,16 +216,14 @@ impl TranslucentPatternResources {
 
     fn ensure_image_texture<'a>(
         &mut self,
-        device: &wgpu::Device,
-        queue: &UploadQueue,
+        update: &PatternUpdate<'a>,
         name: Option<String>,
-        style: &'a Style,
         active_fps: &mut FxHashSet<u64>,
     ) -> (Option<u64>, Option<&'a StyleImage>) {
         let Some(name) = name else {
             return (None, None);
         };
-        let Some(image) = style.images.get(&name).filter(|img| {
+        let Some(image) = update.style.images.get(&name).filter(|img| {
             img.width > 0
                 && img.height > 0
                 && img.data.len() == img.width as usize * img.height as usize * 4
@@ -225,11 +232,11 @@ impl TranslucentPatternResources {
         };
         let fp = image_fingerprint(&name, image);
         active_fps.insert(fp);
-        if !self.textures.contains_key(&fp) {
-            let bytes = if image.sdf {
+        self.textures.entry(fp).or_insert_with(|| {
+            if image.sdf {
                 upload_texture(
-                    device,
-                    queue,
+                    update.device,
+                    update.queue,
                     "translucent_pattern_sdf",
                     image.width,
                     image.height,
@@ -237,36 +244,36 @@ impl TranslucentPatternResources {
                 )
             } else {
                 upload_texture(
-                    device,
-                    queue,
+                    update.device,
+                    update.queue,
                     "translucent_pattern_rgba",
                     image.width,
                     image.height,
                     &premultiplied(&image.data),
                 )
-            };
-            self.textures.insert(fp, bytes);
-        }
+            }
+        });
         (Some(fp), Some(image))
     }
 
     fn sync_layer(
         &mut self,
-        device: &wgpu::Device,
-        queue: &UploadQueue,
-        style: &Style,
-        zoom: f64,
+        update: &PatternUpdate<'_>,
         layer_id: StyleLayerId,
         paint: &FillExtrusionPaint,
-        view: TranslucentPatternView,
         active_fps: &mut FxHashSet<u64>,
     ) {
+        let &PatternUpdate {
+            device,
+            queue,
+            style,
+            zoom,
+            view,
+        } = update;
         let floor_name = resolved_pattern_name(paint.fill_extrusion_floor_pattern.as_ref(), zoom);
         let wall_name = resolved_pattern_name(paint.fill_extrusion_wall_pattern.as_ref(), zoom);
-        let (floor_fp_opt, floor_img) =
-            self.ensure_image_texture(device, queue, floor_name, style, active_fps);
-        let (wall_fp_opt, wall_img) =
-            self.ensure_image_texture(device, queue, wall_name, style, active_fps);
+        let (floor_fp_opt, floor_img) = self.ensure_image_texture(update, floor_name, active_fps);
+        let (wall_fp_opt, wall_img) = self.ensure_image_texture(update, wall_name, active_fps);
         let floor_fp = floor_fp_opt.unwrap_or(0);
         let wall_fp = wall_fp_opt.unwrap_or(0);
         let uniforms =
@@ -339,6 +346,13 @@ impl TranslucentPatternResources {
             ));
         }
 
+        let update = PatternUpdate {
+            device,
+            queue,
+            style,
+            zoom,
+            view,
+        };
         let mut active_ids = Vec::new();
         let mut active_fps = FxHashSet::default();
         for layer in &style.layers {
@@ -350,16 +364,7 @@ impl TranslucentPatternResources {
             }
             let layer_id = layer.layer_id();
             active_ids.push(layer_id);
-            self.sync_layer(
-                device,
-                queue,
-                style,
-                zoom,
-                layer_id,
-                paint,
-                view,
-                &mut active_fps,
-            );
+            self.sync_layer(&update, layer_id, paint, &mut active_fps);
         }
 
         let before = self.entries.len();
