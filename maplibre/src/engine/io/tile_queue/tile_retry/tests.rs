@@ -42,12 +42,12 @@ fn a_refresh_for_some_sources_is_taken_once_and_a_refresh_for_every_source_outra
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["b".into()]);
     assert!(due(&mut world, coords, RequestKind::Vector));
     assert_eq!(
-        take_refresh_sources(&mut world, coords),
+        take_refresh_sources(&mut world, coords, RequestKind::Vector),
         Some(vec!["a".into(), "b".into()]),
         "refreshes for some sources add up"
     );
     assert_eq!(
-        take_refresh_sources(&mut world, coords),
+        take_refresh_sources(&mut world, coords, RequestKind::Vector),
         None,
         "the request that took them leaves none behind"
     );
@@ -55,7 +55,7 @@ fn a_refresh_for_some_sources_is_taken_once_and_a_refresh_for_every_source_outra
     refresh_tiles(&mut world, RequestKind::Vector, &[coords]);
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["b".into()]);
     assert_eq!(
-        take_refresh_sources(&mut world, coords),
+        take_refresh_sources(&mut world, coords, RequestKind::Vector),
         None,
         "a refresh for every source outranks the ones for some, before or after it"
     );
@@ -75,7 +75,7 @@ fn a_retried_attempt_is_for_what_it_was_issued_for_whatever_changed_meanwhile() 
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["a".into()]);
     completed(&mut world, outcome(1));
     assert_eq!(
-        take_refresh_sources(&mut world, coords),
+        take_refresh_sources(&mut world, coords, RequestKind::Vector),
         None,
         "an attempt for every source is retried for every source"
     );
@@ -89,7 +89,7 @@ fn a_retried_attempt_is_for_what_it_was_issued_for_whatever_changed_meanwhile() 
     refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &["b".into()]);
     completed(&mut world, outcome(2));
     assert_eq!(
-        take_refresh_sources(&mut world, coords),
+        take_refresh_sources(&mut world, coords, RequestKind::Vector),
         Some(vec!["a".into(), "b".into()]),
         "an attempt for some sources is retried for them and what changed since"
     );
@@ -136,7 +136,7 @@ fn cancelled_kept_resident_tile_stays_quiet_offscreen_and_is_due_on_reentry() {
         "kept tile must immediately be due for refresh on re-entry"
     );
     assert_eq!(
-        take_refresh_sources(&mut world, coords),
+        take_refresh_sources(&mut world, coords, RequestKind::Vector),
         None,
         "full-tile refresh must supersede any partial source scope"
     );
@@ -248,4 +248,135 @@ fn only_what_can_mend_a_refusal_shortens_its_pause() {
         [30],
         "the data changed while the request was under way"
     );
+}
+
+/// Ends a request for the tile, limited to `only` if given, and starts none.
+fn request(
+    world: &mut World,
+    kind: RequestKind,
+    only: Option<&[String]>,
+    disposition: RequestDisposition,
+) {
+    let coords = WorldTileCoords::default();
+    let attempt = next_attempt(world);
+    started(world, coords, kind, attempt, only);
+    completed(
+        world,
+        TileRequestOutcome {
+            coords,
+            kind,
+            attempt: Some(attempt),
+            disposition,
+        },
+    );
+}
+
+#[test]
+fn new_data_of_one_source_leaves_the_pause_of_what_was_refused_alone() {
+    let (coords, kind) = (WorldTileCoords::default(), RequestKind::Vector);
+    let live = ["live".to_owned()];
+    let mut world = World::default();
+    pass(&mut world, Duration::from_secs(7));
+    request(&mut world, kind, None, RequestDisposition::Failed);
+    for left in [20, 10] {
+        pass(&mut world, Duration::from_secs(10));
+        refresh_tiles_for_sources(&mut world, kind, &[coords], &live);
+        assert!(due(&mut world, coords, kind));
+        assert_eq!(
+            take_refresh_sources(&mut world, coords, kind),
+            Some(live.to_vec()),
+            "the new data alone is asked for"
+        );
+        request(&mut world, kind, Some(&live), RequestDisposition::Complete);
+        assert!(!due(&mut world, coords, kind));
+        assert_eq!(next_retry_delay(&world), Some(Duration::from_secs(left)));
+        assert!(!awaits_retry(&world), "nothing waits for what was refused");
+    }
+    pass(&mut world, Duration::from_secs(10));
+    refresh_tiles_for_sources(&mut world, kind, &[coords], &live);
+    assert!(due(&mut world, coords, kind));
+    assert_eq!(
+        take_refresh_sources(&mut world, coords, kind),
+        None,
+        "once the pause has run out, new data does not narrow the request"
+    );
+    request(&mut world, kind, None, RequestDisposition::Failed);
+    assert_eq!(
+        next_retry_delay(&world),
+        Some(Duration::from_secs(60)),
+        "the new data in between mended nothing"
+    );
+}
+
+#[test]
+fn new_data_of_the_source_that_was_refused_ends_its_pause() {
+    let (coords, kind) = (WorldTileCoords::default(), RequestKind::Raster);
+    let live = ["live".to_owned()];
+    let mut world = World::default();
+    pass(&mut world, Duration::from_secs(7));
+    request(&mut world, kind, None, RequestDisposition::Complete);
+    request(&mut world, kind, Some(&live), RequestDisposition::Failed);
+    assert_eq!(next_retry_delay(&world), Some(FAILED_PAUSE));
+    refresh_tiles_for_sources(&mut world, kind, &[coords], &live);
+    assert!(due(&mut world, coords, kind));
+    request(&mut world, kind, Some(&live), RequestDisposition::Complete);
+    assert_eq!(next_retry_delay(&world), None, "the new data came");
+}
+
+#[test]
+fn a_change_of_the_whole_tile_mends_a_refusal_while_other_data_is_under_way() {
+    let (coords, kind) = (WorldTileCoords::default(), RequestKind::Raster);
+    let live = ["live".to_owned()];
+    for ending in [RequestDisposition::Complete, RequestDisposition::Retry] {
+        let mut world = World::default();
+        pass(&mut world, Duration::from_secs(7));
+        assert_eq!(pauses_after_refusals(&mut world, 1), [30]);
+        request(&mut world, kind, None, RequestDisposition::Failed);
+        let attempt = next_attempt(&mut world);
+        started(&mut world, coords, kind, attempt, Some(&live));
+        refresh_tiles(&mut world, kind, &[coords]);
+        completed(
+            &mut world,
+            TileRequestOutcome {
+                coords,
+                kind,
+                attempt: Some(attempt),
+                disposition: ending,
+            },
+        );
+        pass(&mut world, Duration::from_secs(1));
+        assert!(due(&mut world, coords, kind));
+        assert_eq!(
+            pauses_after_refusals(&mut world, 1),
+            [30],
+            "the live data's request ended with {ending:?}"
+        );
+    }
+}
+
+#[test]
+fn a_failure_of_one_request_family_does_not_widen_the_requests_of_another() {
+    let coords = WorldTileCoords::default();
+    let live = ["live".to_owned()];
+    for disposition in [RequestDisposition::Failed, RequestDisposition::Retry] {
+        for other in [RequestKind::Raster, RequestKind::Dem] {
+            let mut world = World::default();
+            pass(&mut world, Duration::from_secs(7));
+            request(
+                &mut world,
+                RequestKind::Vector,
+                None,
+                RequestDisposition::Complete,
+            );
+            request(&mut world, other, None, disposition);
+            pass(&mut world, FAILED_PAUSE);
+            assert!(due(&mut world, coords, other));
+            refresh_tiles_for_sources(&mut world, RequestKind::Vector, &[coords], &live);
+            assert_eq!(
+                take_refresh_sources(&mut world, coords, RequestKind::Vector),
+                Some(live.to_vec()),
+                "{other:?} ended with {disposition:?}"
+            );
+        }
+    }
 }

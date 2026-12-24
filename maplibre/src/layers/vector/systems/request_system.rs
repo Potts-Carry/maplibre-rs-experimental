@@ -345,7 +345,11 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 issued_any = true;
 
                 let only_sources = if evicted_gpu {
-                    drop(tile_retry::take_refresh_sources(world, coords));
+                    drop(tile_retry::take_refresh_sources(
+                        world,
+                        coords,
+                        RequestKind::Vector,
+                    ));
                     None
                 } else {
                     refresh_only(world, style, coords, laid_out_for)
@@ -432,7 +436,7 @@ fn refresh_only(
     coords: crate::coords::WorldTileCoords,
     (overscaled_zoom, pixel_ratio): (Option<u8>, f32),
 ) -> Option<Vec<String>> {
-    let sources = tile_retry::take_refresh_sources(world, coords)?;
+    let sources = tile_retry::take_refresh_sources(world, coords, RequestKind::Vector)?;
     let tile = world.tiles.query::<&VectorLayerBucketComponent>(coords)?;
     let complete = tile.done
         && !tile.failed

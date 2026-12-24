@@ -34,7 +34,7 @@ pub(crate) fn rejected(
         .resources
         .get_or_init_mut::<RetryIndex>()
         .finish_pending(kind, coords, true);
-    mark_refresh_sources(world, coords, issued_for);
+    mark_refresh_sources(world, coords, kind, issued_for);
 }
 
 /// Whether the tile waits out a backoff before its next request, with none in flight.

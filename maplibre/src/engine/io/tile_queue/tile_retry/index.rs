@@ -30,7 +30,7 @@ struct WantedRequests([Option<FxHashSet<WorldTileCoords>>; 3]);
 #[derive(Default)]
 struct CancelledAttempts(Vec<u64>);
 
-fn slot<T>(arr: &[T; 3], kind: RequestKind) -> &T {
+pub(super) fn slot<T>(arr: &[T; 3], kind: RequestKind) -> &T {
     let [raster, dem, vector] = arr;
     match kind {
         RequestKind::Raster => raster,
@@ -39,7 +39,7 @@ fn slot<T>(arr: &[T; 3], kind: RequestKind) -> &T {
     }
 }
 
-fn slot_mut<T>(arr: &mut [T; 3], kind: RequestKind) -> &mut T {
+pub(super) fn slot_mut<T>(arr: &mut [T; 3], kind: RequestKind) -> &mut T {
     let [raster, dem, vector] = arr;
     match kind {
         RequestKind::Raster => raster,
