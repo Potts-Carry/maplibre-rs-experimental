@@ -294,14 +294,16 @@ fn tile_has_raster_data(tiles: &Tiles, source: &RasterSourceId, coords: WorldTil
             .is_some_and(|c| c.contains(source))
 }
 
+#[cfg(feature = "raster")]
 fn tile_raster_missing(tiles: &Tiles, source: &RasterSourceId, coords: WorldTileCoords) -> bool {
-    #[cfg(feature = "raster")]
-    let missing = tiles
+    tiles
         .query::<&crate::raster::RasterLayersDataComponent>(coords)
-        .is_some_and(|c| c.source_is_missing(source));
-    #[cfg(not(feature = "raster"))]
-    let missing = false;
-    missing
+        .is_some_and(|c| c.source_is_missing(source))
+}
+
+#[cfg(not(feature = "raster"))]
+fn tile_raster_missing(_: &Tiles, _: &RasterSourceId, _: WorldTileCoords) -> bool {
+    false
 }
 
 fn tile_raster_settled(tiles: &Tiles, source: &RasterSourceId, coords: WorldTileCoords) -> bool {
@@ -407,7 +409,12 @@ fn retain_dem_fallback_ancestors(
                     break;
                 }
             }
-            Some(crate::terrain::DemTileComponent::Pending) => {
+            // Missing too: the request pass walks up through these answers to the heights that
+            // stand in, and asks again for one that was dropped.
+            Some(
+                crate::terrain::DemTileComponent::Pending
+                | crate::terrain::DemTileComponent::Missing,
+            ) => {
                 in_use.insert(parent);
                 if !visited.insert(parent) {
                     break;
