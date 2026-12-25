@@ -307,6 +307,7 @@ pub(crate) fn record_finished_frame(
     finished.stages = stages;
     finished.draws = draws;
     signals.last = finished;
+    signals.undrawn_camera = None;
     let animating = std::mem::take(&mut signals.animating);
     let deferring_uploads = std::mem::take(&mut signals.deferring_uploads);
     if eye == 0 {

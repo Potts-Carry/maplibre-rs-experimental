@@ -167,6 +167,9 @@ pub struct FrameSignals {
     pub(crate) host_frame: u64,
     /// The camera each eye drew last, by eye index; a map without eyes is eye 0.
     pub(crate) cameras: Vec<[f64; 24]>,
+    /// The map's own camera at the end of a frame of several views, which drew the cameras of
+    /// the views and not this one. Absent after a frame that drew the map's own view.
+    pub(crate) undrawn_camera: Option<[f64; 24]>,
     /// Counts the frames whose first eye drew a camera other than the frame before.
     pub(crate) camera_revision: u64,
 }
