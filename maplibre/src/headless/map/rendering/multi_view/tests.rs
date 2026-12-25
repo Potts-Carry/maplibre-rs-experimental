@@ -26,7 +26,7 @@ use crate::{
         host_gpu::HostGpu,
         memory_budget::MemoryBudget,
         settings::{BufferPoolSizes, Msaa, RendererSettings},
-        view_state::{ExternalAnchor, ExternalView},
+        view_state::{ExternalAnchor, ExternalView, SymbolUp},
     },
     style::Style,
     terrain::{transferables::DefaultDemTransferables, DemTileComponent},
@@ -111,6 +111,7 @@ fn external_view_at(lat: f64, lon: f64, alt_m: f64, pitch_deg: f64, aspect: f64)
         },
         view: Matrix4::from(pitch * base_from_local),
         frustum: EyeFrustum::symmetric(Rad(0.8), aspect, 1.0, 250_000.0),
+        symbol_up: SymbolUp::Ground,
     }
 }
 

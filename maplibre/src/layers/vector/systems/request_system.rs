@@ -76,6 +76,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
         }: &mut MapContext,
     ) -> SystemResult {
         tile_retry::stop_cancelled(world, self.kernel.apc());
+        crate::vector::DeepestVectorZoom::follow(world, style);
         crate::io::tile_backpressure::set_vector_deferred(world, false);
         let vectors_disabled = renderer.settings.buffer_pools.is_empty();
         let symbols_disabled = renderer.settings.symbol_pools.is_empty();
@@ -274,7 +275,11 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 .chain(coarse_fallbacks)
                 .chain(view_tiles.iter().copied().filter(|_| needs_view_tiles))
                 .chain(prefetch.iter().copied().filter(|_| !motion.rapid_tilt))
-                .chain(lookahead_fallbacks.into_iter().filter(|_| !motion.rapid_tilt))
+                .chain(
+                    lookahead_fallbacks
+                        .into_iter()
+                        .filter(|_| !motion.rapid_tilt),
+                )
             {
                 // Past the deepest source zoom the ancestor tile is fetched once and the view
                 // pattern scales it into every descendant in view; a source that ends sooner

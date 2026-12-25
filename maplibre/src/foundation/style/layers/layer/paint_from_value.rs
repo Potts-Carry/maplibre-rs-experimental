@@ -1,9 +1,8 @@
 //! Direct `&serde_json::Map` deserializers for [`LayerPaint`] avoiding `#[serde(derive)]` bloat.
 
 mod fill_extrusion;
-use fill_extrusion::parse_fill_extrusion;
-
 use csscolorparser::Color;
+use fill_extrusion::parse_fill_extrusion;
 use serde::de;
 use serde_json::{Map, Value};
 

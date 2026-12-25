@@ -213,9 +213,11 @@ pub(crate) fn place_glyphs(
 }
 
 /// Whether text that reads along the line would end up upside down: its first glyph lies to
-/// the right of its last on the screen, as GL JS decides for horizontal text.
-pub(crate) fn reads_backwards(first: [f64; 2], last: [f64; 2]) -> bool {
-    first[0] > last[0]
+/// the right of its last on the screen, as GL JS decides for horizontal text. What right is
+/// turns with the view's upright symbols, by `turn` clockwise on the screen.
+pub(crate) fn reads_backwards(first: [f64; 2], last: [f64; 2], turn: f64) -> bool {
+    let (sin, cos) = turn.sin_cos();
+    (last[0] - first[0]) * cos + (last[1] - first[1]) * sin < 0.0
 }
 
 #[path = "line_glyphs/screen.rs"]

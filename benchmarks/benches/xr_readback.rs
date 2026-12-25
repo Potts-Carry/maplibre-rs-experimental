@@ -27,7 +27,7 @@ use maplibre::{
     map::TerrainPlugin,
     render::{
         camera::EyeFrustum,
-        view_state::ExternalAnchor,
+        view_state::{ExternalAnchor, SymbolUp},
         xr::{EyeTarget, ScenePlacement, XrEye, XrFrame},
     },
     style::Style,
@@ -120,6 +120,7 @@ fn frame(frame: u64, width: u32, height: u32, color: &wgpu::Texture) -> XrFrame 
                 altitude_meters: 0.0,
             },
             world_from_scene: Matrix4::identity(),
+            symbol_up: SymbolUp::Ground,
         },
         eyes: vec![XrEye {
             world_from_eye: Matrix4::from_translation(Vector3::new(0.0, 0.0, 180.0))

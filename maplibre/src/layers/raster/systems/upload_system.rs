@@ -134,7 +134,7 @@ pub fn upload_system(
         last_deferred: deferred,
     });
     if deferred {
-        crate::render::frame_signals::keep_animating(world);
+        crate::render::frame_signals::defer_uploads(world);
     }
 
     Ok(())

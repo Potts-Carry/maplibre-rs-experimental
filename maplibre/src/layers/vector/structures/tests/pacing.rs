@@ -8,9 +8,8 @@ use crate::{
     tcs::world::World,
     vector::{
         content::{purge_vector_layers, LayerReplacements},
-        tessellation::pack_extrusion_code,
-        AvailableVectorLayerBucket, OverAlignedVertexBuffer, VectorLayerBucket,
-        VectorLayerBucketComponent,
+        tessellation::{pack_extrusion_code, OverAlignedVertexBuffer},
+        AvailableVectorLayerBucket, VectorLayerBucket, VectorLayerBucketComponent,
     },
 };
 

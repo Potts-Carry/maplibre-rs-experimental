@@ -245,7 +245,7 @@ fn a_host_s_eye_is_left_alone() {
         projection::ProjectionType,
         render::{
             camera::EyeFrustum,
-            view_state::{ExternalAnchor, ExternalView},
+            view_state::{ExternalAnchor, ExternalView, SymbolUp},
         },
     };
     let world = world(Ground::around(SCENE, |_| 1500.0));
@@ -262,6 +262,7 @@ fn a_host_s_eye_is_left_alone() {
                 .invert()
                 .expect("eye"),
                 frustum: EyeFrustum::symmetric(Rad(1.2), 2330.0 / 1800.0, 0.1, 1.0e8),
+                symbol_up: SymbolUp::Ground,
             },
             &ProjectionType::VerticalPerspective,
         )

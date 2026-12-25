@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use cgmath::{Deg, Matrix4, Rad};
 
-use super::{apply_frame_input, FrameInput, FrameInputError, ViewSource};
+use super::{apply_frame_input, FrameInput, FrameInputError};
 use crate::{
     coords::{LatLon, WorldCoords, Zoom},
     projection::ProjectionType,
@@ -67,7 +67,7 @@ fn an_external_frame_drives_the_view_state_and_a_map_view_frame_releases_it() {
     let mut driven = view_state(3.0, LatLon::new(0.0, 0.0));
     let external = FrameInput {
         timestamp: Duration::from_millis(16),
-        view: ViewSource::External(original.external_view()),
+        view: Some(original.external_view()),
         ..FrameInput::default()
     };
 
@@ -93,7 +93,7 @@ fn a_rejected_external_view_leaves_the_view_state_alone() {
     let direct = view_state.view_projection().0;
     let broken = FrameInput {
         timestamp: Duration::ZERO,
-        view: ViewSource::External(ExternalView {
+        view: Some(ExternalView {
             view: Matrix4::from_scale(0.0),
             ..view_state.external_view()
         }),

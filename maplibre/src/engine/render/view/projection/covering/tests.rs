@@ -36,7 +36,7 @@ fn moving_eye_requests_start_with_all_visible_tiles() {
         coords::{LatLon, WorldCoords, Zoom},
         render::{
             camera::EyeFrustum,
-            view_state::{ExternalAnchor, ExternalView},
+            view_state::{ExternalAnchor, ExternalView, SymbolUp},
         },
         window::PhysicalSize,
     };
@@ -66,13 +66,12 @@ fn moving_eye_requests_start_with_all_visible_tiles() {
                     .invert()
                     .expect("eye"),
                     frustum: EyeFrustum::symmetric(Rad(1.4), 16.0 / 9.0, 0.05, 1.0e8),
+                    symbol_up: SymbolUp::Ground,
                 },
                 &ProjectionType::Mercator,
             )
             .expect("pose");
-            if destination.is_none() {
-                destination = Some(view.clone());
-            }
+            destination.get_or_insert_with(|| view.clone());
         }
         assert!(!view.eye_settled());
         view.set_request_overscan(1.5);

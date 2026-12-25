@@ -275,7 +275,7 @@ fn count_channel_dominant_pixels(
     }
     (
         count,
-        (count > 0).then(|| (sx / count as f64, sy / count as f64)),
+        (count > 0).then_some((sx / count as f64, sy / count as f64)),
     )
 }
 

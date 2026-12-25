@@ -26,6 +26,7 @@ fn terrain_arrivals_do_not_move_a_stationary_eyes_lod_center() {
         .invert()
         .expect("eye"),
         frustum: EyeFrustum::symmetric(Rad(1.4), 1.0, 0.05, 1.0e8),
+        symbol_up: SymbolUp::Ground,
     };
     view.set_external_view(external, &ProjectionType::Mercator)
         .expect("pose");
@@ -64,6 +65,7 @@ fn immersive_gaze_crossing_the_horizon_does_not_switch_projection() {
                 .invert()
                 .expect("eye"),
                 frustum: EyeFrustum::symmetric(Rad(1.4), 1888.0 / 1792.0, 0.05, 1.0e8),
+                symbol_up: SymbolUp::Ground,
             };
             view.set_external_view(external, &ProjectionType::Globe)
                 .expect("pose");
@@ -103,6 +105,7 @@ fn head_rotation_preserves_cartographic_scale_but_translation_changes_it() {
             .invert()
             .expect("eye"),
             frustum: EyeFrustum::symmetric(Rad(1.4), 1.0, 0.05, 1e8),
+            symbol_up: SymbolUp::Ground,
         };
         view.set_external_view(external(0.0, 2000.0), &projection)
             .expect("eye");

@@ -43,8 +43,9 @@ pub struct ShaderProjectionData {
     pub center_clip_w: f32,
     /// Radius of the body in metres, which scales elevations onto the unit sphere.
     pub radius_meters: f32,
-    /// Whether viewport symbols use a world-up basis for a tracked external eye.
-    pub external_view: f32,
+    /// Clockwise turn on the screen, in radians, of the symbols that stand up to the viewer:
+    /// zero for the map's own camera; for an external eye, they turn with the ground it sees.
+    pub symbol_turn: f32,
     /// x: the globe's angle per pixel relative to a world of 512 pixels at the zoom, which the
     /// extent of a circle lying on the globe follows; y: 1 when the globe centre references
     /// below are set; z: 1 when symbol sizes are independent of target depth; w is padding.
@@ -68,7 +69,7 @@ impl ShaderProjectionData {
             transition: data.projection_transition,
             center_clip_w: 1.0,
             radius_meters: Body::EARTH.radius_meters as f32,
-            external_view: 0.0,
+            symbol_turn: 0.0,
             globe_circle: [1.0, 0.0, 0.0, 0.0],
             globe_center: [0.0; 4],
             globe_center_clip: [0.0; 4],
@@ -85,7 +86,7 @@ impl Default for ShaderProjectionData {
             transition: 0.0,
             center_clip_w: 1.0,
             radius_meters: Body::EARTH.radius_meters as f32,
-            external_view: 0.0,
+            symbol_turn: 0.0,
             globe_circle: [1.0, 0.0, 0.0, 0.0],
             globe_center: [0.0; 4],
             globe_center_clip: [0.0; 4],
@@ -99,16 +100,9 @@ pub(crate) fn fixed_symbol_scale(view: &ViewState) -> bool {
     view.has_external_view() || view.navigation_mode() == NavigationMode::FreeGlobe
 }
 
-/// Only horizon-facing external views align viewport symbols to Earth's radial outward normal;
-/// near-nadir tabletop/SSI views keep screen-aligned upright text to avoid radial singularities.
-#[inline]
-pub(crate) fn use_world_up_symbols(view_state: &ViewState) -> bool {
-    view_state.has_external_view() && view_state.camera().get_pitch().0.to_degrees() >= 55.0
-}
-
 pub(crate) fn flat_shader_projection(view_state: &ViewState) -> ShaderProjectionData {
     ShaderProjectionData {
-        external_view: f32::from(use_world_up_symbols(view_state)),
+        symbol_turn: view_state.symbol_turn() as f32,
         center_clip_w: view_state.camera_to_center_distance() as f32,
         globe_circle: [1.0, 0.0, f32::from(fixed_symbol_scale(view_state)), 0.0],
         radius_meters: view_state.body().radius_meters as f32,
@@ -179,7 +173,7 @@ pub(crate) fn globe_shader_projection(
     let globe_center_w = globe_center_clip.w as f32;
     let data = globe_projection_data(transition, globe)?;
     let shader = ShaderProjectionData {
-        external_view: f32::from(use_world_up_symbols(view_state)),
+        symbol_turn: view_state.symbol_turn() as f32,
         center_clip_w: blend_center_clip_w(mercator_center_w, globe_center_w, transition),
         radius_meters,
         globe_circle: [
@@ -293,65 +287,4 @@ fn globe_center_references(globe: &GlobeCameraState) -> Option<[[f32; 4]; 3]> {
         project_reference_clip(matrix, surface, 1.0)?,
         project_reference_clip(matrix, surface, 0.0)?,
     ])
-}
-
-#[cfg(test)]
-mod tests {
-    use cgmath::{Deg, Matrix4};
-
-    use super::use_world_up_symbols;
-    use crate::{
-        coords::{LatLon, WorldCoords, Zoom},
-        projection::ProjectionType,
-        render::{
-            camera::EyeFrustum,
-            view_state::{ExternalAnchor, ExternalView, ViewState},
-        },
-        window::PhysicalSize,
-    };
-
-    fn external_view_at_pitch(pitch_deg: f64) -> ViewState {
-        let mut view = ViewState::new(
-            PhysicalSize::new(512, 512).expect("size"),
-            WorldCoords::from_lat_lon(LatLon::new(40.7, -74.0), Zoom::new(10.0)),
-            Zoom::new(10.0),
-            Deg(0.0),
-            Deg(pitch_deg),
-        );
-        let pitch_rad = pitch_deg.to_radians();
-        let eye_from_local = Matrix4::from_angle_x(cgmath::Rad(-pitch_rad))
-            * Matrix4::from_translation(cgmath::Vector3::new(0.0, 0.0, -5000.0));
-        let ext = ExternalView {
-            anchor: ExternalAnchor {
-                position: LatLon::new(40.7, -74.0),
-                altitude_meters: 0.0,
-            },
-            view: eye_from_local,
-            frustum: EyeFrustum {
-                left: 0.5,
-                right: 0.5,
-                top: 0.5,
-                bottom: 0.5,
-                near: 0.1,
-                far: 100_000.0,
-            },
-        };
-        let _ = view.set_external_view(ext, &ProjectionType::VerticalPerspective);
-        view
-    }
-
-    #[test]
-    fn world_up_symbols_disabled_for_near_nadir_external_views() {
-        let mut nadir = external_view_at_pitch(0.0);
-        nadir.camera_mut().set_pitch(Deg(0.0));
-        assert!(!use_world_up_symbols(&nadir));
-
-        let mut tilted = external_view_at_pitch(0.0);
-        tilted.camera_mut().set_pitch(Deg(45.0));
-        assert!(!use_world_up_symbols(&tilted));
-
-        let mut horizon = external_view_at_pitch(0.0);
-        horizon.camera_mut().set_pitch(Deg(80.0));
-        assert!(use_world_up_symbols(&horizon));
-    }
 }

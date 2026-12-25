@@ -76,8 +76,18 @@ fn a_label_longer_than_the_line_fits_nowhere() {
 
 #[test]
 fn text_reads_backwards_when_it_runs_right_to_left_on_screen() {
-    assert!(reads_backwards([300.0, 10.0], [100.0, 12.0]));
-    assert!(!reads_backwards([100.0, 10.0], [300.0, 12.0]));
+    assert!(reads_backwards([300.0, 10.0], [100.0, 12.0], 0.0));
+    assert!(!reads_backwards([100.0, 10.0], [300.0, 12.0], 0.0));
+}
+
+#[test]
+fn text_reads_the_way_the_views_symbols_stand() {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    // Upside down, right is left; turned a quarter clockwise, it is down.
+    assert!(!reads_backwards([300.0, 10.0], [100.0, 12.0], PI));
+    assert!(reads_backwards([100.0, 10.0], [300.0, 12.0], PI));
+    assert!(!reads_backwards([10.0, 100.0], [12.0, 300.0], FRAC_PI_2));
+    assert!(reads_backwards([10.0, 300.0], [12.0, 100.0], FRAC_PI_2));
 }
 
 #[test]

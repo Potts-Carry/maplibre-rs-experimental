@@ -4,6 +4,10 @@
 
 use std::{marker::PhantomData, ops::Deref, rc::Rc};
 
+pub use buckets::{
+    AvailableVectorLayerBucket, MissingVectorLayerBucket, VectorLayerBucket,
+    VectorLayerBucketComponent,
+};
 pub use process_vector::*;
 pub use transferables::{
     DefaultVectorTransferables, LayerIndexed, LayerMissing, LayerTessellated,
@@ -24,18 +28,20 @@ use crate::{
         ShaderVertex,
     },
     schedule::{system::SystemContainer, RenderStageLabel, Schedule},
-    tcs::{tiles::TileComponent, world::World},
+    tcs::world::World,
     vector::{
         systems::{
             populate_world_system::PopulateWorldSystem, queue_system::queue_system,
             request_system::RequestSystem, resource_system::resource_system,
         },
-        tessellation::{IndexDataType, OverAlignedVertexBuffer},
+        tessellation::IndexDataType,
     },
 };
 
 mod assets;
+mod availability;
 pub(crate) use assets::{content, extrusion_elevation, line_dash, pattern, translucent_pattern};
+pub(crate) use availability::{DeepestVectorZoom, VectorTilesDone};
 pub mod feature_paint;
 pub use resource::{
     AllocationError, BackingBufferType, BufferPool, IndexEntry, LayerGeometryUpload, RingIndex,
@@ -48,6 +54,7 @@ pub use crate::io::vector_tile::rescale::{
     self, into_descendant as rescale_into_descendant, slice_descendant,
 };
 pub(crate) use crate::render::resource::buffer_pool as resource;
+mod buckets;
 mod process_vector;
 pub(crate) mod structures;
 mod systems;
@@ -227,53 +234,6 @@ impl<T: VectorTransferables> Default for VectorPlugin<T> {
     }
 }
 
-/// A vector tile counts as available once the worker has finished it; the frame's own tiles
-/// and their stand-ins are chosen from these, and uploaded from there.
-#[derive(Default)]
-pub(crate) struct VectorTilesDone;
-
-impl HasTile for VectorTilesDone {
-    fn has_tile(&self, coords: WorldTileCoords, world: &World) -> bool {
-        world
-            .tiles
-            .query::<&VectorLayerBucketComponent>(coords)
-            .is_some_and(|buckets| buckets.done && !buckets.failed)
-            && !content::has_evicted_cpu_released_vector_layers(coords, world)
-            && !crate::mesh::has_evicted_released_mesh_layers(coords, world)
-    }
-
-    fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
-        world
-            .tiles
-            .query::<&VectorLayerBucketComponent>(coords)
-            .is_some_and(|buckets| !buckets.done)
-    }
-
-    fn nearest_ancestor_candidate(
-        &self,
-        coords: WorldTileCoords,
-        world: &World,
-    ) -> Option<WorldTileCoords> {
-        world
-            .tiles
-            .pyramid_of::<VectorLayerBucketComponent>()
-            .nearest_ancestor(coords)
-            .map(|(ancestor, _)| ancestor)
-    }
-
-    fn has_descendant_candidates(
-        &self,
-        coords: WorldTileCoords,
-        max_depth: usize,
-        world: &World,
-    ) -> bool {
-        world
-            .tiles
-            .pyramid_of::<VectorLayerBucketComponent>()
-            .has_descendants(coords, max_depth)
-    }
-}
-
 /// Whether a tile's geometry has reached the buffer pool, which the upload system fills in
 /// one pass per tile, or the tile has nothing to upload: no vector data at all, or none with
 /// geometry. A drape drawn from a finished tile before its upload would miss every layer.
@@ -436,59 +396,6 @@ impl<E: Environment, T: VectorTransferables> Plugin<E> for VectorPlugin<T> {
         Ok(())
     }
 }
-
-/// Tessellated geometry and paint for one style layer of a source tile, before GPU upload.
-pub struct AvailableVectorLayerBucket {
-    /// Tile-grid coordinates owning the geometry.
-    pub coords: WorldTileCoords,
-    /// Layer name inside the vector source tile, distinct from the style layer ID.
-    pub source_layer: String,
-    /// Style layer whose filter and paint produced this bucket.
-    pub style_layer_id: String,
-    /// Tile-space geometry with an unpadded draw-index count.
-    pub buffer: OverAlignedVertexBuffer<ShaderVertex, IndexDataType>,
-    /// Number of vertices contributed by each feature, in tessellation order.
-    pub feature_indices: Vec<u32>,
-    /// Encoded-sRGB colors with straight alpha, indexed in the same feature order.
-    /// Missing entries use the layer's fallback color during upload.
-    pub feature_colors: Vec<[f32; 4]>,
-    /// The sort key of each feature, in the same order; empty without a sort key.
-    pub feature_sort_keys: Vec<f32>,
-}
-
-/// Records a source layer without usable tessellated geometry at the requested tile.
-pub struct MissingVectorLayerBucket {
-    /// Tile-grid coordinates of the unavailable layer.
-    pub coords: WorldTileCoords,
-    /// Requested layer name inside the vector source.
-    pub source_layer: String,
-}
-
-/// One worker result; an available bucket may still have empty geometry.
-#[cfg_attr(target_pointer_width = "64", expect(clippy::large_enum_variant, reason = "AvailableLayer is the dominant hot-path variant; boxing adds a heap allocation per vector layer bucket"))]
-pub enum VectorLayerBucket {
-    /// Tessellation and paint data awaiting upload.
-    AvailableLayer(AvailableVectorLayerBucket),
-    /// No usable geometry was returned for the source layer.
-    Missing(MissingVectorLayerBucket),
-}
-
-/// Accumulated tile buckets and completion state used to select loading fallbacks.
-#[derive(Default)]
-pub struct VectorLayerBucketComponent {
-    /// Base processing has finished; symbol work may still hold the loading slot.
-    pub done: bool,
-    /// Source data was unavailable, so this tile must not replace a usable ancestor.
-    pub failed: bool,
-    /// Worker results, which may arrive before `done` marks base processing complete.
-    pub layers: Vec<VectorLayerBucket>,
-    /// The zoom the tile was last requested to be magnified to, zero when it was not.
-    pub overscaled_zoom: u8,
-    /// Cached `(style.revision(), pool.eviction_generation())` when all layers uploaded cleanly.
-    pub uploaded_stamp: Option<(u64, u64)>,
-}
-
-impl TileComponent for VectorLayerBucketComponent {}
 
 pub(crate) use crate::tcs::tile_epochs::{
     bump_vector_arrival_epoch as bump_arrival_epoch,

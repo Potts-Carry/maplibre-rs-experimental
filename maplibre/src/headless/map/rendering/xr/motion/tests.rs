@@ -4,7 +4,10 @@ use cgmath::{Deg, Rad};
 use super::*;
 use crate::{
     coords::{LatLon, WorldCoords, Zoom},
-    render::{camera::EyeFrustum, view_state::ExternalAnchor},
+    render::{
+        camera::EyeFrustum,
+        view_state::{ExternalAnchor, SymbolUp},
+    },
     window::PhysicalSize,
 };
 
@@ -19,6 +22,7 @@ fn view(x: f64, turn: f64) -> ExternalView {
         .invert()
         .expect("pose"),
         frustum: EyeFrustum::symmetric(Rad(1.2), 1.0, 0.05, 1e8),
+        symbol_up: SymbolUp::Ground,
     }
 }
 fn base() -> ViewState {

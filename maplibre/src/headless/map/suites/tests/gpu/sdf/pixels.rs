@@ -95,6 +95,15 @@ fn layers_with_atlas(
     style: &Style,
     atlas: Arc<crate::sdf::assets::SymbolAtlas>,
 ) -> crate::headless::map::ProcessedLayers {
+    layers_at(style, atlas, &[[2048.0, 2048.0]])
+}
+
+/// The fixture with its symbol at each of `places`, in tile units.
+fn layers_at(
+    style: &Style,
+    atlas: Arc<crate::sdf::assets::SymbolAtlas>,
+    places: &[[f64; 2]],
+) -> crate::headless::map::ProcessedLayers {
     let coords = WorldTileCoords {
         x: 2048,
         y: 2048,
@@ -122,10 +131,12 @@ fn layers_with_atlas(
     };
     let mut layout = TextTessellator::default();
     layout.configure(paint.clone(), atlas.clone());
-    layout.point_begin(0).expect("point begin");
-    layout.xy(2048.0, 2048.0, 0).expect("position");
-    layout.point_end(0).expect("point end");
-    layout.feature_end(0).expect("feature");
+    for [x, y] in places {
+        layout.point_begin(0).expect("point begin");
+        layout.xy(*x, *y, 0).expect("position");
+        layout.point_end(0).expect("point end");
+        layout.feature_end(0).expect("feature");
+    }
     layout.finish();
     assert!(
         !layout.quad_buffer.indices.is_empty(),
@@ -342,9 +353,13 @@ mod loaded_assets;
 
 mod navigation;
 
+mod near_map;
+
 mod queries;
 
 mod query_visibility;
+
+mod rolled_eye;
 
 mod stability;
 

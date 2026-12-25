@@ -14,11 +14,10 @@ use crate::{
     render::{
         camera::EyeFrustum,
         eventually::{Eventually, Eventually::Initialized},
-        frame_input::ViewSource,
         settings::{
             BufferPoolSizes, Msaa, ProceduralReliefStyle, RendererSettings, TerrainDrapeMode,
         },
-        view_state::{ExternalAnchor, ExternalView},
+        view_state::{ExternalAnchor, ExternalView, SymbolUp},
     },
     sdf::SymbolBufferPool,
     style::Style,
@@ -84,6 +83,7 @@ fn svs_external_view(lat: f64, lon: f64, alt_m: f64, pitch_deg: f64, aspect: f64
         },
         view: Matrix4::from(pitch * base_from_local),
         frustum: EyeFrustum::symmetric(Rad(0.75), aspect, 1.0, 220_000.0),
+        symbol_up: SymbolUp::Ground,
     }
 }
 
@@ -149,7 +149,7 @@ fn procedural_relief_svs_renders_with_zero_drape_allocations_and_taws_bands() {
         map.load_dem_tiles(dem_tiles)
             .expect("load synthetic ridge DEM");
         map.frame_input_mut().view =
-            ViewSource::External(svs_external_view(46.88, 8.0, 3_100.0, -18.0, 960.0 / 540.0));
+            Some(svs_external_view(46.88, 8.0, 3_100.0, -18.0, 960.0 / 540.0));
         map.run_frame().expect("first SVS frame");
         map.run_frame().expect("settled SVS frame");
 
@@ -288,8 +288,7 @@ fn resident_terrain_patch_exports_stitched_129x129_grid_and_drape_handle() {
             }
         }
         map.load_dem_tiles(dem_tiles).expect("load DEM");
-        map.frame_input_mut().view =
-            ViewSource::External(svs_external_view(47.0, 8.0, 4_500.0, -35.0, 1.0));
+        map.frame_input_mut().view = Some(svs_external_view(47.0, 8.0, 4_500.0, -35.0, 1.0));
         map.run_frame().expect("procedural frame");
 
         let drawn_coords: Vec<WorldTileCoords> = {

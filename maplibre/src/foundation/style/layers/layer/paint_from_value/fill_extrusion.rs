@@ -2,10 +2,8 @@
 
 use serde_json::{Map, Value};
 
-use super::super::{
-    paint::FillExtrusionPaint, symbol_serde::KnownPaintKeys, LayerPaint, StyleProperty,
-};
 use super::{
+    super::{paint::FillExtrusionPaint, symbol_serde::KnownPaintKeys, LayerPaint, StyleProperty},
     parse_opt_color, parse_opt_f32, parse_opt_string_prop, parse_opt_translation,
     parse_translate_anchor, push_extras,
 };

@@ -7,7 +7,7 @@ use crate::{
     projection::ProjectionType,
     render::{
         camera::EyeFrustum,
-        view_state::{ExternalAnchor, ExternalView},
+        view_state::{ExternalAnchor, ExternalView, SymbolUp},
     },
     window::PhysicalSize,
 };
@@ -36,6 +36,7 @@ fn sky_side_is_continuous_when_gaze_and_ground_center_cross_the_horizon() {
                 .invert()
                 .expect("eye"),
                 frustum: EyeFrustum::symmetric(Rad(1.4), 1888.0 / 1792.0, 0.05, 1.0e8),
+                symbol_up: SymbolUp::Ground,
             };
             view.set_external_view(external, &ProjectionType::Mercator)
                 .expect("pose");

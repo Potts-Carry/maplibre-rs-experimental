@@ -2,7 +2,8 @@ struct ShaderProjectionData {
     main_matrix: mat4x4<f32>,
     clipping_plane: vec4<f32>,
     // x: Mercator-to-globe transition, y: clip-space w of the view center,
-    // z: radius of the body in metres.
+    // z: radius of the body in metres, w: clockwise turn on the screen of the symbols that
+    // stand up to the viewer, in radians.
     transition_and_padding: vec4<f32>,
     // x: radius correction of a circle lying on the globe; y: 1 when the globe centre
     // references below are set; z: 1 for symbol sizes independent of target depth.

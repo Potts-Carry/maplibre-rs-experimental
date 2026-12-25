@@ -5,8 +5,11 @@ use super::{
 
 mod anchor;
 mod globe_pose;
+mod placement;
 use anchor::{solve_anchor_to_screen, AnchorCamera};
 pub use globe_pose::*;
+use placement::scene_placement;
+pub use placement::{MAPLIBRE_VISIONOS_SYMBOL_UP_GROUND, MAPLIBRE_VISIONOS_SYMBOL_UP_TOWARD};
 
 #[inline]
 pub(crate) fn norm_f64_bits(value: f64) -> u64 {
@@ -65,8 +68,8 @@ impl MaplibreVisionOSMap {
 
 /// Draws every eye of a frame and returns the Metal texture (`id<MTLTexture>`) the map draws
 /// into when an eye has no colour texture of its own, owned by the map and valid until the
-/// next call; null when the frame could not be drawn. Depth textures are written before this
-/// returns.
+/// next call; null when the frame could not be drawn, as when a placement does not say what
+/// its symbols stand up to. Depth textures are written before this returns.
 ///
 /// `request_overscan` widens each eye's frustum for tile requests, one for none.
 /// `timestamp_seconds` drives animations and must not decrease.
@@ -92,16 +95,15 @@ pub unsafe extern "C" fn maplibre_visionos_render_frame(
     else {
         return ptr::null();
     };
-    if placement.world_from_scene.is_null() || eyes.is_null() || eye_count == 0 {
+    if eyes.is_null() || eye_count == 0 {
         return ptr::null();
     }
-    // SAFETY: as above, the placement matrix holds 16 floats and `eyes` holds `eye_count` eyes.
-    let (world_from_scene, eyes) = unsafe {
-        (
-            std::slice::from_raw_parts(placement.world_from_scene, 16),
-            std::slice::from_raw_parts(eyes, eye_count as usize),
-        )
+    // SAFETY: as above, the placement matrix holds 16 floats.
+    let Some(placement) = (unsafe { scene_placement(placement) }) else {
+        return ptr::null();
     };
+    // SAFETY: as above, `eyes` holds `eye_count` eyes.
+    let eyes = unsafe { std::slice::from_raw_parts(eyes, eye_count as usize) };
     let mut frame_eyes = Vec::with_capacity(eyes.len());
     for eye in eyes {
         if eye.world_from_eye.is_null() || eye.tangents.is_null() {
@@ -144,32 +146,22 @@ pub unsafe extern "C" fn maplibre_visionos_render_frame(
         });
     }
     // SAFETY: as above; a null prefetch means no flight is in progress.
-    let prefetch = unsafe { prefetch.as_ref() }.and_then(|ahead| {
-        if ahead.world_from_scene.is_null() {
-            return None;
+    let prefetch = match unsafe { prefetch.as_ref() } {
+        Some(ahead) if !ahead.world_from_scene.is_null() => {
+            // SAFETY: as above, the matrix holds 16 floats.
+            let Some(ahead) = (unsafe { scene_placement(ahead) }) else {
+                return ptr::null();
+            };
+            Some(ahead)
         }
-        // SAFETY: as above, the matrix holds 16 floats.
-        let matrix = unsafe { std::slice::from_raw_parts(ahead.world_from_scene, 16) };
-        Some(ScenePlacement {
-            anchor: ExternalAnchor {
-                position: LatLon::new(ahead.anchor_latitude, ahead.anchor_longitude),
-                altitude_meters: ahead.anchor_altitude_meters,
-            },
-            world_from_scene: column_major(matrix),
-        })
-    });
+        _ => None,
+    };
     let frame_timestamp = Duration::from_secs_f64(timestamp_seconds.max(0.0));
     handle.record_frame_clock(frame_timestamp);
     let frame = XrFrame {
         opaque_environment: handle.opaque_environment,
         timestamp: frame_timestamp,
-        placement: ScenePlacement {
-            anchor: ExternalAnchor {
-                position: LatLon::new(placement.anchor_latitude, placement.anchor_longitude),
-                altitude_meters: placement.anchor_altitude_meters,
-            },
-            world_from_scene: column_major(world_from_scene),
-        },
+        placement,
         eyes: frame_eyes,
         request_overscan: f64::from(request_overscan),
         prefetch,
@@ -234,14 +226,7 @@ pub unsafe extern "C" fn maplibre_visionos_render_orbit(
         return ptr::null();
     };
     handle.sync_opaque_environment_if_changed();
-    let key = OrbitCameraKey::new(
-        latitude,
-        longitude,
-        zoom,
-        pitch_deg,
-        bearing_deg,
-        roll_deg,
-    );
+    let key = OrbitCameraKey::new(latitude, longitude, zoom, pitch_deg, bearing_deg, roll_deg);
     if handle.last_orbit_camera != Some(key) {
         handle.map.clear_external_view();
         handle
