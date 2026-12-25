@@ -208,8 +208,7 @@ impl<T, K: Copy + Eq + std::hash::Hash> DrapeCache<T, K> {
         self.acquire_ahead_matching(coords, fingerprint, may_create, |_| true, |_| true, create)
     }
 
-    /// Like [`acquire_matching`](Self::acquire_matching), for a drape prepared ahead of the view,
-    /// which a view has not shown until one acquires it.
+    /// Like [`acquire_matching`](Self::acquire_matching), for a drape prepared ahead of the view.
     pub fn acquire_ahead_matching(
         &mut self,
         coords: K,
