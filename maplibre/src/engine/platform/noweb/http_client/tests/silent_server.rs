@@ -5,7 +5,6 @@ use std::time::Duration;
 use tokio::{net::TcpStream, time};
 
 use super::*;
-use crate::platform::http_client::connections::Patience;
 
 const SILENCE: Duration = Duration::from_secs(1);
 /// Far more than any request here may take.
@@ -14,7 +13,7 @@ const HEAD: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\
 
 fn impatient(cache: Option<PathBuf>) -> ReqwestHttpClient {
     ReqwestHttpClient {
-        connections: Connections::new(Patience {
+        connections: Connections::new(connections::Patience {
             connect: TOO_LONG,
             silence: SILENCE,
         }),
