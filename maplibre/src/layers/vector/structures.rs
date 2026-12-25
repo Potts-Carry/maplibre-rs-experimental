@@ -14,6 +14,7 @@ use std::{
 };
 
 mod cache;
+mod staging;
 pub(crate) use cache::{for_frame, purge_cached_layers};
 
 use super::{
@@ -136,71 +137,12 @@ struct DemSampleContext<'tiles, 'lookup> {
     drawn: Option<&'tiles TerrainCoverageIndex>,
 }
 
-fn prepare_layer(
-    coords: WorldTileCoords,
-    bucket: &AvailableVectorLayerBucket,
-    layer: &StyleLayer,
-    kind: StructureKind,
-    ctx: DemSampleContext<'_, '_>,
-) -> OverAlignedVertexBuffer<ShaderVertex, IndexDataType> {
-    let mut buffer = OverAlignedVertexBuffer::from_iters(
-        bucket.buffer.vertices.iter().copied(),
-        bucket.buffer.indices.iter().copied(),
-        bucket.buffer.usable_indices,
-    );
-    let clearance = number(layer, "maplibre-rs:structure-clearance-meters")
-        .unwrap_or(6.0)
-        .clamp(0.0, 100.0);
-    let absolute = number(layer, "maplibre-rs:structure-elevation-meters");
-    let inv_scale = 0.5_f64.powi(i32::from(u8::from(coords.z)));
-    let tile_x = f64::from(coords.x);
-    let tile_y = f64::from(coords.y);
-    let inv_extent = 1.0 / 4096.0;
-    elevate(
-        &mut buffer.vertices,
-        bucket,
-        kind,
-        clearance,
-        absolute,
-        |position| {
-            let x = (tile_x + f64::from(position[0]) * inv_extent) * inv_scale;
-            let y = (tile_y + f64::from(position[1]) * inv_extent) * inv_scale;
-            match kind {
-                StructureKind::Marker => ctx
-                    .drawn
-                    .and_then(|drawn| drawn.elevation_at(ctx.tiles, x, y))
-                    .or_else(|| ctx.lookup.finest(x, y)),
-                _ => ctx.lookup.finest(x, y),
-            }
-        },
-    );
-    buffer
-}
-
 fn number(layer: &StyleLayer, key: &str) -> Option<f64> {
     let value = layer.metadata.as_ref()?.get(key)?;
     value
         .as_f64()
         .or_else(|| value.as_str()?.parse::<f64>().ok())
         .filter(|v| v.is_finite())
-}
-
-fn elevate(
-    vertices: &mut [ShaderVertex],
-    bucket: &AvailableVectorLayerBucket,
-    kind: StructureKind,
-    clearance: f64,
-    absolute: Option<f64>,
-    sample: impl Fn([f32; 2]) -> Option<f64>,
-) {
-    let mut start = 0;
-    for count in &bucket.feature_indices {
-        let end = (start + *count as usize).min(vertices.len());
-        if let Some(feature) = vertices.get_mut(start..end) {
-            elevate_span(feature, kind, clearance, absolute, &sample);
-        }
-        start = end;
-    }
 }
 
 fn centroid_ground(
