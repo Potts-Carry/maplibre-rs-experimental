@@ -62,7 +62,7 @@ pub(crate) fn next_retry_delay(world: &World) -> Option<Duration> {
     next_retry_delay_at(world, None)
 }
 
-/// [`next_retry_delay`] evaluated at an optional host-supplied monotonic timestamp (`external_now`).
+/// `next_retry_delay` evaluated at an optional host-supplied monotonic timestamp (`external_now`).
 pub(crate) fn next_retry_delay_at(
     world: &World,
     external_now: Option<Duration>,
