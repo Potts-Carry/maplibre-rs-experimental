@@ -281,3 +281,121 @@ async fn a_source_that_ends_sooner_is_cut_from_its_last_tile_into_the_deeper_til
         "the quarter of the zoom 0 tile is drawn across the tile, over the deeper source",
     );
 }
+
+/// What left the graphics memory is requested anew, but not from a source that refuses it.
+#[tokio::test]
+async fn a_base_map_that_was_thrown_out_waits_for_its_source() {
+    use crate::{
+        coords::WorldTileCoords,
+        io::tile_retry::{refresh, RequestKind},
+        render::eventually::Eventually,
+        style::source::Source,
+        vector::VectorBufferPool,
+    };
+
+    let mut test = Fixture::new(Kind::Vector, false).await;
+    test.context.style = style(&test.source.url, "refused");
+    if let Some(Source::Vector(base)) = test.context.style.sources.get_mut("base") {
+        base.maxzoom = Some(1);
+    }
+    test.context
+        .set_geojson_data("shapes", inline(NOTHING))
+        .expect("set data");
+    look_at_zoom_1(&mut test, (256.0, 256.0));
+    test.source.set(Response::Bytes(super::tile()));
+    let mut frames = Frames::new(&mut test);
+    test.frame(0);
+    test.receive().await;
+    let red = [255, 0, 0, 255];
+    assert_center(&frames.render(&mut test), red, "the base map has loaded");
+
+    test.source.set(Response::Status(403));
+    refresh(&mut test.context.world, RequestKind::Vector);
+    test.frame(1000);
+    test.receive().await;
+    assert_center(
+        &frames.render(&mut test),
+        red,
+        "it stays when it is refused",
+    );
+
+    let asked = test.source.requests_for("/refused/");
+    let Some(Eventually::Initialized(pool)) = test
+        .context
+        .world
+        .resources
+        .get_mut::<Eventually<VectorBufferPool>>()
+    else {
+        panic!("a pool");
+    };
+    pool.remove_tile(WorldTileCoords::from((0, 0, 1_u8.into())));
+    for time in [2000, 3000, 30_999] {
+        test.frame(time);
+        assert_eq!(test.kernel.apc().pending(), 0, "a request at {time} ms");
+        assert_ne!(
+            frames.render(&mut test)[..4],
+            red,
+            "the base map has left the graphics memory"
+        );
+    }
+    test.source.set(Response::Bytes(super::tile()));
+    test.frame(31_000);
+    test.receive().await;
+    assert!(test.source.requests_for("/refused/") > asked);
+    assert_center(&frames.render(&mut test), red, "the base map is back");
+}
+
+fn look_at_zoom_1(test: &mut Fixture, place: (f64, f64)) {
+    use crate::{
+        coords::{WorldCoords, Zoom},
+        render::view_state::ViewState,
+    };
+    test.context.view_state = ViewState::new(
+        crate::window::PhysicalSize::new(16, 16).expect("size"),
+        WorldCoords::from(place),
+        Zoom::new(1.0),
+        cgmath::Deg(0.0),
+        cgmath::Rad(0.64),
+    );
+}
+
+/// A refresh of the live data alone completes no tile that its base map is missing from, so the
+/// coarser tile that has one stays in its place.
+#[tokio::test]
+async fn new_geojson_data_does_not_take_the_base_map_of_a_coarser_tile_away() {
+    use crate::style::source::Source;
+
+    let mut test = Fixture::new(Kind::Vector, false).await;
+    test.context.style = style(&test.source.url, "refused");
+    if let Some(Source::Vector(base)) = test.context.style.sources.get_mut("base") {
+        base.maxzoom = Some(1);
+    }
+    test.context
+        .set_geojson_data("shapes", inline(NOTHING))
+        .expect("set data");
+    test.source.set(Response::Bytes(super::tile()));
+    let mut frames = Frames::new(&mut test);
+    test.frame(0);
+    test.receive().await;
+    frames.render(&mut test);
+
+    test.source.set(Response::Status(403));
+    look_at_zoom_1(&mut test, (512.0, 512.0));
+    for second in 1..7 {
+        let covered = second % 2 == 1;
+        let data = if covered { WORLD_POLYGON } else { NOTHING };
+        test.context
+            .set_geojson_data("shapes", inline(data))
+            .expect("set data");
+        test.frame(second * 1000);
+        test.receive().await;
+        let pixels = frames.render(&mut test);
+        if !covered {
+            assert_center(
+                &pixels,
+                [255, 0, 0, 255],
+                "the base map of the coarser tile is drawn",
+            );
+        }
+    }
+}

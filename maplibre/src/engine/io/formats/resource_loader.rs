@@ -164,6 +164,7 @@ struct Failure {
     offline: bool,
     retryable: bool,
     http_status: Option<u16>,
+    retry_after: Option<std::time::Duration>,
     range_out_of_bounds: bool,
 }
 
@@ -181,6 +182,7 @@ impl Outcome {
                 offline: error.is_offline(),
                 retryable: error.is_retryable(),
                 http_status: error.http_status(),
+                retry_after: error.retry_after(),
                 range_out_of_bounds: error.is_range_out_of_bounds(),
             })),
         }
@@ -196,11 +198,13 @@ impl Outcome {
             Self::Failed(failure) if failure.not_found => Err(SourceFetchError::not_found(url)),
             Self::Failed(failure) if failure.offline => Err(SourceFetchError::offline(url)),
             Self::Failed(failure) if failure.http_status.is_some() => {
+                let retry_after = failure.retry_after;
                 Err(SourceFetchError::http_response(
                     url,
                     failure.http_status.unwrap_or(500),
                     SharedFailure(failure),
-                ))
+                )
+                .with_retry_after(retry_after))
             }
             Self::Failed(failure) if failure.range_out_of_bounds => {
                 Err(SourceFetchError(Box::new(RangeOutOfBounds {
@@ -211,7 +215,9 @@ impl Outcome {
                 })))
             }
             Self::Failed(failure) if failure.retryable => {
-                Err(SourceFetchError::temporary(SharedFailure(failure)))
+                let retry_after = failure.retry_after;
+                Err(SourceFetchError::temporary(SharedFailure(failure))
+                    .with_retry_after(retry_after))
             }
             Self::Failed(failure) => Err(SourceFetchError(Box::new(SharedFailure(failure)))),
         }

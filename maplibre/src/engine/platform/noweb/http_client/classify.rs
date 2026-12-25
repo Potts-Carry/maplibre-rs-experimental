@@ -2,6 +2,15 @@ use reqwest::StatusCode;
 
 use crate::io::source_client::SourceFetchError;
 
+/// How long the server asked to be left alone.
+pub(super) fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<std::time::Duration> {
+    let text = |name| headers.get(name).and_then(|value| value.to_str().ok());
+    crate::platform::retry_after::asked_pause(
+        text(reqwest::header::RETRY_AFTER)?,
+        text(reqwest::header::DATE),
+    )
+}
+
 pub(super) enum TransportClassification {
     NotFound(String),
     HttpResponse { url: String, status: u16 },

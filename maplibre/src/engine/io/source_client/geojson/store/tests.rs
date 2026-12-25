@@ -128,7 +128,7 @@ async fn missing_and_broken_documents_are_typed_and_remembered_but_transient_one
             load_geojson_index(&cache, &client, "flaky", &url_source(0))
                 .await
                 .err(),
-            Some(AssetFailure::Retryable(_))
+            Some(AssetFailure::Retryable { .. })
         ));
     }
     assert_eq!(

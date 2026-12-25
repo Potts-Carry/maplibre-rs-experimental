@@ -117,7 +117,7 @@ async fn a_transient_failure_reaches_every_waiter_once_and_is_not_remembered() {
     let failures = futures_join((0..4).map(|_| load_glyphs(&cache, &client, RANGE))).await;
     assert!(failures
         .iter()
-        .all(|result| matches!(result, Err(AssetFailure::Retryable(_)))));
+        .all(|result| matches!(result, Err(AssetFailure::Retryable { .. }))));
     assert_eq!(http.calls(), 1);
     load_glyphs(&cache, &client, RANGE)
         .await

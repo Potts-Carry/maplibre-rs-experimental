@@ -36,6 +36,8 @@ pub struct SymbolAssetError {
     pub url: String,
     /// The transport or server error.
     pub reason: String,
+    /// How long the server asked to be left alone, if it did.
+    pub retry_after: Option<std::time::Duration>,
 }
 
 /// The style's symbol settings every source shares: where glyphs and sprites come from, and
@@ -309,7 +311,14 @@ pub(super) async fn glyph_range<HC: HttpClient>(
     let url = glyph_url(template, font, range);
     match super::cache::load_glyphs(client.assets(), client, &url).await {
         Ok(glyphs) => Ok(Some(glyphs)),
-        Err(AssetFailure::Retryable(reason)) => Err(SymbolAssetError { url, reason }),
+        Err(AssetFailure::Retryable {
+            reason,
+            retry_after,
+        }) => Err(SymbolAssetError {
+            url,
+            reason,
+            retry_after,
+        }),
         #[cfg(not(target_arch = "wasm32"))]
         Err(_) if range == 0 => Ok(bundled().await.ok()),
         Err(_) => Ok(None),
@@ -368,10 +377,14 @@ pub(super) async fn fetch_sprite_sheet<'a, HC: HttpClient>(
             let png_hi = sprite_url_with_scale(url, scale, "png");
             match super::cache::load_sprites(client.assets(), client, &json_hi, &png_hi).await {
                 Ok(sheet) => return Ok(Some((prefix, sheet))),
-                Err(AssetFailure::Retryable(reason)) => {
+                Err(AssetFailure::Retryable {
+                    reason,
+                    retry_after,
+                }) => {
                     return Err(SymbolAssetError {
                         url: json_hi,
                         reason,
+                        retry_after,
                     });
                 }
                 Err(AssetFailure::NotFound | AssetFailure::Terminal(_)) => {}
@@ -380,9 +393,13 @@ pub(super) async fn fetch_sprite_sheet<'a, HC: HttpClient>(
     }
     match super::cache::load_sprites(client.assets(), client, &json_1x, &png_1x).await {
         Ok(sheet) => Ok(Some((prefix, sheet))),
-        Err(AssetFailure::Retryable(reason)) => Err(SymbolAssetError {
+        Err(AssetFailure::Retryable {
+            reason,
+            retry_after,
+        }) => Err(SymbolAssetError {
             url: json_1x,
             reason,
+            retry_after,
         }),
         Err(_) => Ok(None),
     }

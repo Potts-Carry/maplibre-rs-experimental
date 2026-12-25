@@ -259,12 +259,12 @@ pub(crate) fn restarted(
     world: &mut World,
     coords: WorldTileCoords,
     pixel_ratio: f32,
-    only_sources: Option<&[String]>,
+    (only_sources, whole): (Option<&[String]>, bool),
 ) -> Option<u64> {
-    if only_sources.is_none() {
+    if whole {
         if let Some(density) = world.tiles.query_mut::<&mut TileSpriteDensity>(coords) {
             density.retina = pixel_ratio > 1.0;
-            density.has_icons = false;
+            density.has_icons &= only_sources.is_some();
         } else if let Some(mut tile) = world.tiles.spawn_mut(coords) {
             tile.insert(TileSpriteDensity {
                 retina: pixel_ratio > 1.0,

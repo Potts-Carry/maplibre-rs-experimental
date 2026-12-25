@@ -96,7 +96,7 @@ proptest! {
             status,
             std::io::Error::other("status"),
         );
-        let expect_retry = status == 408 || status == 429 || (500..600).contains(&status);
+        let expect_retry = matches!(status, 408 | 425 | 429 | 500..=599);
         prop_assert_eq!(http_err.is_retryable(), expect_retry);
         prop_assert!(!SourceFetchError::not_found("https://example.invalid/tile").is_retryable());
         let coords = tile_coords(x, y, z);

@@ -99,6 +99,27 @@ test("broker coalesces concurrent multi-worker header/root reads and serves warm
     assert.deepEqual(observedRanges, ["https://tiles.test/nyc.pmtiles#bytes=0-126"]);
 });
 
+test("an answer that failed carries how long the server asks to be left alone", async () => {
+    const headers = {"retry-after": "120", date: "Sun, 06 Nov 1994 08:49:37 GMT"};
+    const broker = createPmtilesMetadataBroker({
+        fetchFn: async () => ({
+            ok: false,
+            status: 429,
+            statusText: "Too Many Requests",
+            headers: {get: name => headers[name] ?? null},
+        }),
+    });
+    const scope = {};
+    const client = createWorkerPmtilesBrokerClient(scope, (msg) => {
+        broker.handleWorkerMessage(msg, (reply) => client.handleMessage(reply));
+    });
+    client.enable();
+    const res = await scope.__maplibrePmtilesRange("https://tiles.test/busy.pmtiles", 0, 127, []);
+    assert.equal(res.status, 429);
+    assert.equal(res.retryAfter, "120");
+    assert.equal(res.date, "Sun, 06 Nov 1994 08:49:37 GMT");
+});
+
 test("broker coalesces concurrent no-store burst without retaining response for subsequent reads", async () => {
     let calls = 0;
     let release = () => {};

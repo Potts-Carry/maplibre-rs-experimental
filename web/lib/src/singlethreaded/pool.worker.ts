@@ -20,7 +20,7 @@ type CallMessage =
     }
 
 type MessageData = { type: 'wasm_init', module: WebAssembly.Module, port?: MessagePort, replayMessages?: MessageData[], pmtilesBroker?: boolean }
-    | { type: 'pmtiles_range_res', reqId: number, ok: boolean, status?: number, statusText?: string, etag?: string | null, noStore?: boolean, buffer?: ArrayBuffer, error?: string }
+    | { type: 'pmtiles_range_res', reqId: number, ok: boolean, status?: number, statusText?: string, etag?: string | null, noStore?: boolean, retryAfter?: string | null, date?: string | null, buffer?: ArrayBuffer, error?: string }
     | { type: 'kernel_config', config: string }
     | { type: 'quiesce', minIdleMs?: number }
     | CallMessage

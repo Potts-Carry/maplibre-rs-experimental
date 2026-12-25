@@ -1,6 +1,6 @@
 //! Filter layers before cloning their expression trees for tile workers.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{resolve_layer_source, SourceLayerGroup, SourceType, Style, StyleLayer, TileKind};
 use crate::style::source::GEOJSON_LAYER;
@@ -44,6 +44,29 @@ pub(crate) fn matching_groups(
         push_layer(group, layer);
     }
     groups.into_values().collect()
+}
+
+/// The names of the sources that [`matching_groups`] groups the layers by, or `None` if some
+/// layers draw the crate's default source, which has none.
+pub(crate) fn source_names(style: &Style, kind: TileKind) -> Option<Vec<String>> {
+    let mut names = BTreeSet::new();
+    for layer in style
+        .layers
+        .iter()
+        .filter(|layer| kind.accepts_layer(layer) && !layer.is_hidden())
+    {
+        if layer
+            .source
+            .as_ref()
+            .is_some_and(|name| names.contains(name))
+        {
+            continue;
+        }
+        if let Some((name, _, _)) = resolve_layer_source(style, kind, layer) {
+            names.insert(name?);
+        }
+    }
+    Some(names.into_iter().collect())
 }
 
 fn push_layer(group: &mut SourceLayerGroup, layer: &StyleLayer) {

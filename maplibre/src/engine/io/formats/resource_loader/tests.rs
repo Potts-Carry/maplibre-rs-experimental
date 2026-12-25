@@ -95,6 +95,10 @@ impl HttpClient for Gated {
         if url.ends_with("missing") {
             return Err(SourceFetchError::not_found(url));
         }
+        if url.ends_with("busy") {
+            return Err(SourceFetchError::http_response(url, 429, std::fmt::Error)
+                .with_retry_after(Some(std::time::Duration::from_secs(120))));
+        }
         Ok(url.as_bytes().to_vec())
     }
 
@@ -195,6 +199,21 @@ async fn a_waiter_gets_the_failure_classified_as_the_fetch_was() {
                 .expect("task")
                 .expect_err("missing")
                 .is_not_found());
+
+            let leader = spawn_fetch(&loader, "https://a.invalid/busy");
+            gated.entered.notified().await;
+            let waiter = spawn_fetch(&loader, "https://a.invalid/busy");
+            tokio::task::yield_now().await;
+            gated.release.notify_waiters();
+            for task in [leader, waiter] {
+                let error = task.await.expect("task").expect_err("busy");
+                assert_eq!(error.http_status(), Some(429));
+                assert_eq!(
+                    error.retry_after(),
+                    Some(std::time::Duration::from_secs(120)),
+                    "both know how long the server asked to be left alone"
+                );
+            }
         })
         .await;
 }

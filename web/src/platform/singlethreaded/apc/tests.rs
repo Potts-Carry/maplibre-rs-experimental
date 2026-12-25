@@ -5,7 +5,7 @@ use std::{any::TypeId, error::Error};
 use js_sys::{ArrayBuffer, Uint8Array};
 use maplibre::io::{
     apc::{Context, IntoMessage, SendError},
-    tile_retry::{RequestKind, TileRequestOutcome},
+    tile_retry::{RequestKind, TileRequestOutcome, TileRequestReport},
 };
 use wasm_bindgen_test::*;
 
@@ -69,7 +69,21 @@ fn dem_reply_outside_a_worker_returns_a_transport_error() {
 
 #[wasm_bindgen_test]
 fn final_outcomes_round_trip_with_attempt_and_retry_state() {
-    use maplibre::io::tile_retry::RequestDisposition;
+    use maplibre::io::tile_retry::{RequestDisposition, SourceFailure};
+    let failures = [
+        SourceFailure {
+            source: "Höhen".to_owned(),
+            disposition: RequestDisposition::Retry,
+            retry_after: Some(std::time::Duration::from_secs(120)),
+            labels_only: false,
+        },
+        SourceFailure {
+            source: String::new(),
+            disposition: RequestDisposition::Failed,
+            retry_after: None,
+            labels_only: true,
+        },
+    ];
     for kind in [RequestKind::Raster, RequestKind::Dem, RequestKind::Vector] {
         for disposition in [
             RequestDisposition::Complete,
@@ -82,7 +96,14 @@ fn final_outcomes_round_trip_with_attempt_and_retry_state() {
                 attempt: Some(73),
                 disposition,
             };
-            let message = IntoMessage::into(expected);
+            let failures = match disposition {
+                RequestDisposition::Complete => Vec::new(),
+                RequestDisposition::Failed | RequestDisposition::Retry => failures.to_vec(),
+            };
+            let message = IntoMessage::into(TileRequestReport {
+                outcome: expected,
+                failures: failures.clone(),
+            });
             let message = message.with_attempt(73);
             let (tag, buffer) = prepare_message(message).expect("outcome encoded");
             let wire_tag = WebMessageTag::from_u32(tag as u32).expect("wire tag");
@@ -90,8 +111,10 @@ fn final_outcomes_round_trip_with_attempt_and_retry_state() {
             assert!(message.has_tag(kind.message_tag()));
             assert_eq!(message.attempt(), Some(73));
             let actual = message
-                .into_transferable::<TileRequestOutcome>()
-                .expect("outcome payload");
+                .into_transferable::<TileRequestReport>()
+                .expect("report payload");
+            assert_eq!(actual.failures, failures);
+            let actual = actual.outcome;
             assert_eq!(actual.coords, expected.coords);
             assert_eq!(actual.kind, expected.kind);
             assert_eq!(actual.attempt, expected.attempt);

@@ -160,13 +160,7 @@ async fn fetch_overscaled_cached_tile<H: HttpClient>(
         .load(key, || async {
             let bytes = client.fetch(&source_tile, source).await.map_err(|error| {
                 tracing::warn!(%url, error = %error.describe(), "vector tile unavailable");
-                if error.is_not_found() {
-                    AssetFailure::NotFound
-                } else if error.is_retryable() {
-                    AssetFailure::Retryable(error.describe())
-                } else {
-                    AssetFailure::Terminal(error.describe())
-                }
+                AssetFailure::classify(&error)
             })?;
             let (packed, compressed) = LazyMvtIndex::pack_vec(bytes);
             let stored_bytes = packed.len();
@@ -300,8 +294,11 @@ fn decode_payload_bytes(
 fn fetch_failure(failure: AssetFailure, what: &str) -> SourceFetchError {
     match failure {
         AssetFailure::NotFound => SourceFetchError::not_found(what),
-        AssetFailure::Retryable(reason) => {
-            SourceFetchError::temporary(std::io::Error::other(reason))
+        AssetFailure::Retryable {
+            reason,
+            retry_after,
+        } => {
+            SourceFetchError::temporary(std::io::Error::other(reason)).with_retry_after(retry_after)
         }
         AssetFailure::Terminal(reason) => SourceFetchError(Box::new(std::io::Error::other(reason))),
     }

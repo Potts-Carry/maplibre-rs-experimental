@@ -46,6 +46,8 @@ export function canonicalRangeKey(url, offset, length, headers = []) {
  * @property {string} statusText
  * @property {string | null} etag
  * @property {boolean} noStore
+ * @property {string | null} [retryAfter] The `Retry-After` header of an answer that failed.
+ * @property {string | null} [date] The server's time at that answer.
  * @property {ArrayBuffer} buffer
  */
 
@@ -155,7 +157,9 @@ export function createPmtilesMetadataBroker(options = {}) {
                     });
                     totalBytes += buffer.byteLength;
                 }
-                return {status, statusText, etag, noStore, buffer};
+                const retryAfter = response.ok ? null : response.headers?.get?.("retry-after") ?? null;
+                const date = retryAfter === null ? null : response.headers?.get?.("date") ?? null;
+                return {status, statusText, etag, noStore, retryAfter, date, buffer};
             } finally {
                 if (inFlight.get(key) === promise) {
                     inFlight.delete(key);
@@ -217,6 +221,8 @@ export function createPmtilesMetadataBroker(options = {}) {
                         statusText: res.statusText,
                         etag: res.etag,
                         noStore: res.noStore,
+                        retryAfter: res.retryAfter ?? null,
+                        date: res.date ?? null,
                         buffer: res.buffer,
                     },
                     transfer,
@@ -297,6 +303,8 @@ export function createWorkerPmtilesBrokerClient(scope, postToHost) {
                 statusText: msg.statusText,
                 etag: msg.etag ?? null,
                 noStore: Boolean(msg.noStore),
+                retryAfter: msg.retryAfter ?? null,
+                date: msg.date ?? null,
                 buffer: msg.buffer,
             });
         } else {

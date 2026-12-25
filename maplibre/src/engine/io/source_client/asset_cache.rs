@@ -35,7 +35,12 @@ pub enum AssetFailure {
     /// The server has no such asset; the tile renders without it.
     NotFound,
     /// A transport failure or server error that a later attempt can recover from.
-    Retryable(String),
+    Retryable {
+        /// What went wrong.
+        reason: String,
+        /// How long the server asked to be left alone, if it did.
+        retry_after: Option<Duration>,
+    },
     /// A response that cannot be used, such as a malformed glyph range or sprite image.
     Terminal(String),
 }
@@ -45,15 +50,26 @@ impl AssetFailure {
         if error.is_not_found() {
             Self::NotFound
         } else if error.is_retryable() {
-            Self::Retryable(error.describe())
+            Self::Retryable {
+                reason: error.describe(),
+                retry_after: error.retry_after(),
+            }
         } else {
             Self::Terminal(error.describe())
         }
     }
 
+    /// A failure that a later attempt can recover from, without a server that asked for a pause.
+    pub(crate) fn retryable(reason: impl Into<String>) -> Self {
+        Self::Retryable {
+            reason: reason.into(),
+            retry_after: None,
+        }
+    }
+
     /// Whether a later attempt can succeed.
     pub fn is_retryable(&self) -> bool {
-        matches!(self, Self::Retryable(_))
+        matches!(self, Self::Retryable { .. })
     }
 }
 

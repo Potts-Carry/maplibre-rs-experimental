@@ -7,7 +7,7 @@ use crate::{
     environment::Environment,
     io::{
         apc::{apply_worker_messages, AsyncProcedureCall},
-        tile_retry::{self, RequestKind, TileRequestOutcome},
+        tile_retry::{self, RequestKind, TileRequestReport},
     },
     kernel::Kernel,
     schedule::system::{System, SystemResult},
@@ -63,7 +63,7 @@ impl<E: Environment, T: DemTransferables> System for PopulateWorldSystem<E, T> {
         });
         apply_worker_messages(messages, |message| {
             if message.has_tag(RequestKind::Dem.message_tag()) {
-                tile_retry::completed(world, *message.into_transferable::<TileRequestOutcome>()?);
+                tile_retry::completed(world, *message.into_transferable::<TileRequestReport>()?);
                 return Ok(());
             }
             let attempt = message.attempt();

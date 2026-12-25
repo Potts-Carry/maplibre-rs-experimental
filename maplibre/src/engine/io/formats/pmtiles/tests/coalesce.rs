@@ -120,7 +120,8 @@ impl HttpClient for CountingRangeServer {
                 &req.url,
                 503,
                 std::io::Error::other("injected transient 503"),
-            ));
+            )
+            .with_retry_after(Some(std::time::Duration::from_secs(9))));
         }
         let entry = self
             .state
@@ -231,8 +232,9 @@ async fn failed_open_clears_pending_state_and_allows_retry() {
 
             let e1 = f1.await.expect("join").expect_err("first fails");
             let e2 = f2.await.expect("join").expect_err("waiter fails");
-            assert!(e1.is_retryable(), "{}", e1.describe());
-            assert!(e2.is_retryable(), "{}", e2.describe());
+            for error in [e1, e2] {
+                assert_eq!(error.retry_after(), Some(std::time::Duration::from_secs(9)));
+            }
         })
         .await;
 

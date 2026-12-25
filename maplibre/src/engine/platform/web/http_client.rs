@@ -18,12 +18,15 @@ use self::cache::{
 pub use self::cache::{
     BrowserMemoryCache, BROWSER_MEMORY_CACHE_CAP_BYTES, BROWSER_TILE_CACHE_NAME,
 };
-use crate::io::{
-    resource_loader::SharedLoader,
-    source_client::{
-        cache_control_forbids_store, is_remote_http_url, ByteRange, HttpClient, HttpRequest,
-        HttpResponse, NetworkStatus, ResourceKind, SourceFetchError,
+use crate::{
+    io::{
+        resource_loader::SharedLoader,
+        source_client::{
+            cache_control_forbids_store, is_remote_http_url, ByteRange, HttpClient, HttpRequest,
+            HttpResponse, NetworkStatus, ResourceKind, SourceFetchError,
+        },
     },
+    platform::retry_after::asked_pause,
 };
 
 /// A browser request failed before a usable body arrived.
@@ -178,6 +181,9 @@ impl WHATWGFetchHttpClient {
             return Err(SourceFetchError::not_found(url));
         }
         if !response.ok() {
+            let header = |name| response.headers().get(name).ok().flatten();
+            let retry_after = header("retry-after")
+                .and_then(|value| asked_pause(&value, header("date").as_deref()));
             return Err(SourceFetchError::http_response(
                 url,
                 status,
@@ -185,7 +191,8 @@ impl WHATWGFetchHttpClient {
                     status,
                     status_text: response.status_text(),
                 },
-            ));
+            )
+            .with_retry_after(retry_after));
         }
         let cache_control = response.headers().get("cache-control").ok().flatten();
         let etag = response.headers().get("etag").ok().flatten();
@@ -225,18 +232,22 @@ impl WHATWGFetchHttpClient {
             return Err(SourceFetchError::not_found(url));
         }
         if !(200..300).contains(&status) {
-            let status_text = js_sys::Reflect::get(&value, &JsValue::from_str("statusText"))
-                .ok()
-                .and_then(|v| v.as_string())
-                .unwrap_or_default();
+            let text = |name| {
+                js_sys::Reflect::get(&value, &JsValue::from_str(name))
+                    .ok()
+                    .and_then(|v| v.as_string())
+            };
+            let retry_after =
+                text("retryAfter").and_then(|value| asked_pause(&value, text("date").as_deref()));
             return Err(SourceFetchError::http_response(
                 url,
                 status,
                 FetchError::Status {
                     status,
-                    status_text,
+                    status_text: text("statusText").unwrap_or_default(),
                 },
-            ));
+            )
+            .with_retry_after(retry_after));
         }
         let etag = js_sys::Reflect::get(&value, &JsValue::from_str("etag"))
             .ok()

@@ -8,7 +8,7 @@ use crate::{
     environment::Environment,
     io::{
         apc::{apply_worker_messages, AsyncProcedureCall, Message, MessageError},
-        tile_retry::{self, RequestKind, TileRequestOutcome},
+        tile_retry::{self, RequestKind, TileRequestReport},
     },
     kernel::Kernel,
     raster::{
@@ -171,7 +171,7 @@ pub(crate) fn apply_raster_message_with_style<T: RasterTransferables>(
     message: Message,
 ) -> Result<(), MessageError> {
     if message.has_tag(RequestKind::Raster.message_tag()) {
-        tile_retry::completed(world, *message.into_transferable::<TileRequestOutcome>()?);
+        tile_retry::completed(world, *message.into_transferable::<TileRequestReport>()?);
         return Ok(());
     }
     let attempt = message.attempt();

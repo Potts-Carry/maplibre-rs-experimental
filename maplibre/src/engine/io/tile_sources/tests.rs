@@ -135,6 +135,24 @@ fn unresolvable_sources_fall_back_to_the_default_group() {
 }
 
 #[test]
+fn the_sources_of_a_tile_have_names_unless_a_layer_draws_the_default_one() {
+    let mut style = style();
+    let names = |style: &Style, kind| super::source_names(style, kind);
+    assert_eq!(names(&style, TileKind::Vector), None);
+    assert_eq!(
+        names(&style, TileKind::Raster),
+        Some(vec!["photo".to_owned()])
+    );
+    style
+        .layers
+        .retain(|layer| !["legacy", "catalogued"].contains(&layer.id.as_str()));
+    assert_eq!(
+        names(&style, TileKind::Vector),
+        Some(["detail", "shapes", "world"].map(str::to_owned).to_vec())
+    );
+}
+
+#[test]
 fn geojson_layers_form_a_group_reading_the_geojson_layer_and_background_is_left_out() {
     let groups = source_layer_groups(&style(), TileKind::Vector);
 
