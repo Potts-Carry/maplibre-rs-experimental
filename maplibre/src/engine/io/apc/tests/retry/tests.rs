@@ -344,3 +344,23 @@ async fn partial_raster_result_keeps_request_capacity_until_final_reply() {
     );
     assert!(test.loaded());
 }
+
+/// Whatever changes about a tile, a source that is unavailable waits out its pause.
+#[tokio::test]
+async fn a_tile_that_is_requested_anew_does_not_ask_an_unavailable_source() {
+    use crate::io::tile_retry::{refresh, RequestKind};
+    for (kind, requests) in [
+        (Kind::Raster, RequestKind::Raster),
+        (Kind::Dem, RequestKind::Dem),
+        (Kind::Vector, RequestKind::Vector),
+    ] {
+        let mut test = Fixture::new(kind, false).await;
+        test.source.set(Response::Status(503));
+        for (time, asked) in [(0, 1), (500, 1), (999, 1), (1000, 2)] {
+            refresh(&mut test.context.world, requests);
+            test.frame(time);
+            test.receive().await;
+            assert_eq!(test.source.requests(), asked, "at {time} ms");
+        }
+    }
+}

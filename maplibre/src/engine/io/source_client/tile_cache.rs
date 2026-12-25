@@ -126,3 +126,6 @@ pub(crate) fn raster_cache_key(url: &str, coords: &WorldTileCoords) -> String {
 pub(crate) async fn acquire_decode_slot(claim: &SharedTileClaim) -> SharedTileSlot {
     claim.acquire_once().await
 }
+
+#[cfg(test)]
+mod tests;

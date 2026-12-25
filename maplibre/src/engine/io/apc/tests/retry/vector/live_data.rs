@@ -11,9 +11,18 @@ use super::{
     tests::{inline, NOTHING, WORLD_POLYGON},
 };
 use crate::{
-    io::tile_retry::{refresh, RequestKind},
+    io::{
+        apc::AsyncProcedureCall,
+        tile_retry::{refresh, RequestKind},
+    },
     schedule::system::System,
-    sdf::{populate_world_system::PopulateWorldSystem as LabelReplies, SymbolLayersDataComponent},
+    sdf::{
+        assets::{
+            ImageProviderError, ImageRequest, ImageResolution, ProvideFuture, StyleImageProvider,
+        },
+        populate_world_system::PopulateWorldSystem as LabelReplies,
+        SymbolLayersDataComponent,
+    },
     vector::{DefaultVectorTransferables, VectorLayerBucket, VectorLayerBucketComponent},
 };
 
@@ -202,6 +211,25 @@ async fn live_data_is_drawn_beside_a_base_map_that_is_refused_by_now() {
     beside_every_refusal(true).await;
 }
 
+/// Labels that wait for their font leave nothing out of the tile's shapes.
+#[tokio::test]
+async fn a_tile_is_complete_while_a_font_server_asks_to_be_left_alone() {
+    let mut live = Live::new().await;
+    live.test.source.set_healthy(Response::RetryAfter(503, 120));
+    live.test.source.set(Response::Status(503));
+    live.frame(0).await;
+    live.test.source.set(Response::Bytes(super::tile()));
+    let pixels = live.frame(1).await;
+
+    assert_center(&pixels, GREEN, "both sources have loaded");
+    assert!(!live.holds_label());
+    let tiles = &live.test.context.world.tiles;
+    let tile = tiles
+        .query::<&VectorLayerBucketComponent>(Default::default())
+        .expect("the tile");
+    assert!(tile.done && !tile.failed);
+}
+
 fn picture(color: [u8; 4]) -> Vec<u8> {
     let mut bytes = Vec::new();
     image::codecs::png::PngEncoder::new(&mut bytes)
@@ -248,4 +276,54 @@ async fn live_pictures_are_drawn_beside_a_base_map_that_refuses() {
         }
         assert_eq!(asked_at, asked);
     }
+}
+
+/// Has no image yet, whenever it is asked.
+struct NotYet;
+
+impl StyleImageProvider for NotYet {
+    fn generation(&self) -> String {
+        "test".into()
+    }
+
+    fn provide(&self, _request: ImageRequest) -> ProvideFuture<'_> {
+        Box::pin(async {
+            Err::<ImageResolution, _>(ImageProviderError::Unavailable("not yet".into()))
+        })
+    }
+}
+
+/// Signs of a source that stays as it is wait for their image beside the live data.
+#[tokio::test]
+async fn an_image_provider_is_asked_less_and_less_often_beside_live_data() {
+    let mut live = Live::new().await;
+    live.test.source.set(Response::Bytes(super::tile()));
+    live.frame(0).await;
+    let mut style = serde_json::to_value(&live.test.context.style).expect("style");
+    style["sources"]["signs"] = serde_json::json!({"type": "geojson", "data":
+        {"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [10, 10]}}});
+    style["layers"].as_array_mut().expect("layers").push(
+        serde_json::json!({"id": "signs", "source": "signs", "type": "symbol",
+            "layout": {"icon-image": "sign:1"}}),
+    );
+    live.test.context.style = serde_json::from_value(style).expect("style");
+    let providers = live
+        .test
+        .kernel
+        .apc()
+        .image_providers()
+        .expect("the workers' providers")
+        .clone();
+    providers.register("sign", std::sync::Arc::new(NotYet));
+
+    refresh(&mut live.test.context.world, RequestKind::Vector);
+    let mut asked_at = Vec::new();
+    for second in 1..40 {
+        let before = providers.stats().calls;
+        live.run(second..second + 1, Seen::Over(RED)).await;
+        if providers.stats().calls > before {
+            asked_at.push(second);
+        }
+    }
+    assert_eq!(asked_at, [1, 2, 4, 8, 16, 32]);
 }
