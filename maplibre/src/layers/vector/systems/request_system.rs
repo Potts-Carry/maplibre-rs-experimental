@@ -265,6 +265,10 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
             } else {
                 Vec::new()
             };
+            let targets = drapes
+                .iter()
+                .chain(view_tiles.iter().filter(|_| needs_view_tiles));
+            let stand_ins = fallback::stand_ins::stand_ins(style, world, targets.copied());
             let mut deferred = false;
             let mut deferred_overscaled = false;
             let mut issued_any = false;
@@ -275,7 +279,9 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 .chain(drape_ancestors)
                 .chain(drapes.iter().copied())
                 .chain(coarse_fallbacks)
+                .chain(stand_ins.coarser)
                 .chain(view_tiles.iter().copied().filter(|_| needs_view_tiles))
+                .chain(stand_ins.finer)
                 .chain(prefetch.iter().copied().filter(|_| !motion.rapid_tilt))
                 .chain(
                     lookahead_fallbacks

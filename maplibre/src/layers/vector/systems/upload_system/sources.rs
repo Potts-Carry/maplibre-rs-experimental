@@ -34,7 +34,7 @@ mod cache;
 mod terrain_merge;
 
 use cache::{
-    append_missing_gpu_stand_ins, build_frame_sources_key, is_near_gpu_stand_in,
+    append_missing_gpu_stand_ins, build_frame_sources_key, drawn_for, is_near_gpu_stand_in,
     sort_tiles_center_out, update_loose_tight_tiles, FrameSourcesCache,
 };
 use terrain_merge::merge_terrain_and_view_sources;
@@ -402,15 +402,7 @@ fn collect_view_tile_sources(
         } else {
             part.uncovered_targets.push(coords);
         }
-        for ready in loaded_cover(cpu_vector, coords, world)
-            .or_else(|| {
-                cpu_vector
-                    .get_available_children(coords, world, CHILDREN_SEARCH_DEPTH)
-                    .filter(|children| !children.is_empty())
-            })
-            .into_iter()
-            .flatten()
-        {
+        for ready in drawn_for(cpu_vector, coords, world) {
             if !has_near_gpu_stand_in {
                 part.uncovered_set.insert(ready);
             }

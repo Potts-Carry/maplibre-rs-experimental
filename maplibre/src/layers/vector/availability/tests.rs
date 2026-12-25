@@ -60,3 +60,56 @@ fn a_tile_finished_before_the_source_was_known_does_not_hide_its_last_zoom() {
         Some(last)
     );
 }
+
+fn miss_a_source(world: &mut World, coords: WorldTileCoords) {
+    finish(world, coords);
+    world
+        .tiles
+        .query_mut::<&mut VectorLayerBucketComponent>(coords)
+        .expect("tile")
+        .failed = true;
+}
+
+/// Live data is drawn while its base map does not answer, but it never takes the place of a
+/// base map that is there.
+#[test]
+fn a_tile_that_a_source_is_missing_from_counts_only_where_no_finished_one_is() {
+    let tile = WorldTileCoords {
+        x: 4,
+        y: 4,
+        z: ZoomLevel::new(5),
+    };
+    let above = tile.get_parent().expect("parent");
+    let far_above = above.get_parent().expect("parent");
+    let [below, ..] = tile.get_children();
+    let [far_below, ..] = below.get_children();
+    for (finished, counts) in [
+        (None, true),
+        (Some(above), false),
+        (Some(far_above), false),
+        (Some(below), false),
+        (Some(far_below), false),
+    ] {
+        let mut world = World::default();
+        for incomplete in [tile, above, below] {
+            miss_a_source(&mut world, incomplete);
+        }
+        if let Some(finished) = finished {
+            finish(&mut world, finished);
+        }
+        assert_eq!(
+            VectorTilesDone.has_tile(tile, &world),
+            counts,
+            "with {finished:?} finished"
+        );
+        let behind = match finished {
+            Some(above) if above.z < tile.z => above,
+            _ => tile,
+        };
+        assert_eq!(
+            VectorTilesDone.get_available_parent(tile, &world),
+            Some(behind),
+            "with {finished:?} finished"
+        );
+    }
+}
