@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["RequestDisposition"],"struct":["RetryState","TileRequestRetries"]};
+window.SIDEBAR_ITEMS = {"constant":["FAILED_PAUSE","LONGEST_FAILED_PAUSE","RETRY_PAUSES"],"enum":["RequestDisposition","Stale"],"fn":["next_pause"],"struct":["Refusal","RetryState","TileRequestRetries"]};

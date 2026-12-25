@@ -450,7 +450,7 @@
 <a href=#450 id=450 data-nosnippet>450</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>can_finish_initial_boot(world: <span class="kw-2">&amp;</span><span class="kw">crate</span>::tcs::world::World, in_flight: usize) -&gt; bool {
 <a href=#451 id=451 data-nosnippet>451</a>    in_flight == <span class="number">0
 <a href=#452 id=452 data-nosnippet>452</a>        </span>&amp;&amp; !<span class="kw">crate</span>::io::tile_backpressure::has_unrequested_visible_tiles(world)
-<a href=#453 id=453 data-nosnippet>453</a>        &amp;&amp; <span class="kw">crate</span>::io::tile_retry::next_retry_delay(world).is_none()
+<a href=#453 id=453 data-nosnippet>453</a>        &amp;&amp; !<span class="kw">crate</span>::io::tile_retry::awaits_retry(world)
 <a href=#454 id=454 data-nosnippet>454</a>        &amp;&amp; !<span class="kw">crate</span>::sdf::provided::awaiting(world)
 <a href=#455 id=455 data-nosnippet>455</a>        &amp;&amp; !world
 <a href=#456 id=456 data-nosnippet>456</a>            .resources

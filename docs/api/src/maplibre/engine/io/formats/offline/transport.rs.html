@@ -102,5 +102,12 @@
 <a href=#102 id=102 data-nosnippet>102</a>        }
 <a href=#103 id=103 data-nosnippet>103</a>        <span class="prelude-val">Ok</span>(body)
 <a href=#104 id=104 data-nosnippet>104</a>    }
-<a href=#105 id=105 data-nosnippet>105</a>}
+<a href=#105 id=105 data-nosnippet>105</a>
+<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">async fn </span>forget_response(<span class="kw-2">&amp;</span><span class="self">self</span>, req: <span class="kw-2">&amp;</span>HttpRequest) {
+<a href=#107 id=107 data-nosnippet>107</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = <span class="self">self</span>.store.remove_ambient_resource(<span class="kw-2">&amp;</span>req.url).<span class="kw">await </span>{
+<a href=#108 id=108 data-nosnippet>108</a>            <span class="macro">tracing::warn!</span>(address = req.url.split(<span class="string">'?'</span>).next(), %error, <span class="string">"an unusable answer stays in the offline store"</span>);
+<a href=#109 id=109 data-nosnippet>109</a>        }
+<a href=#110 id=110 data-nosnippet>110</a>        <span class="self">self</span>.inner.forget_response(req).<span class="kw">await</span>;
+<a href=#111 id=111 data-nosnippet>111</a>    }
+<a href=#112 id=112 data-nosnippet>112</a>}
 </code></pre></div></section></main></body></html>

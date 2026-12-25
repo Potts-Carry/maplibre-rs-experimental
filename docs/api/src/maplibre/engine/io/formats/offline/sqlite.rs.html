@@ -12,10 +12,10 @@
 <a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span>rusqlite::{params, Connection, OptionalExtension};
 <a href=#13 id=13 data-nosnippet>13</a>
 <a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="self">self</span>::ops::{
-<a href=#15 id=15 data-nosnippet>15</a>    decode_resource_blob, encode_resource_blob, enforce_ambient_budget, gc_orphaned_non_ambient,
-<a href=#16 id=16 data-nosnippet>16</a>    is_url_pinned, kind_to_i32, merge_database_sync, pinned_tile_count, query_region_status,
-<a href=#17 id=17 data-nosnippet>17</a>    read_max_ambient_bytes, read_tile_limit, sql_err, SqliteInner, CFG_MAX_AMBIENT_BYTES,
-<a href=#18 id=18 data-nosnippet>18</a>    CFG_TILE_COUNT_LIMIT, DEFAULT_AMBIENT_BYTES, SCHEMA_SQL,
+<a href=#15 id=15 data-nosnippet>15</a>    decode_resource_blob, delete_unpinned, encode_resource_blob, enforce_ambient_budget,
+<a href=#16 id=16 data-nosnippet>16</a>    gc_orphaned_non_ambient, is_url_pinned, kind_to_i32, merge_database_sync, pinned_tile_count,
+<a href=#17 id=17 data-nosnippet>17</a>    query_region_status, read_max_ambient_bytes, read_tile_limit, sql_err, SqliteInner,
+<a href=#18 id=18 data-nosnippet>18</a>    CFG_MAX_AMBIENT_BYTES, CFG_TILE_COUNT_LIMIT, DEFAULT_AMBIENT_BYTES, SCHEMA_SQL,
 <a href=#19 id=19 data-nosnippet>19</a>};
 <a href=#20 id=20 data-nosnippet>20</a><span class="kw">use super</span>::{
 <a href=#21 id=21 data-nosnippet>21</a>    region::OfflineRegionDefinition,
@@ -396,101 +396,106 @@
 <a href=#396 id=396 data-nosnippet>396</a>        .<span class="kw">await</span><span class="question-mark">?
 <a href=#397 id=397 data-nosnippet>397</a>    </span>}
 <a href=#398 id=398 data-nosnippet>398</a>
-<a href=#399 id=399 data-nosnippet>399</a>    <span class="kw">async fn </span>delete_region(<span class="kw-2">&amp;</span><span class="self">self</span>, id: OfflineRegionId) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
-<a href=#400 id=400 data-nosnippet>400</a>        <span class="kw">let </span>inner = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner);
-<a href=#401 id=401 data-nosnippet>401</a>        run_cpu_bound(<span class="kw">move </span>|| {
-<a href=#402 id=402 data-nosnippet>402</a>            <span class="kw">let </span><span class="kw-2">mut </span>conn = inner.lock();
-<a href=#403 id=403 data-nosnippet>403</a>            <span class="kw">let </span>tx = conn.transaction().map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#404 id=404 data-nosnippet>404</a>            tx.execute(
-<a href=#405 id=405 data-nosnippet>405</a>                <span class="string">"DELETE FROM region_resources WHERE region_id = ?1"</span>,
-<a href=#406 id=406 data-nosnippet>406</a>                <span class="macro">params!</span>[id.<span class="number">0</span>],
-<a href=#407 id=407 data-nosnippet>407</a>            )
-<a href=#408 id=408 data-nosnippet>408</a>            .map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#409 id=409 data-nosnippet>409</a>            <span class="kw">let </span>deleted = tx
-<a href=#410 id=410 data-nosnippet>410</a>                .execute(<span class="string">"DELETE FROM regions WHERE id = ?1"</span>, <span class="macro">params!</span>[id.<span class="number">0</span>])
-<a href=#411 id=411 data-nosnippet>411</a>                .map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#412 id=412 data-nosnippet>412</a>            <span class="kw">if </span>deleted == <span class="number">0 </span>{
-<a href=#413 id=413 data-nosnippet>413</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(OfflineStoreError::RegionNotFound(id));
-<a href=#414 id=414 data-nosnippet>414</a>            }
-<a href=#415 id=415 data-nosnippet>415</a>            gc_orphaned_non_ambient(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
-<a href=#416 id=416 data-nosnippet>416</a>            enforce_ambient_budget(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
-<a href=#417 id=417 data-nosnippet>417</a>            tx.commit().map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#418 id=418 data-nosnippet>418</a>            <span class="prelude-val">Ok</span>(())
-<a href=#419 id=419 data-nosnippet>419</a>        })
-<a href=#420 id=420 data-nosnippet>420</a>        .<span class="kw">await</span><span class="question-mark">?
-<a href=#421 id=421 data-nosnippet>421</a>    </span>}
-<a href=#422 id=422 data-nosnippet>422</a>
-<a href=#423 id=423 data-nosnippet>423</a>    <span class="kw">async fn </span>invalidate_region(<span class="kw-2">&amp;</span><span class="self">self</span>, id: OfflineRegionId) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
-<a href=#424 id=424 data-nosnippet>424</a>        <span class="kw">let </span>inner = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner);
-<a href=#425 id=425 data-nosnippet>425</a>        run_cpu_bound(<span class="kw">move </span>|| {
-<a href=#426 id=426 data-nosnippet>426</a>            <span class="kw">let </span><span class="kw-2">mut </span>conn = inner.lock();
-<a href=#427 id=427 data-nosnippet>427</a>            <span class="kw">let </span>tx = conn.transaction().map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#428 id=428 data-nosnippet>428</a>            <span class="kw">let </span>updated = tx
-<a href=#429 id=429 data-nosnippet>429</a>                .execute(
-<a href=#430 id=430 data-nosnippet>430</a>                    <span class="string">"UPDATE regions SET complete = 0 WHERE id = ?1"</span>,
-<a href=#431 id=431 data-nosnippet>431</a>                    <span class="macro">params!</span>[id.<span class="number">0</span>],
-<a href=#432 id=432 data-nosnippet>432</a>                )
-<a href=#433 id=433 data-nosnippet>433</a>                .map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#434 id=434 data-nosnippet>434</a>            <span class="kw">if </span>updated == <span class="number">0 </span>{
-<a href=#435 id=435 data-nosnippet>435</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(OfflineStoreError::RegionNotFound(id));
-<a href=#436 id=436 data-nosnippet>436</a>            }
-<a href=#437 id=437 data-nosnippet>437</a>            tx.execute(
-<a href=#438 id=438 data-nosnippet>438</a>                <span class="string">"DELETE FROM region_resources WHERE region_id = ?1"</span>,
-<a href=#439 id=439 data-nosnippet>439</a>                <span class="macro">params!</span>[id.<span class="number">0</span>],
-<a href=#440 id=440 data-nosnippet>440</a>            )
-<a href=#441 id=441 data-nosnippet>441</a>            .map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#442 id=442 data-nosnippet>442</a>            gc_orphaned_non_ambient(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
-<a href=#443 id=443 data-nosnippet>443</a>            enforce_ambient_budget(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
-<a href=#444 id=444 data-nosnippet>444</a>            tx.commit().map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#445 id=445 data-nosnippet>445</a>            <span class="prelude-val">Ok</span>(())
-<a href=#446 id=446 data-nosnippet>446</a>        })
-<a href=#447 id=447 data-nosnippet>447</a>        .<span class="kw">await</span><span class="question-mark">?
-<a href=#448 id=448 data-nosnippet>448</a>    </span>}
-<a href=#449 id=449 data-nosnippet>449</a>
-<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">async fn </span>set_maximum_ambient_bytes(<span class="kw-2">&amp;</span><span class="self">self</span>, max_bytes: u64) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
-<a href=#451 id=451 data-nosnippet>451</a>        <span class="kw">let </span>inner = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner);
-<a href=#452 id=452 data-nosnippet>452</a>        run_cpu_bound(<span class="kw">move </span>|| {
-<a href=#453 id=453 data-nosnippet>453</a>            <span class="kw">let </span><span class="kw-2">mut </span>conn = inner.lock();
-<a href=#454 id=454 data-nosnippet>454</a>            <span class="kw">let </span>tx = conn.transaction().map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#455 id=455 data-nosnippet>455</a>            <span class="kw">let </span>clamped = i64::try_from(max_bytes).unwrap_or(i64::MAX);
-<a href=#456 id=456 data-nosnippet>456</a>            tx.execute(
-<a href=#457 id=457 data-nosnippet>457</a>                <span class="string">"INSERT INTO offline_config (key, value) VALUES (?1, ?2)
-<a href=#458 id=458 data-nosnippet>458</a>                 ON CONFLICT(key) DO UPDATE SET value = excluded.value"</span>,
-<a href=#459 id=459 data-nosnippet>459</a>                <span class="macro">params!</span>[CFG_MAX_AMBIENT_BYTES, clamped],
-<a href=#460 id=460 data-nosnippet>460</a>            )
-<a href=#461 id=461 data-nosnippet>461</a>            .map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#462 id=462 data-nosnippet>462</a>            enforce_ambient_budget(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
-<a href=#463 id=463 data-nosnippet>463</a>            tx.commit().map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#464 id=464 data-nosnippet>464</a>            <span class="prelude-val">Ok</span>(())
-<a href=#465 id=465 data-nosnippet>465</a>        })
-<a href=#466 id=466 data-nosnippet>466</a>        .<span class="kw">await</span><span class="question-mark">?
-<a href=#467 id=467 data-nosnippet>467</a>    </span>}
-<a href=#468 id=468 data-nosnippet>468</a>
-<a href=#469 id=469 data-nosnippet>469</a>    <span class="kw">async fn </span>set_tile_count_limit(<span class="kw-2">&amp;</span><span class="self">self</span>, limit: <span class="prelude-ty">Option</span>&lt;u64&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
-<a href=#470 id=470 data-nosnippet>470</a>        <span class="kw">let </span>inner = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner);
-<a href=#471 id=471 data-nosnippet>471</a>        run_cpu_bound(<span class="kw">move </span>|| {
-<a href=#472 id=472 data-nosnippet>472</a>            <span class="kw">let </span>conn = inner.lock();
-<a href=#473 id=473 data-nosnippet>473</a>            <span class="kw">match </span>limit {
-<a href=#474 id=474 data-nosnippet>474</a>                <span class="prelude-val">Some</span>(max_tiles) =&gt; {
-<a href=#475 id=475 data-nosnippet>475</a>                    <span class="kw">let </span>clamped = i64::try_from(max_tiles).unwrap_or(i64::MAX);
-<a href=#476 id=476 data-nosnippet>476</a>                    conn.execute(
-<a href=#477 id=477 data-nosnippet>477</a>                        <span class="string">"INSERT INTO offline_config (key, value) VALUES (?1, ?2)
-<a href=#478 id=478 data-nosnippet>478</a>                         ON CONFLICT(key) DO UPDATE SET value = excluded.value"</span>,
-<a href=#479 id=479 data-nosnippet>479</a>                        <span class="macro">params!</span>[CFG_TILE_COUNT_LIMIT, clamped],
-<a href=#480 id=480 data-nosnippet>480</a>                    )
-<a href=#481 id=481 data-nosnippet>481</a>                    .map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#482 id=482 data-nosnippet>482</a>                }
-<a href=#483 id=483 data-nosnippet>483</a>                <span class="prelude-val">None </span>=&gt; {
-<a href=#484 id=484 data-nosnippet>484</a>                    conn.execute(
-<a href=#485 id=485 data-nosnippet>485</a>                        <span class="string">"DELETE FROM offline_config WHERE key = ?1"</span>,
-<a href=#486 id=486 data-nosnippet>486</a>                        <span class="macro">params!</span>[CFG_TILE_COUNT_LIMIT],
-<a href=#487 id=487 data-nosnippet>487</a>                    )
-<a href=#488 id=488 data-nosnippet>488</a>                    .map_err(sql_err)<span class="question-mark">?</span>;
-<a href=#489 id=489 data-nosnippet>489</a>                }
-<a href=#490 id=490 data-nosnippet>490</a>            }
-<a href=#491 id=491 data-nosnippet>491</a>            <span class="prelude-val">Ok</span>(())
-<a href=#492 id=492 data-nosnippet>492</a>        })
-<a href=#493 id=493 data-nosnippet>493</a>        .<span class="kw">await</span><span class="question-mark">?
-<a href=#494 id=494 data-nosnippet>494</a>    </span>}
-<a href=#495 id=495 data-nosnippet>495</a>}
+<a href=#399 id=399 data-nosnippet>399</a>    <span class="kw">async fn </span>remove_ambient_resource(<span class="kw-2">&amp;</span><span class="self">self</span>, url: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
+<a href=#400 id=400 data-nosnippet>400</a>        <span class="kw">let </span>(url, inner) = (url.to_owned(), Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner));
+<a href=#401 id=401 data-nosnippet>401</a>        run_cpu_bound(<span class="kw">move </span>|| delete_unpinned(<span class="kw-2">&amp;</span>inner.lock(), <span class="kw-2">&amp;</span>url)).<span class="kw">await</span><span class="question-mark">?
+<a href=#402 id=402 data-nosnippet>402</a>    </span>}
+<a href=#403 id=403 data-nosnippet>403</a>
+<a href=#404 id=404 data-nosnippet>404</a>    <span class="kw">async fn </span>delete_region(<span class="kw-2">&amp;</span><span class="self">self</span>, id: OfflineRegionId) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
+<a href=#405 id=405 data-nosnippet>405</a>        <span class="kw">let </span>inner = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner);
+<a href=#406 id=406 data-nosnippet>406</a>        run_cpu_bound(<span class="kw">move </span>|| {
+<a href=#407 id=407 data-nosnippet>407</a>            <span class="kw">let </span><span class="kw-2">mut </span>conn = inner.lock();
+<a href=#408 id=408 data-nosnippet>408</a>            <span class="kw">let </span>tx = conn.transaction().map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#409 id=409 data-nosnippet>409</a>            tx.execute(
+<a href=#410 id=410 data-nosnippet>410</a>                <span class="string">"DELETE FROM region_resources WHERE region_id = ?1"</span>,
+<a href=#411 id=411 data-nosnippet>411</a>                <span class="macro">params!</span>[id.<span class="number">0</span>],
+<a href=#412 id=412 data-nosnippet>412</a>            )
+<a href=#413 id=413 data-nosnippet>413</a>            .map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#414 id=414 data-nosnippet>414</a>            <span class="kw">let </span>deleted = tx
+<a href=#415 id=415 data-nosnippet>415</a>                .execute(<span class="string">"DELETE FROM regions WHERE id = ?1"</span>, <span class="macro">params!</span>[id.<span class="number">0</span>])
+<a href=#416 id=416 data-nosnippet>416</a>                .map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#417 id=417 data-nosnippet>417</a>            <span class="kw">if </span>deleted == <span class="number">0 </span>{
+<a href=#418 id=418 data-nosnippet>418</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(OfflineStoreError::RegionNotFound(id));
+<a href=#419 id=419 data-nosnippet>419</a>            }
+<a href=#420 id=420 data-nosnippet>420</a>            gc_orphaned_non_ambient(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
+<a href=#421 id=421 data-nosnippet>421</a>            enforce_ambient_budget(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
+<a href=#422 id=422 data-nosnippet>422</a>            tx.commit().map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#423 id=423 data-nosnippet>423</a>            <span class="prelude-val">Ok</span>(())
+<a href=#424 id=424 data-nosnippet>424</a>        })
+<a href=#425 id=425 data-nosnippet>425</a>        .<span class="kw">await</span><span class="question-mark">?
+<a href=#426 id=426 data-nosnippet>426</a>    </span>}
+<a href=#427 id=427 data-nosnippet>427</a>
+<a href=#428 id=428 data-nosnippet>428</a>    <span class="kw">async fn </span>invalidate_region(<span class="kw-2">&amp;</span><span class="self">self</span>, id: OfflineRegionId) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
+<a href=#429 id=429 data-nosnippet>429</a>        <span class="kw">let </span>inner = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner);
+<a href=#430 id=430 data-nosnippet>430</a>        run_cpu_bound(<span class="kw">move </span>|| {
+<a href=#431 id=431 data-nosnippet>431</a>            <span class="kw">let </span><span class="kw-2">mut </span>conn = inner.lock();
+<a href=#432 id=432 data-nosnippet>432</a>            <span class="kw">let </span>tx = conn.transaction().map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#433 id=433 data-nosnippet>433</a>            <span class="kw">let </span>updated = tx
+<a href=#434 id=434 data-nosnippet>434</a>                .execute(
+<a href=#435 id=435 data-nosnippet>435</a>                    <span class="string">"UPDATE regions SET complete = 0 WHERE id = ?1"</span>,
+<a href=#436 id=436 data-nosnippet>436</a>                    <span class="macro">params!</span>[id.<span class="number">0</span>],
+<a href=#437 id=437 data-nosnippet>437</a>                )
+<a href=#438 id=438 data-nosnippet>438</a>                .map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#439 id=439 data-nosnippet>439</a>            <span class="kw">if </span>updated == <span class="number">0 </span>{
+<a href=#440 id=440 data-nosnippet>440</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(OfflineStoreError::RegionNotFound(id));
+<a href=#441 id=441 data-nosnippet>441</a>            }
+<a href=#442 id=442 data-nosnippet>442</a>            tx.execute(
+<a href=#443 id=443 data-nosnippet>443</a>                <span class="string">"DELETE FROM region_resources WHERE region_id = ?1"</span>,
+<a href=#444 id=444 data-nosnippet>444</a>                <span class="macro">params!</span>[id.<span class="number">0</span>],
+<a href=#445 id=445 data-nosnippet>445</a>            )
+<a href=#446 id=446 data-nosnippet>446</a>            .map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#447 id=447 data-nosnippet>447</a>            gc_orphaned_non_ambient(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
+<a href=#448 id=448 data-nosnippet>448</a>            enforce_ambient_budget(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
+<a href=#449 id=449 data-nosnippet>449</a>            tx.commit().map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#450 id=450 data-nosnippet>450</a>            <span class="prelude-val">Ok</span>(())
+<a href=#451 id=451 data-nosnippet>451</a>        })
+<a href=#452 id=452 data-nosnippet>452</a>        .<span class="kw">await</span><span class="question-mark">?
+<a href=#453 id=453 data-nosnippet>453</a>    </span>}
+<a href=#454 id=454 data-nosnippet>454</a>
+<a href=#455 id=455 data-nosnippet>455</a>    <span class="kw">async fn </span>set_maximum_ambient_bytes(<span class="kw-2">&amp;</span><span class="self">self</span>, max_bytes: u64) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
+<a href=#456 id=456 data-nosnippet>456</a>        <span class="kw">let </span>inner = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner);
+<a href=#457 id=457 data-nosnippet>457</a>        run_cpu_bound(<span class="kw">move </span>|| {
+<a href=#458 id=458 data-nosnippet>458</a>            <span class="kw">let </span><span class="kw-2">mut </span>conn = inner.lock();
+<a href=#459 id=459 data-nosnippet>459</a>            <span class="kw">let </span>tx = conn.transaction().map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#460 id=460 data-nosnippet>460</a>            <span class="kw">let </span>clamped = i64::try_from(max_bytes).unwrap_or(i64::MAX);
+<a href=#461 id=461 data-nosnippet>461</a>            tx.execute(
+<a href=#462 id=462 data-nosnippet>462</a>                <span class="string">"INSERT INTO offline_config (key, value) VALUES (?1, ?2)
+<a href=#463 id=463 data-nosnippet>463</a>                 ON CONFLICT(key) DO UPDATE SET value = excluded.value"</span>,
+<a href=#464 id=464 data-nosnippet>464</a>                <span class="macro">params!</span>[CFG_MAX_AMBIENT_BYTES, clamped],
+<a href=#465 id=465 data-nosnippet>465</a>            )
+<a href=#466 id=466 data-nosnippet>466</a>            .map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#467 id=467 data-nosnippet>467</a>            enforce_ambient_budget(<span class="kw-2">&amp;</span>tx)<span class="question-mark">?</span>;
+<a href=#468 id=468 data-nosnippet>468</a>            tx.commit().map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#469 id=469 data-nosnippet>469</a>            <span class="prelude-val">Ok</span>(())
+<a href=#470 id=470 data-nosnippet>470</a>        })
+<a href=#471 id=471 data-nosnippet>471</a>        .<span class="kw">await</span><span class="question-mark">?
+<a href=#472 id=472 data-nosnippet>472</a>    </span>}
+<a href=#473 id=473 data-nosnippet>473</a>
+<a href=#474 id=474 data-nosnippet>474</a>    <span class="kw">async fn </span>set_tile_count_limit(<span class="kw-2">&amp;</span><span class="self">self</span>, limit: <span class="prelude-ty">Option</span>&lt;u64&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;(), OfflineStoreError&gt; {
+<a href=#475 id=475 data-nosnippet>475</a>        <span class="kw">let </span>inner = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.inner);
+<a href=#476 id=476 data-nosnippet>476</a>        run_cpu_bound(<span class="kw">move </span>|| {
+<a href=#477 id=477 data-nosnippet>477</a>            <span class="kw">let </span>conn = inner.lock();
+<a href=#478 id=478 data-nosnippet>478</a>            <span class="kw">match </span>limit {
+<a href=#479 id=479 data-nosnippet>479</a>                <span class="prelude-val">Some</span>(max_tiles) =&gt; {
+<a href=#480 id=480 data-nosnippet>480</a>                    <span class="kw">let </span>clamped = i64::try_from(max_tiles).unwrap_or(i64::MAX);
+<a href=#481 id=481 data-nosnippet>481</a>                    conn.execute(
+<a href=#482 id=482 data-nosnippet>482</a>                        <span class="string">"INSERT INTO offline_config (key, value) VALUES (?1, ?2)
+<a href=#483 id=483 data-nosnippet>483</a>                         ON CONFLICT(key) DO UPDATE SET value = excluded.value"</span>,
+<a href=#484 id=484 data-nosnippet>484</a>                        <span class="macro">params!</span>[CFG_TILE_COUNT_LIMIT, clamped],
+<a href=#485 id=485 data-nosnippet>485</a>                    )
+<a href=#486 id=486 data-nosnippet>486</a>                    .map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#487 id=487 data-nosnippet>487</a>                }
+<a href=#488 id=488 data-nosnippet>488</a>                <span class="prelude-val">None </span>=&gt; {
+<a href=#489 id=489 data-nosnippet>489</a>                    conn.execute(
+<a href=#490 id=490 data-nosnippet>490</a>                        <span class="string">"DELETE FROM offline_config WHERE key = ?1"</span>,
+<a href=#491 id=491 data-nosnippet>491</a>                        <span class="macro">params!</span>[CFG_TILE_COUNT_LIMIT],
+<a href=#492 id=492 data-nosnippet>492</a>                    )
+<a href=#493 id=493 data-nosnippet>493</a>                    .map_err(sql_err)<span class="question-mark">?</span>;
+<a href=#494 id=494 data-nosnippet>494</a>                }
+<a href=#495 id=495 data-nosnippet>495</a>            }
+<a href=#496 id=496 data-nosnippet>496</a>            <span class="prelude-val">Ok</span>(())
+<a href=#497 id=497 data-nosnippet>497</a>        })
+<a href=#498 id=498 data-nosnippet>498</a>        .<span class="kw">await</span><span class="question-mark">?
+<a href=#499 id=499 data-nosnippet>499</a>    </span>}
+<a href=#500 id=500 data-nosnippet>500</a>}
 </code></pre></div></section></main></body></html>

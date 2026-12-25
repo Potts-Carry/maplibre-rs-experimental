@@ -4,7 +4,7 @@
 <a href=#4 id=4 data-nosnippet>4</a>
 <a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span>rustc_hash::FxHashSet;
 <a href=#6 id=6 data-nosnippet>6</a>
-<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use super</span>::{observed_now, RequestKind, TileRequestRetries};
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use super</span>::{observed_now, state::RetryState, RequestKind, TileRequestRetries};
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use crate</span>::{coords::WorldTileCoords, tcs::world::World};
 <a href=#9 id=9 data-nosnippet>9</a>
 <a href=#10 id=10 data-nosnippet>10</a><span class="doccomment">/// Tracks only tiles with an in-flight attempt or an active retry deadline per [`RequestKind`],
@@ -30,7 +30,7 @@
 <a href=#30 id=30 data-nosnippet>30</a></span><span class="attr">#[derive(Default)]
 <a href=#31 id=31 data-nosnippet>31</a></span><span class="kw">struct </span>CancelledAttempts(Vec&lt;u64&gt;);
 <a href=#32 id=32 data-nosnippet>32</a>
-<a href=#33 id=33 data-nosnippet>33</a><span class="kw">fn </span>slot&lt;T&gt;(arr: <span class="kw-2">&amp;</span>[T; <span class="number">3</span>], kind: RequestKind) -&gt; <span class="kw-2">&amp;</span>T {
+<a href=#33 id=33 data-nosnippet>33</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>slot&lt;T&gt;(arr: <span class="kw-2">&amp;</span>[T; <span class="number">3</span>], kind: RequestKind) -&gt; <span class="kw-2">&amp;</span>T {
 <a href=#34 id=34 data-nosnippet>34</a>    <span class="kw">let </span>[raster, dem, vector] = arr;
 <a href=#35 id=35 data-nosnippet>35</a>    <span class="kw">match </span>kind {
 <a href=#36 id=36 data-nosnippet>36</a>        RequestKind::Raster =&gt; raster,
@@ -39,7 +39,7 @@
 <a href=#39 id=39 data-nosnippet>39</a>    }
 <a href=#40 id=40 data-nosnippet>40</a>}
 <a href=#41 id=41 data-nosnippet>41</a>
-<a href=#42 id=42 data-nosnippet>42</a><span class="kw">fn </span>slot_mut&lt;T&gt;(arr: <span class="kw-2">&amp;mut </span>[T; <span class="number">3</span>], kind: RequestKind) -&gt; <span class="kw-2">&amp;mut </span>T {
+<a href=#42 id=42 data-nosnippet>42</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>slot_mut&lt;T&gt;(arr: <span class="kw-2">&amp;mut </span>[T; <span class="number">3</span>], kind: RequestKind) -&gt; <span class="kw-2">&amp;mut </span>T {
 <a href=#43 id=43 data-nosnippet>43</a>    <span class="kw">let </span>[raster, dem, vector] = arr;
 <a href=#44 id=44 data-nosnippet>44</a>    <span class="kw">match </span>kind {
 <a href=#45 id=45 data-nosnippet>45</a>        RequestKind::Raster =&gt; raster,
@@ -120,322 +120,335 @@
 <a href=#120 id=120 data-nosnippet>120</a>}
 <a href=#121 id=121 data-nosnippet>121</a>
 <a href=#122 id=122 data-nosnippet>122</a><span class="kw">fn </span>has_due_scheduled_tile(world: <span class="kw-2">&amp;</span>World, index: <span class="kw-2">&amp;</span>RetryIndex, now: Duration) -&gt; bool {
-<a href=#123 id=123 data-nosnippet>123</a>    REQUEST_KINDS
-<a href=#124 id=124 data-nosnippet>124</a>        .into_iter()
-<a href=#125 id=125 data-nosnippet>125</a>        .zip(<span class="kw-2">&amp;</span>index.scheduled)
-<a href=#126 id=126 data-nosnippet>126</a>        .any(|(kind, scheduled)| {
-<a href=#127 id=127 data-nosnippet>127</a>            scheduled.iter().any(|<span class="kw-2">&amp;</span>coords| {
-<a href=#128 id=128 data-nosnippet>128</a>                world
-<a href=#129 id=129 data-nosnippet>129</a>                    .tiles
-<a href=#130 id=130 data-nosnippet>130</a>                    .query::&lt;<span class="kw-2">&amp;</span>TileRequestRetries&gt;(coords)
-<a href=#131 id=131 data-nosnippet>131</a>                    .is_some_and(|retries| retries.slot(kind).retry_due(now))
-<a href=#132 id=132 data-nosnippet>132</a>            })
-<a href=#133 id=133 data-nosnippet>133</a>        })
-<a href=#134 id=134 data-nosnippet>134</a>}
-<a href=#135 id=135 data-nosnippet>135</a>
-<a href=#136 id=136 data-nosnippet>136</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>needs_frame_indexed(world: <span class="kw-2">&amp;</span>World, now: <span class="prelude-ty">Option</span>&lt;Duration&gt;) -&gt; bool {
-<a href=#137 id=137 data-nosnippet>137</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(index) = world.resources.get::&lt;RetryIndex&gt;() <span class="kw">else </span>{
-<a href=#138 id=138 data-nosnippet>138</a>        <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#139 id=139 data-nosnippet>139</a>    };
-<a href=#140 id=140 data-nosnippet>140</a>    <span class="kw">if </span>has_pending_tile(world, index) {
-<a href=#141 id=141 data-nosnippet>141</a>        <span class="kw">return </span><span class="bool-val">true</span>;
-<a href=#142 id=142 data-nosnippet>142</a>    }
-<a href=#143 id=143 data-nosnippet>143</a>    <span class="kw">if </span>index.scheduled.iter().all(FxHashSet::is_empty) {
-<a href=#144 id=144 data-nosnippet>144</a>        <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#145 id=145 data-nosnippet>145</a>    }
-<a href=#146 id=146 data-nosnippet>146</a>    has_due_scheduled_tile(world, index, <span class="kw">super</span>::observed_now_at(world, now))
+<a href=#123 id=123 data-nosnippet>123</a>    any_scheduled(world, index, |state| state.retry_due(now))
+<a href=#124 id=124 data-nosnippet>124</a>}
+<a href=#125 id=125 data-nosnippet>125</a>
+<a href=#126 id=126 data-nosnippet>126</a><span class="kw">fn </span>any_scheduled(world: <span class="kw-2">&amp;</span>World, index: <span class="kw-2">&amp;</span>RetryIndex, is: <span class="kw">impl </span>Fn(<span class="kw-2">&amp;</span>RetryState) -&gt; bool) -&gt; bool {
+<a href=#127 id=127 data-nosnippet>127</a>    REQUEST_KINDS
+<a href=#128 id=128 data-nosnippet>128</a>        .into_iter()
+<a href=#129 id=129 data-nosnippet>129</a>        .zip(<span class="kw-2">&amp;</span>index.scheduled)
+<a href=#130 id=130 data-nosnippet>130</a>        .any(|(kind, scheduled)| {
+<a href=#131 id=131 data-nosnippet>131</a>            scheduled.iter().any(|<span class="kw-2">&amp;</span>coords| {
+<a href=#132 id=132 data-nosnippet>132</a>                world
+<a href=#133 id=133 data-nosnippet>133</a>                    .tiles
+<a href=#134 id=134 data-nosnippet>134</a>                    .query::&lt;<span class="kw-2">&amp;</span>TileRequestRetries&gt;(coords)
+<a href=#135 id=135 data-nosnippet>135</a>                    .is_some_and(|retries| is(retries.slot(kind)))
+<a href=#136 id=136 data-nosnippet>136</a>            })
+<a href=#137 id=137 data-nosnippet>137</a>        })
+<a href=#138 id=138 data-nosnippet>138</a>}
+<a href=#139 id=139 data-nosnippet>139</a>
+<a href=#140 id=140 data-nosnippet>140</a><span class="doccomment">/// Whether a tile in view waits for a retry that is likely to bring it, which one that failed
+<a href=#141 id=141 data-nosnippet>141</a>/// for good does not.
+<a href=#142 id=142 data-nosnippet>142</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>awaits_retry(world: <span class="kw-2">&amp;</span>World) -&gt; bool {
+<a href=#143 id=143 data-nosnippet>143</a>    world
+<a href=#144 id=144 data-nosnippet>144</a>        .resources
+<a href=#145 id=145 data-nosnippet>145</a>        .get::&lt;RetryIndex&gt;()
+<a href=#146 id=146 data-nosnippet>146</a>        .is_some_and(|index| any_scheduled(world, index, RetryState::awaits_visible_retry))
 <a href=#147 id=147 data-nosnippet>147</a>}
 <a href=#148 id=148 data-nosnippet>148</a>
-<a href=#149 id=149 data-nosnippet>149</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>kind_has_due_retry_indexed(world: <span class="kw-2">&amp;</span>World, kind: RequestKind) -&gt; bool {
+<a href=#149 id=149 data-nosnippet>149</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>needs_frame_indexed(world: <span class="kw-2">&amp;</span>World, now: <span class="prelude-ty">Option</span>&lt;Duration&gt;) -&gt; bool {
 <a href=#150 id=150 data-nosnippet>150</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(index) = world.resources.get::&lt;RetryIndex&gt;() <span class="kw">else </span>{
 <a href=#151 id=151 data-nosnippet>151</a>        <span class="kw">return </span><span class="bool-val">false</span>;
 <a href=#152 id=152 data-nosnippet>152</a>    };
-<a href=#153 id=153 data-nosnippet>153</a>    <span class="kw">let </span>scheduled = slot(<span class="kw-2">&amp;</span>index.scheduled, kind);
-<a href=#154 id=154 data-nosnippet>154</a>    <span class="kw">if </span>scheduled.is_empty() {
-<a href=#155 id=155 data-nosnippet>155</a>        <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#156 id=156 data-nosnippet>156</a>    }
-<a href=#157 id=157 data-nosnippet>157</a>    <span class="kw">let </span>now = observed_now(world);
-<a href=#158 id=158 data-nosnippet>158</a>    scheduled.iter().any(|<span class="kw-2">&amp;</span>coords| {
-<a href=#159 id=159 data-nosnippet>159</a>        world
-<a href=#160 id=160 data-nosnippet>160</a>            .tiles
-<a href=#161 id=161 data-nosnippet>161</a>            .query::&lt;<span class="kw-2">&amp;</span>TileRequestRetries&gt;(coords)
-<a href=#162 id=162 data-nosnippet>162</a>            .is_some_and(|retries| retries.slot(kind).retry_due(now))
-<a href=#163 id=163 data-nosnippet>163</a>    })
-<a href=#164 id=164 data-nosnippet>164</a>}
-<a href=#165 id=165 data-nosnippet>165</a>
-<a href=#166 id=166 data-nosnippet>166</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>next_retry_delay_indexed(world: <span class="kw-2">&amp;</span>World, now: <span class="prelude-ty">Option</span>&lt;Duration&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;Duration&gt; {
-<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">let </span>index = world.resources.get::&lt;RetryIndex&gt;()<span class="question-mark">?</span>;
-<a href=#168 id=168 data-nosnippet>168</a>    <span class="kw">if </span>index.scheduled.iter().all(FxHashSet::is_empty) {
-<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#170 id=170 data-nosnippet>170</a>    }
-<a href=#171 id=171 data-nosnippet>171</a>    <span class="kw">let </span>now = <span class="kw">super</span>::observed_now_at(world, now);
-<a href=#172 id=172 data-nosnippet>172</a>    <span class="kw">let </span><span class="kw-2">mut </span>shortest: <span class="prelude-ty">Option</span>&lt;Duration&gt; = <span class="prelude-val">None</span>;
-<a href=#173 id=173 data-nosnippet>173</a>    <span class="kw">for </span>(kind, scheduled) <span class="kw">in </span>REQUEST_KINDS.into_iter().zip(<span class="kw-2">&amp;</span>index.scheduled) {
-<a href=#174 id=174 data-nosnippet>174</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>coords <span class="kw">in </span>scheduled {
-<a href=#175 id=175 data-nosnippet>175</a>            <span class="kw">let </span><span class="prelude-val">Some</span>(retries) = world.tiles.query::&lt;<span class="kw-2">&amp;</span>TileRequestRetries&gt;(coords) <span class="kw">else </span>{
-<a href=#176 id=176 data-nosnippet>176</a>                <span class="kw">continue</span>;
-<a href=#177 id=177 data-nosnippet>177</a>            };
-<a href=#178 id=178 data-nosnippet>178</a>            <span class="kw">let </span>state = retries.slot(kind);
-<a href=#179 id=179 data-nosnippet>179</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(due) = state.visible_deadline() {
-<a href=#180 id=180 data-nosnippet>180</a>                <span class="kw">let </span>wait = due.saturating_sub(now);
-<a href=#181 id=181 data-nosnippet>181</a>                shortest = <span class="prelude-val">Some</span>(shortest.map_or(wait, |prev| prev.min(wait)));
-<a href=#182 id=182 data-nosnippet>182</a>            }
-<a href=#183 id=183 data-nosnippet>183</a>        }
-<a href=#184 id=184 data-nosnippet>184</a>    }
-<a href=#185 id=185 data-nosnippet>185</a>    shortest
-<a href=#186 id=186 data-nosnippet>186</a>}
-<a href=#187 id=187 data-nosnippet>187</a>
-<a href=#188 id=188 data-nosnippet>188</a><span class="kw">fn </span>sync_out_of_view_flags&lt;S: std::hash::BuildHasher&gt;(
-<a href=#189 id=189 data-nosnippet>189</a>    world: <span class="kw-2">&amp;mut </span>World,
-<a href=#190 id=190 data-nosnippet>190</a>    kind: RequestKind,
-<a href=#191 id=191 data-nosnippet>191</a>    coords: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
-<a href=#192 id=192 data-nosnippet>192</a>) {
-<a href=#193 id=193 data-nosnippet>193</a>    <span class="kw">let </span><span class="kw">crate</span>::tcs::world::World { resources, tiles } = world;
-<a href=#194 id=194 data-nosnippet>194</a>    <span class="kw">let </span>retry_idx = resources.get_or_init_mut::&lt;RetryIndex&gt;();
-<a href=#195 id=195 data-nosnippet>195</a>    <span class="kw">let </span><span class="kw-2">mut </span>active = std::mem::take(<span class="kw-2">&amp;mut </span>retry_idx.active_scratch);
-<a href=#196 id=196 data-nosnippet>196</a>    active.clear();
-<a href=#197 id=197 data-nosnippet>197</a>    active.extend(
-<a href=#198 id=198 data-nosnippet>198</a>        slot(<span class="kw-2">&amp;</span>retry_idx.pending, kind)
-<a href=#199 id=199 data-nosnippet>199</a>            .iter()
-<a href=#200 id=200 data-nosnippet>200</a>            .chain(slot(<span class="kw-2">&amp;</span>retry_idx.scheduled, kind).iter())
-<a href=#201 id=201 data-nosnippet>201</a>            .copied(),
-<a href=#202 id=202 data-nosnippet>202</a>    );
-<a href=#203 id=203 data-nosnippet>203</a>    <span class="kw">let </span><span class="kw-2">mut </span>missing = std::mem::take(<span class="kw-2">&amp;mut </span>retry_idx.missing_scratch);
-<a href=#204 id=204 data-nosnippet>204</a>    missing.clear();
-<a href=#205 id=205 data-nosnippet>205</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>held <span class="kw">in </span><span class="kw-2">&amp;</span>active {
-<a href=#206 id=206 data-nosnippet>206</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(retries) = tiles.query_mut::&lt;<span class="kw-2">&amp;mut </span>TileRequestRetries&gt;(held) {
-<a href=#207 id=207 data-nosnippet>207</a>            <span class="kw">if </span>!retries
-<a href=#208 id=208 data-nosnippet>208</a>                .slot_mut(kind)
-<a href=#209 id=209 data-nosnippet>209</a>                .sync_view_presence(coords.contains(<span class="kw-2">&amp;</span>held))
-<a href=#210 id=210 data-nosnippet>210</a>            {
-<a href=#211 id=211 data-nosnippet>211</a>                missing.push(held);
-<a href=#212 id=212 data-nosnippet>212</a>            }
-<a href=#213 id=213 data-nosnippet>213</a>        } <span class="kw">else </span>{
-<a href=#214 id=214 data-nosnippet>214</a>            missing.push(held);
-<a href=#215 id=215 data-nosnippet>215</a>        }
-<a href=#216 id=216 data-nosnippet>216</a>    }
-<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>gone <span class="kw">in </span><span class="kw-2">&amp;</span>missing {
-<a href=#218 id=218 data-nosnippet>218</a>        retry_idx.clear_kind(kind, gone);
-<a href=#219 id=219 data-nosnippet>219</a>    }
-<a href=#220 id=220 data-nosnippet>220</a>    active.clear();
-<a href=#221 id=221 data-nosnippet>221</a>    retry_idx.active_scratch = active;
-<a href=#222 id=222 data-nosnippet>222</a>    missing.clear();
-<a href=#223 id=223 data-nosnippet>223</a>    retry_idx.missing_scratch = missing;
-<a href=#224 id=224 data-nosnippet>224</a>}
-<a href=#225 id=225 data-nosnippet>225</a>
-<a href=#226 id=226 data-nosnippet>226</a><span class="kw">fn </span>set_matches&lt;S: std::hash::BuildHasher&gt;(
-<a href=#227 id=227 data-nosnippet>227</a>    prev: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>FxHashSet&lt;WorldTileCoords&gt;&gt;,
-<a href=#228 id=228 data-nosnippet>228</a>    coords: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
-<a href=#229 id=229 data-nosnippet>229</a>) -&gt; bool {
-<a href=#230 id=230 data-nosnippet>230</a>    prev.is_some_and(|set| set.len() == coords.len() &amp;&amp; coords.iter().all(|c| set.contains(c)))
-<a href=#231 id=231 data-nosnippet>231</a>}
-<a href=#232 id=232 data-nosnippet>232</a>
-<a href=#233 id=233 data-nosnippet>233</a><span class="kw">fn </span>replace_wanted_set&lt;S: std::hash::BuildHasher&gt;(
-<a href=#234 id=234 data-nosnippet>234</a>    slot: <span class="kw-2">&amp;mut </span><span class="prelude-ty">Option</span>&lt;FxHashSet&lt;WorldTileCoords&gt;&gt;,
-<a href=#235 id=235 data-nosnippet>235</a>    coords: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
-<a href=#236 id=236 data-nosnippet>236</a>) {
-<a href=#237 id=237 data-nosnippet>237</a>    <span class="kw">let </span>want_slot = slot.get_or_insert_with(|| {
-<a href=#238 id=238 data-nosnippet>238</a>        FxHashSet::with_capacity_and_hasher(coords.len(), Default::default())
-<a href=#239 id=239 data-nosnippet>239</a>    });
-<a href=#240 id=240 data-nosnippet>240</a>    want_slot.clear();
-<a href=#241 id=241 data-nosnippet>241</a>    want_slot.extend(coords.iter().copied());
-<a href=#242 id=242 data-nosnippet>242</a>}
-<a href=#243 id=243 data-nosnippet>243</a>
-<a href=#244 id=244 data-nosnippet>244</a><span class="doccomment">/// Records the tiles a request family still wants, whether or not it requested them now.
-<a href=#245 id=245 data-nosnippet>245</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>want&lt;S: std::hash::BuildHasher&gt;(
-<a href=#246 id=246 data-nosnippet>246</a>    world: <span class="kw-2">&amp;mut </span>World,
-<a href=#247 id=247 data-nosnippet>247</a>    kind: RequestKind,
+<a href=#153 id=153 data-nosnippet>153</a>    <span class="kw">if </span>has_pending_tile(world, index) {
+<a href=#154 id=154 data-nosnippet>154</a>        <span class="kw">return </span><span class="bool-val">true</span>;
+<a href=#155 id=155 data-nosnippet>155</a>    }
+<a href=#156 id=156 data-nosnippet>156</a>    <span class="kw">if </span>index.scheduled.iter().all(FxHashSet::is_empty) {
+<a href=#157 id=157 data-nosnippet>157</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#158 id=158 data-nosnippet>158</a>    }
+<a href=#159 id=159 data-nosnippet>159</a>    has_due_scheduled_tile(world, index, <span class="kw">super</span>::observed_now_at(world, now))
+<a href=#160 id=160 data-nosnippet>160</a>}
+<a href=#161 id=161 data-nosnippet>161</a>
+<a href=#162 id=162 data-nosnippet>162</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>kind_has_due_retry_indexed(world: <span class="kw-2">&amp;</span>World, kind: RequestKind) -&gt; bool {
+<a href=#163 id=163 data-nosnippet>163</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(index) = world.resources.get::&lt;RetryIndex&gt;() <span class="kw">else </span>{
+<a href=#164 id=164 data-nosnippet>164</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#165 id=165 data-nosnippet>165</a>    };
+<a href=#166 id=166 data-nosnippet>166</a>    <span class="kw">let </span>scheduled = slot(<span class="kw-2">&amp;</span>index.scheduled, kind);
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">if </span>scheduled.is_empty() {
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#169 id=169 data-nosnippet>169</a>    }
+<a href=#170 id=170 data-nosnippet>170</a>    <span class="kw">let </span>now = observed_now(world);
+<a href=#171 id=171 data-nosnippet>171</a>    scheduled.iter().any(|<span class="kw-2">&amp;</span>coords| {
+<a href=#172 id=172 data-nosnippet>172</a>        world
+<a href=#173 id=173 data-nosnippet>173</a>            .tiles
+<a href=#174 id=174 data-nosnippet>174</a>            .query::&lt;<span class="kw-2">&amp;</span>TileRequestRetries&gt;(coords)
+<a href=#175 id=175 data-nosnippet>175</a>            .is_some_and(|retries| retries.slot(kind).retry_due(now))
+<a href=#176 id=176 data-nosnippet>176</a>    })
+<a href=#177 id=177 data-nosnippet>177</a>}
+<a href=#178 id=178 data-nosnippet>178</a>
+<a href=#179 id=179 data-nosnippet>179</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>next_retry_delay_indexed(world: <span class="kw-2">&amp;</span>World, now: <span class="prelude-ty">Option</span>&lt;Duration&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;Duration&gt; {
+<a href=#180 id=180 data-nosnippet>180</a>    <span class="kw">let </span>index = world.resources.get::&lt;RetryIndex&gt;()<span class="question-mark">?</span>;
+<a href=#181 id=181 data-nosnippet>181</a>    <span class="kw">if </span>index.scheduled.iter().all(FxHashSet::is_empty) {
+<a href=#182 id=182 data-nosnippet>182</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#183 id=183 data-nosnippet>183</a>    }
+<a href=#184 id=184 data-nosnippet>184</a>    <span class="kw">let </span>now = <span class="kw">super</span>::observed_now_at(world, now);
+<a href=#185 id=185 data-nosnippet>185</a>    <span class="kw">let </span><span class="kw-2">mut </span>shortest: <span class="prelude-ty">Option</span>&lt;Duration&gt; = <span class="prelude-val">None</span>;
+<a href=#186 id=186 data-nosnippet>186</a>    <span class="kw">for </span>(kind, scheduled) <span class="kw">in </span>REQUEST_KINDS.into_iter().zip(<span class="kw-2">&amp;</span>index.scheduled) {
+<a href=#187 id=187 data-nosnippet>187</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>coords <span class="kw">in </span>scheduled {
+<a href=#188 id=188 data-nosnippet>188</a>            <span class="kw">let </span><span class="prelude-val">Some</span>(retries) = world.tiles.query::&lt;<span class="kw-2">&amp;</span>TileRequestRetries&gt;(coords) <span class="kw">else </span>{
+<a href=#189 id=189 data-nosnippet>189</a>                <span class="kw">continue</span>;
+<a href=#190 id=190 data-nosnippet>190</a>            };
+<a href=#191 id=191 data-nosnippet>191</a>            <span class="kw">let </span>state = retries.slot(kind);
+<a href=#192 id=192 data-nosnippet>192</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(due) = state.visible_deadline() {
+<a href=#193 id=193 data-nosnippet>193</a>                <span class="kw">let </span>wait = due.saturating_sub(now);
+<a href=#194 id=194 data-nosnippet>194</a>                shortest = <span class="prelude-val">Some</span>(shortest.map_or(wait, |prev| prev.min(wait)));
+<a href=#195 id=195 data-nosnippet>195</a>            }
+<a href=#196 id=196 data-nosnippet>196</a>        }
+<a href=#197 id=197 data-nosnippet>197</a>    }
+<a href=#198 id=198 data-nosnippet>198</a>    shortest
+<a href=#199 id=199 data-nosnippet>199</a>}
+<a href=#200 id=200 data-nosnippet>200</a>
+<a href=#201 id=201 data-nosnippet>201</a><span class="kw">fn </span>sync_out_of_view_flags&lt;S: std::hash::BuildHasher&gt;(
+<a href=#202 id=202 data-nosnippet>202</a>    world: <span class="kw-2">&amp;mut </span>World,
+<a href=#203 id=203 data-nosnippet>203</a>    kind: RequestKind,
+<a href=#204 id=204 data-nosnippet>204</a>    coords: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
+<a href=#205 id=205 data-nosnippet>205</a>) {
+<a href=#206 id=206 data-nosnippet>206</a>    <span class="kw">let </span><span class="kw">crate</span>::tcs::world::World { resources, tiles } = world;
+<a href=#207 id=207 data-nosnippet>207</a>    <span class="kw">let </span>retry_idx = resources.get_or_init_mut::&lt;RetryIndex&gt;();
+<a href=#208 id=208 data-nosnippet>208</a>    <span class="kw">let </span><span class="kw-2">mut </span>active = std::mem::take(<span class="kw-2">&amp;mut </span>retry_idx.active_scratch);
+<a href=#209 id=209 data-nosnippet>209</a>    active.clear();
+<a href=#210 id=210 data-nosnippet>210</a>    active.extend(
+<a href=#211 id=211 data-nosnippet>211</a>        slot(<span class="kw-2">&amp;</span>retry_idx.pending, kind)
+<a href=#212 id=212 data-nosnippet>212</a>            .iter()
+<a href=#213 id=213 data-nosnippet>213</a>            .chain(slot(<span class="kw-2">&amp;</span>retry_idx.scheduled, kind).iter())
+<a href=#214 id=214 data-nosnippet>214</a>            .copied(),
+<a href=#215 id=215 data-nosnippet>215</a>    );
+<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">let </span><span class="kw-2">mut </span>missing = std::mem::take(<span class="kw-2">&amp;mut </span>retry_idx.missing_scratch);
+<a href=#217 id=217 data-nosnippet>217</a>    missing.clear();
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>held <span class="kw">in </span><span class="kw-2">&amp;</span>active {
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(retries) = tiles.query_mut::&lt;<span class="kw-2">&amp;mut </span>TileRequestRetries&gt;(held) {
+<a href=#220 id=220 data-nosnippet>220</a>            <span class="kw">if </span>!retries
+<a href=#221 id=221 data-nosnippet>221</a>                .slot_mut(kind)
+<a href=#222 id=222 data-nosnippet>222</a>                .sync_view_presence(coords.contains(<span class="kw-2">&amp;</span>held))
+<a href=#223 id=223 data-nosnippet>223</a>            {
+<a href=#224 id=224 data-nosnippet>224</a>                missing.push(held);
+<a href=#225 id=225 data-nosnippet>225</a>            }
+<a href=#226 id=226 data-nosnippet>226</a>        } <span class="kw">else </span>{
+<a href=#227 id=227 data-nosnippet>227</a>            missing.push(held);
+<a href=#228 id=228 data-nosnippet>228</a>        }
+<a href=#229 id=229 data-nosnippet>229</a>    }
+<a href=#230 id=230 data-nosnippet>230</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>gone <span class="kw">in </span><span class="kw-2">&amp;</span>missing {
+<a href=#231 id=231 data-nosnippet>231</a>        retry_idx.clear_kind(kind, gone);
+<a href=#232 id=232 data-nosnippet>232</a>    }
+<a href=#233 id=233 data-nosnippet>233</a>    active.clear();
+<a href=#234 id=234 data-nosnippet>234</a>    retry_idx.active_scratch = active;
+<a href=#235 id=235 data-nosnippet>235</a>    missing.clear();
+<a href=#236 id=236 data-nosnippet>236</a>    retry_idx.missing_scratch = missing;
+<a href=#237 id=237 data-nosnippet>237</a>}
+<a href=#238 id=238 data-nosnippet>238</a>
+<a href=#239 id=239 data-nosnippet>239</a><span class="kw">fn </span>set_matches&lt;S: std::hash::BuildHasher&gt;(
+<a href=#240 id=240 data-nosnippet>240</a>    prev: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>FxHashSet&lt;WorldTileCoords&gt;&gt;,
+<a href=#241 id=241 data-nosnippet>241</a>    coords: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
+<a href=#242 id=242 data-nosnippet>242</a>) -&gt; bool {
+<a href=#243 id=243 data-nosnippet>243</a>    prev.is_some_and(|set| set.len() == coords.len() &amp;&amp; coords.iter().all(|c| set.contains(c)))
+<a href=#244 id=244 data-nosnippet>244</a>}
+<a href=#245 id=245 data-nosnippet>245</a>
+<a href=#246 id=246 data-nosnippet>246</a><span class="kw">fn </span>replace_wanted_set&lt;S: std::hash::BuildHasher&gt;(
+<a href=#247 id=247 data-nosnippet>247</a>    slot: <span class="kw-2">&amp;mut </span><span class="prelude-ty">Option</span>&lt;FxHashSet&lt;WorldTileCoords&gt;&gt;,
 <a href=#248 id=248 data-nosnippet>248</a>    coords: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
 <a href=#249 id=249 data-nosnippet>249</a>) {
-<a href=#250 id=250 data-nosnippet>250</a>    <span class="kw">let </span>has_active = world
-<a href=#251 id=251 data-nosnippet>251</a>        .resources
-<a href=#252 id=252 data-nosnippet>252</a>        .get::&lt;RetryIndex&gt;()
-<a href=#253 id=253 data-nosnippet>253</a>        .is_some_and(|retry_idx| retry_idx.has_active(kind));
-<a href=#254 id=254 data-nosnippet>254</a>    <span class="kw">if </span>has_active {
-<a href=#255 id=255 data-nosnippet>255</a>        sync_out_of_view_flags(world, kind, coords);
-<a href=#256 id=256 data-nosnippet>256</a>    }
-<a href=#257 id=257 data-nosnippet>257</a>    <span class="kw">let </span>retry_unchanged = world
-<a href=#258 id=258 data-nosnippet>258</a>        .resources
-<a href=#259 id=259 data-nosnippet>259</a>        .get::&lt;RetryIndex&gt;()
-<a href=#260 id=260 data-nosnippet>260</a>        .is_some_and(|r| set_matches(slot(<span class="kw-2">&amp;</span>r.last_wanted, kind).as_ref(), coords));
-<a href=#261 id=261 data-nosnippet>261</a>    <span class="kw">if </span>!retry_unchanged {
-<a href=#262 id=262 data-nosnippet>262</a>        <span class="kw">let </span>retry_idx = world.resources.get_or_init_mut::&lt;RetryIndex&gt;();
-<a href=#263 id=263 data-nosnippet>263</a>        replace_wanted_set(slot_mut(<span class="kw-2">&amp;mut </span>retry_idx.last_wanted, kind), coords);
-<a href=#264 id=264 data-nosnippet>264</a>    }
-<a href=#265 id=265 data-nosnippet>265</a>    <span class="kw">let </span>wanted_unchanged = world
-<a href=#266 id=266 data-nosnippet>266</a>        .resources
-<a href=#267 id=267 data-nosnippet>267</a>        .get::&lt;WantedRequests&gt;()
-<a href=#268 id=268 data-nosnippet>268</a>        .is_some_and(|w| set_matches(slot(<span class="kw-2">&amp;</span>w.<span class="number">0</span>, kind).as_ref(), coords));
-<a href=#269 id=269 data-nosnippet>269</a>    <span class="kw">if </span>!wanted_unchanged {
-<a href=#270 id=270 data-nosnippet>270</a>        <span class="kw">let </span>wanted = world.resources.get_or_init_mut::&lt;WantedRequests&gt;();
-<a href=#271 id=271 data-nosnippet>271</a>        replace_wanted_set(slot_mut(<span class="kw-2">&amp;mut </span>wanted.<span class="number">0</span>, kind), coords);
-<a href=#272 id=272 data-nosnippet>272</a>    }
-<a href=#273 id=273 data-nosnippet>273</a>}
-<a href=#274 id=274 data-nosnippet>274</a>
-<a href=#275 id=275 data-nosnippet>275</a><span class="kw">struct </span>CancelUnwantedScratch {
-<a href=#276 id=276 data-nosnippet>276</a>    cancelled: Vec&lt;u64&gt;,
-<a href=#277 id=277 data-nosnippet>277</a>    tiles: Vec&lt;WorldTileCoords&gt;,
-<a href=#278 id=278 data-nosnippet>278</a>    given_up: Vec&lt;(WorldTileCoords, RequestKind)&gt;,
-<a href=#279 id=279 data-nosnippet>279</a>    missing: Vec&lt;WorldTileCoords&gt;,
-<a href=#280 id=280 data-nosnippet>280</a>}
-<a href=#281 id=281 data-nosnippet>281</a>
-<a href=#282 id=282 data-nosnippet>282</a><span class="kw">fn </span>collect_unwanted_candidates&lt;S: std::hash::BuildHasher&gt;(
-<a href=#283 id=283 data-nosnippet>283</a>    index: <span class="kw-2">&amp;</span>RetryIndex,
-<a href=#284 id=284 data-nosnippet>284</a>    in_use: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
-<a href=#285 id=285 data-nosnippet>285</a>) -&gt; Vec&lt;WorldTileCoords&gt; {
-<a href=#286 id=286 data-nosnippet>286</a>    <span class="kw">let </span><span class="kw-2">mut </span>candidate_set = FxHashSet::default();
-<a href=#287 id=287 data-nosnippet>287</a>    <span class="kw">for </span>pending <span class="kw">in </span><span class="kw-2">&amp;</span>index.pending {
-<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>coords <span class="kw">in </span>pending {
-<a href=#289 id=289 data-nosnippet>289</a>            <span class="kw">if </span>!in_use.contains(<span class="kw-2">&amp;</span>coords) {
-<a href=#290 id=290 data-nosnippet>290</a>                candidate_set.insert(coords);
-<a href=#291 id=291 data-nosnippet>291</a>            }
-<a href=#292 id=292 data-nosnippet>292</a>        }
-<a href=#293 id=293 data-nosnippet>293</a>    }
-<a href=#294 id=294 data-nosnippet>294</a>    <span class="kw">let </span><span class="kw-2">mut </span>coords_list: Vec&lt;WorldTileCoords&gt; = candidate_set.into_iter().collect();
-<a href=#295 id=295 data-nosnippet>295</a>    coords_list.sort_by_key(|c| c.build_quad_key());
-<a href=#296 id=296 data-nosnippet>296</a>    coords_list
-<a href=#297 id=297 data-nosnippet>297</a>}
-<a href=#298 id=298 data-nosnippet>298</a>
-<a href=#299 id=299 data-nosnippet>299</a><span class="kw">fn </span>cancel_tile_unwanted_kinds(
-<a href=#300 id=300 data-nosnippet>300</a>    world: <span class="kw-2">&amp;mut </span>World,
-<a href=#301 id=301 data-nosnippet>301</a>    coords: WorldTileCoords,
-<a href=#302 id=302 data-nosnippet>302</a>    wanted: <span class="kw-2">&amp;</span>WantedRequests,
-<a href=#303 id=303 data-nosnippet>303</a>    out: <span class="kw-2">&amp;mut </span>CancelUnwantedScratch,
-<a href=#304 id=304 data-nosnippet>304</a>) {
-<a href=#305 id=305 data-nosnippet>305</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(retries) = world.tiles.query_mut::&lt;<span class="kw-2">&amp;mut </span>TileRequestRetries&gt;(coords) <span class="kw">else </span>{
-<a href=#306 id=306 data-nosnippet>306</a>        out.missing.push(coords);
-<a href=#307 id=307 data-nosnippet>307</a>        <span class="kw">return</span>;
-<a href=#308 id=308 data-nosnippet>308</a>    };
-<a href=#309 id=309 data-nosnippet>309</a>    <span class="kw">for </span>((state, wanted_set), kind) <span class="kw">in </span>retries
-<a href=#310 id=310 data-nosnippet>310</a>        .slots_mut()
-<a href=#311 id=311 data-nosnippet>311</a>        .iter_mut()
-<a href=#312 id=312 data-nosnippet>312</a>        .zip(<span class="kw-2">&amp;</span>wanted.<span class="number">0</span>)
-<a href=#313 id=313 data-nosnippet>313</a>        .zip(REQUEST_KINDS)
-<a href=#314 id=314 data-nosnippet>314</a>    {
-<a href=#315 id=315 data-nosnippet>315</a>        <span class="kw">let </span>unwanted = wanted_set
-<a href=#316 id=316 data-nosnippet>316</a>            .as_ref()
-<a href=#317 id=317 data-nosnippet>317</a>            .is_some_and(|set| !set.contains(<span class="kw-2">&amp;</span>coords));
-<a href=#318 id=318 data-nosnippet>318</a>        <span class="kw">if </span>unwanted {
-<a href=#319 id=319 data-nosnippet>319</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(attempt) = state.cancel_if_pending() {
-<a href=#320 id=320 data-nosnippet>320</a>                out.cancelled.extend(attempt);
-<a href=#321 id=321 data-nosnippet>321</a>                out.given_up.push((coords, kind));
-<a href=#322 id=322 data-nosnippet>322</a>                <span class="kw">if </span>!out.tiles.contains(<span class="kw-2">&amp;</span>coords) {
-<a href=#323 id=323 data-nosnippet>323</a>                    out.tiles.push(coords);
-<a href=#324 id=324 data-nosnippet>324</a>                }
-<a href=#325 id=325 data-nosnippet>325</a>            }
-<a href=#326 id=326 data-nosnippet>326</a>        }
-<a href=#327 id=327 data-nosnippet>327</a>    }
-<a href=#328 id=328 data-nosnippet>328</a>}
-<a href=#329 id=329 data-nosnippet>329</a>
-<a href=#330 id=330 data-nosnippet>330</a><span class="kw">fn </span>apply_cancelled_index_updates(
-<a href=#331 id=331 data-nosnippet>331</a>    world: <span class="kw-2">&amp;mut </span>World,
-<a href=#332 id=332 data-nosnippet>332</a>    given_up: <span class="kw-2">&amp;</span>[(WorldTileCoords, RequestKind)],
-<a href=#333 id=333 data-nosnippet>333</a>    missing: <span class="kw-2">&amp;</span>[WorldTileCoords],
-<a href=#334 id=334 data-nosnippet>334</a>) {
-<a href=#335 id=335 data-nosnippet>335</a>    <span class="kw">if </span>given_up.is_empty() &amp;&amp; missing.is_empty() {
-<a href=#336 id=336 data-nosnippet>336</a>        <span class="kw">return</span>;
-<a href=#337 id=337 data-nosnippet>337</a>    }
-<a href=#338 id=338 data-nosnippet>338</a>    <span class="kw">let </span>retry_idx = world.resources.get_or_init_mut::&lt;RetryIndex&gt;();
-<a href=#339 id=339 data-nosnippet>339</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>(coords, kind) <span class="kw">in </span>given_up {
-<a href=#340 id=340 data-nosnippet>340</a>        retry_idx.clear_kind(kind, coords);
-<a href=#341 id=341 data-nosnippet>341</a>    }
-<a href=#342 id=342 data-nosnippet>342</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>gone <span class="kw">in </span>missing {
-<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">for </span>kind <span class="kw">in </span>REQUEST_KINDS {
-<a href=#344 id=344 data-nosnippet>344</a>            retry_idx.clear_kind(kind, gone);
-<a href=#345 id=345 data-nosnippet>345</a>        }
-<a href=#346 id=346 data-nosnippet>346</a>    }
-<a href=#347 id=347 data-nosnippet>347</a>}
-<a href=#348 id=348 data-nosnippet>348</a>
-<a href=#349 id=349 data-nosnippet>349</a><span class="doccomment">/// Gives up the requests in flight that no request family wanted this frame, returning each
-<a href=#350 id=350 data-nosnippet>350</a>/// cancelled `(coords, kind)` pair so kept resident tiles can reschedule cleanly.
-<a href=#351 id=351 data-nosnippet>351</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>cancel_unwanted_with_kinds&lt;S: std::hash::BuildHasher&gt;(
-<a href=#352 id=352 data-nosnippet>352</a>    world: <span class="kw-2">&amp;mut </span>World,
-<a href=#353 id=353 data-nosnippet>353</a>    in_use: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
-<a href=#354 id=354 data-nosnippet>354</a>) -&gt; Vec&lt;(WorldTileCoords, RequestKind)&gt; {
-<a href=#355 id=355 data-nosnippet>355</a>    <span class="kw">if </span>world
-<a href=#356 id=356 data-nosnippet>356</a>        .resources
-<a href=#357 id=357 data-nosnippet>357</a>        .get::&lt;RetryIndex&gt;()
-<a href=#358 id=358 data-nosnippet>358</a>        .is_none_or(|idx| !idx.has_any_pending())
-<a href=#359 id=359 data-nosnippet>359</a>    {
-<a href=#360 id=360 data-nosnippet>360</a>        <span class="kw">return </span>Vec::new();
-<a href=#361 id=361 data-nosnippet>361</a>    }
-<a href=#362 id=362 data-nosnippet>362</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(wanted) = world
-<a href=#363 id=363 data-nosnippet>363</a>        .resources
-<a href=#364 id=364 data-nosnippet>364</a>        .get_mut::&lt;WantedRequests&gt;()
-<a href=#365 id=365 data-nosnippet>365</a>        .map(std::mem::take)
-<a href=#366 id=366 data-nosnippet>366</a>    <span class="kw">else </span>{
-<a href=#367 id=367 data-nosnippet>367</a>        <span class="kw">return </span>Vec::new();
-<a href=#368 id=368 data-nosnippet>368</a>    };
-<a href=#369 id=369 data-nosnippet>369</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(coords_list) = world
-<a href=#370 id=370 data-nosnippet>370</a>        .resources
-<a href=#371 id=371 data-nosnippet>371</a>        .get::&lt;RetryIndex&gt;()
-<a href=#372 id=372 data-nosnippet>372</a>        .map(|idx| collect_unwanted_candidates(idx, in_use))
-<a href=#373 id=373 data-nosnippet>373</a>        .filter(|list| !list.is_empty())
-<a href=#374 id=374 data-nosnippet>374</a>    <span class="kw">else </span>{
-<a href=#375 id=375 data-nosnippet>375</a>        <span class="kw">return </span>Vec::new();
-<a href=#376 id=376 data-nosnippet>376</a>    };
-<a href=#377 id=377 data-nosnippet>377</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = CancelUnwantedScratch {
-<a href=#378 id=378 data-nosnippet>378</a>        cancelled: Vec::new(),
-<a href=#379 id=379 data-nosnippet>379</a>        tiles: Vec::new(),
-<a href=#380 id=380 data-nosnippet>380</a>        given_up: Vec::new(),
-<a href=#381 id=381 data-nosnippet>381</a>        missing: Vec::new(),
-<a href=#382 id=382 data-nosnippet>382</a>    };
-<a href=#383 id=383 data-nosnippet>383</a>    <span class="kw">for </span>coords <span class="kw">in </span>coords_list {
-<a href=#384 id=384 data-nosnippet>384</a>        cancel_tile_unwanted_kinds(world, coords, <span class="kw-2">&amp;</span>wanted, <span class="kw-2">&amp;mut </span>out);
-<a href=#385 id=385 data-nosnippet>385</a>    }
-<a href=#386 id=386 data-nosnippet>386</a>    apply_cancelled_index_updates(world, <span class="kw-2">&amp;</span>out.given_up, <span class="kw-2">&amp;</span>out.missing);
-<a href=#387 id=387 data-nosnippet>387</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>(coords, kind) <span class="kw">in </span><span class="kw-2">&amp;</span>out.given_up {
-<a href=#388 id=388 data-nosnippet>388</a>        <span class="kw">crate</span>::io::tile_load::abandoned(world, coords, kind);
-<a href=#389 id=389 data-nosnippet>389</a>    }
-<a href=#390 id=390 data-nosnippet>390</a>    queue_cancelled(world, out.cancelled);
-<a href=#391 id=391 data-nosnippet>391</a>    out.given_up
-<a href=#392 id=392 data-nosnippet>392</a>}
-<a href=#393 id=393 data-nosnippet>393</a>
-<a href=#394 id=394 data-nosnippet>394</a><span class="doccomment">/// Gives up the requests in flight that no request family wanted this frame, so they stop
-<a href=#395 id=395 data-nosnippet>395</a>/// holding a slot, and returns the tiles they were for. Tiles in `in_use` keep theirs: the
-<a href=#396 id=396 data-nosnippet>396</a>/// drape requests a family follows lag a frame behind what the view uses.
-<a href=#397 id=397 data-nosnippet>397</a></span><span class="attr">#[cfg_attr(not(test), allow(dead_code))]
-<a href=#398 id=398 data-nosnippet>398</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>cancel_unwanted&lt;S: std::hash::BuildHasher&gt;(
-<a href=#399 id=399 data-nosnippet>399</a>    world: <span class="kw-2">&amp;mut </span>World,
-<a href=#400 id=400 data-nosnippet>400</a>    in_use: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
-<a href=#401 id=401 data-nosnippet>401</a>) -&gt; Vec&lt;WorldTileCoords&gt; {
-<a href=#402 id=402 data-nosnippet>402</a>    <span class="kw">let </span><span class="kw-2">mut </span>tiles = Vec::new();
-<a href=#403 id=403 data-nosnippet>403</a>    <span class="kw">for </span>(coords, <span class="kw">_</span>) <span class="kw">in </span>cancel_unwanted_with_kinds(world, in_use) {
-<a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">if </span>!tiles.contains(<span class="kw-2">&amp;</span>coords) {
-<a href=#405 id=405 data-nosnippet>405</a>            tiles.push(coords);
-<a href=#406 id=406 data-nosnippet>406</a>        }
-<a href=#407 id=407 data-nosnippet>407</a>    }
-<a href=#408 id=408 data-nosnippet>408</a>    tiles
-<a href=#409 id=409 data-nosnippet>409</a>}
-<a href=#410 id=410 data-nosnippet>410</a>
-<a href=#411 id=411 data-nosnippet>411</a><span class="doccomment">/// Records attempts to stop in the worker on the next cancellation drain.
-<a href=#412 id=412 data-nosnippet>412</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>queue_cancelled(world: <span class="kw-2">&amp;mut </span>World, attempts: <span class="kw">impl </span>IntoIterator&lt;Item = u64&gt;) {
-<a href=#413 id=413 data-nosnippet>413</a>    <span class="kw">let </span><span class="kw-2">mut </span>iter = attempts.into_iter().peekable();
-<a href=#414 id=414 data-nosnippet>414</a>    <span class="kw">if </span>iter.peek().is_none() {
-<a href=#415 id=415 data-nosnippet>415</a>        <span class="kw">return</span>;
-<a href=#416 id=416 data-nosnippet>416</a>    }
-<a href=#417 id=417 data-nosnippet>417</a>    world
-<a href=#418 id=418 data-nosnippet>418</a>        .resources
-<a href=#419 id=419 data-nosnippet>419</a>        .get_or_init_mut::&lt;CancelledAttempts&gt;()
-<a href=#420 id=420 data-nosnippet>420</a>        .<span class="number">0
-<a href=#421 id=421 data-nosnippet>421</a>        </span>.extend(iter);
+<a href=#250 id=250 data-nosnippet>250</a>    <span class="kw">let </span>want_slot = slot.get_or_insert_with(|| {
+<a href=#251 id=251 data-nosnippet>251</a>        FxHashSet::with_capacity_and_hasher(coords.len(), Default::default())
+<a href=#252 id=252 data-nosnippet>252</a>    });
+<a href=#253 id=253 data-nosnippet>253</a>    want_slot.clear();
+<a href=#254 id=254 data-nosnippet>254</a>    want_slot.extend(coords.iter().copied());
+<a href=#255 id=255 data-nosnippet>255</a>}
+<a href=#256 id=256 data-nosnippet>256</a>
+<a href=#257 id=257 data-nosnippet>257</a><span class="doccomment">/// Records the tiles a request family still wants, whether or not it requested them now.
+<a href=#258 id=258 data-nosnippet>258</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>want&lt;S: std::hash::BuildHasher&gt;(
+<a href=#259 id=259 data-nosnippet>259</a>    world: <span class="kw-2">&amp;mut </span>World,
+<a href=#260 id=260 data-nosnippet>260</a>    kind: RequestKind,
+<a href=#261 id=261 data-nosnippet>261</a>    coords: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
+<a href=#262 id=262 data-nosnippet>262</a>) {
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">let </span>has_active = world
+<a href=#264 id=264 data-nosnippet>264</a>        .resources
+<a href=#265 id=265 data-nosnippet>265</a>        .get::&lt;RetryIndex&gt;()
+<a href=#266 id=266 data-nosnippet>266</a>        .is_some_and(|retry_idx| retry_idx.has_active(kind));
+<a href=#267 id=267 data-nosnippet>267</a>    <span class="kw">if </span>has_active {
+<a href=#268 id=268 data-nosnippet>268</a>        sync_out_of_view_flags(world, kind, coords);
+<a href=#269 id=269 data-nosnippet>269</a>    }
+<a href=#270 id=270 data-nosnippet>270</a>    <span class="kw">let </span>retry_unchanged = world
+<a href=#271 id=271 data-nosnippet>271</a>        .resources
+<a href=#272 id=272 data-nosnippet>272</a>        .get::&lt;RetryIndex&gt;()
+<a href=#273 id=273 data-nosnippet>273</a>        .is_some_and(|r| set_matches(slot(<span class="kw-2">&amp;</span>r.last_wanted, kind).as_ref(), coords));
+<a href=#274 id=274 data-nosnippet>274</a>    <span class="kw">if </span>!retry_unchanged {
+<a href=#275 id=275 data-nosnippet>275</a>        <span class="kw">let </span>retry_idx = world.resources.get_or_init_mut::&lt;RetryIndex&gt;();
+<a href=#276 id=276 data-nosnippet>276</a>        replace_wanted_set(slot_mut(<span class="kw-2">&amp;mut </span>retry_idx.last_wanted, kind), coords);
+<a href=#277 id=277 data-nosnippet>277</a>    }
+<a href=#278 id=278 data-nosnippet>278</a>    <span class="kw">let </span>wanted_unchanged = world
+<a href=#279 id=279 data-nosnippet>279</a>        .resources
+<a href=#280 id=280 data-nosnippet>280</a>        .get::&lt;WantedRequests&gt;()
+<a href=#281 id=281 data-nosnippet>281</a>        .is_some_and(|w| set_matches(slot(<span class="kw-2">&amp;</span>w.<span class="number">0</span>, kind).as_ref(), coords));
+<a href=#282 id=282 data-nosnippet>282</a>    <span class="kw">if </span>!wanted_unchanged {
+<a href=#283 id=283 data-nosnippet>283</a>        <span class="kw">let </span>wanted = world.resources.get_or_init_mut::&lt;WantedRequests&gt;();
+<a href=#284 id=284 data-nosnippet>284</a>        replace_wanted_set(slot_mut(<span class="kw-2">&amp;mut </span>wanted.<span class="number">0</span>, kind), coords);
+<a href=#285 id=285 data-nosnippet>285</a>    }
+<a href=#286 id=286 data-nosnippet>286</a>}
+<a href=#287 id=287 data-nosnippet>287</a>
+<a href=#288 id=288 data-nosnippet>288</a><span class="kw">struct </span>CancelUnwantedScratch {
+<a href=#289 id=289 data-nosnippet>289</a>    cancelled: Vec&lt;u64&gt;,
+<a href=#290 id=290 data-nosnippet>290</a>    tiles: Vec&lt;WorldTileCoords&gt;,
+<a href=#291 id=291 data-nosnippet>291</a>    given_up: Vec&lt;(WorldTileCoords, RequestKind)&gt;,
+<a href=#292 id=292 data-nosnippet>292</a>    missing: Vec&lt;WorldTileCoords&gt;,
+<a href=#293 id=293 data-nosnippet>293</a>}
+<a href=#294 id=294 data-nosnippet>294</a>
+<a href=#295 id=295 data-nosnippet>295</a><span class="kw">fn </span>collect_unwanted_candidates&lt;S: std::hash::BuildHasher&gt;(
+<a href=#296 id=296 data-nosnippet>296</a>    index: <span class="kw-2">&amp;</span>RetryIndex,
+<a href=#297 id=297 data-nosnippet>297</a>    in_use: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
+<a href=#298 id=298 data-nosnippet>298</a>) -&gt; Vec&lt;WorldTileCoords&gt; {
+<a href=#299 id=299 data-nosnippet>299</a>    <span class="kw">let </span><span class="kw-2">mut </span>candidate_set = FxHashSet::default();
+<a href=#300 id=300 data-nosnippet>300</a>    <span class="kw">for </span>pending <span class="kw">in </span><span class="kw-2">&amp;</span>index.pending {
+<a href=#301 id=301 data-nosnippet>301</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>coords <span class="kw">in </span>pending {
+<a href=#302 id=302 data-nosnippet>302</a>            <span class="kw">if </span>!in_use.contains(<span class="kw-2">&amp;</span>coords) {
+<a href=#303 id=303 data-nosnippet>303</a>                candidate_set.insert(coords);
+<a href=#304 id=304 data-nosnippet>304</a>            }
+<a href=#305 id=305 data-nosnippet>305</a>        }
+<a href=#306 id=306 data-nosnippet>306</a>    }
+<a href=#307 id=307 data-nosnippet>307</a>    <span class="kw">let </span><span class="kw-2">mut </span>coords_list: Vec&lt;WorldTileCoords&gt; = candidate_set.into_iter().collect();
+<a href=#308 id=308 data-nosnippet>308</a>    coords_list.sort_by_key(|c| c.build_quad_key());
+<a href=#309 id=309 data-nosnippet>309</a>    coords_list
+<a href=#310 id=310 data-nosnippet>310</a>}
+<a href=#311 id=311 data-nosnippet>311</a>
+<a href=#312 id=312 data-nosnippet>312</a><span class="kw">fn </span>cancel_tile_unwanted_kinds(
+<a href=#313 id=313 data-nosnippet>313</a>    world: <span class="kw-2">&amp;mut </span>World,
+<a href=#314 id=314 data-nosnippet>314</a>    coords: WorldTileCoords,
+<a href=#315 id=315 data-nosnippet>315</a>    wanted: <span class="kw-2">&amp;</span>WantedRequests,
+<a href=#316 id=316 data-nosnippet>316</a>    out: <span class="kw-2">&amp;mut </span>CancelUnwantedScratch,
+<a href=#317 id=317 data-nosnippet>317</a>) {
+<a href=#318 id=318 data-nosnippet>318</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(retries) = world.tiles.query_mut::&lt;<span class="kw-2">&amp;mut </span>TileRequestRetries&gt;(coords) <span class="kw">else </span>{
+<a href=#319 id=319 data-nosnippet>319</a>        out.missing.push(coords);
+<a href=#320 id=320 data-nosnippet>320</a>        <span class="kw">return</span>;
+<a href=#321 id=321 data-nosnippet>321</a>    };
+<a href=#322 id=322 data-nosnippet>322</a>    <span class="kw">for </span>((state, wanted_set), kind) <span class="kw">in </span>retries
+<a href=#323 id=323 data-nosnippet>323</a>        .slots_mut()
+<a href=#324 id=324 data-nosnippet>324</a>        .iter_mut()
+<a href=#325 id=325 data-nosnippet>325</a>        .zip(<span class="kw-2">&amp;</span>wanted.<span class="number">0</span>)
+<a href=#326 id=326 data-nosnippet>326</a>        .zip(REQUEST_KINDS)
+<a href=#327 id=327 data-nosnippet>327</a>    {
+<a href=#328 id=328 data-nosnippet>328</a>        <span class="kw">let </span>unwanted = wanted_set
+<a href=#329 id=329 data-nosnippet>329</a>            .as_ref()
+<a href=#330 id=330 data-nosnippet>330</a>            .is_some_and(|set| !set.contains(<span class="kw-2">&amp;</span>coords));
+<a href=#331 id=331 data-nosnippet>331</a>        <span class="kw">if </span>unwanted {
+<a href=#332 id=332 data-nosnippet>332</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(attempt) = state.cancel_if_pending() {
+<a href=#333 id=333 data-nosnippet>333</a>                out.cancelled.extend(attempt);
+<a href=#334 id=334 data-nosnippet>334</a>                out.given_up.push((coords, kind));
+<a href=#335 id=335 data-nosnippet>335</a>                <span class="kw">if </span>!out.tiles.contains(<span class="kw-2">&amp;</span>coords) {
+<a href=#336 id=336 data-nosnippet>336</a>                    out.tiles.push(coords);
+<a href=#337 id=337 data-nosnippet>337</a>                }
+<a href=#338 id=338 data-nosnippet>338</a>            }
+<a href=#339 id=339 data-nosnippet>339</a>        }
+<a href=#340 id=340 data-nosnippet>340</a>    }
+<a href=#341 id=341 data-nosnippet>341</a>}
+<a href=#342 id=342 data-nosnippet>342</a>
+<a href=#343 id=343 data-nosnippet>343</a><span class="kw">fn </span>apply_cancelled_index_updates(
+<a href=#344 id=344 data-nosnippet>344</a>    world: <span class="kw-2">&amp;mut </span>World,
+<a href=#345 id=345 data-nosnippet>345</a>    given_up: <span class="kw-2">&amp;</span>[(WorldTileCoords, RequestKind)],
+<a href=#346 id=346 data-nosnippet>346</a>    missing: <span class="kw-2">&amp;</span>[WorldTileCoords],
+<a href=#347 id=347 data-nosnippet>347</a>) {
+<a href=#348 id=348 data-nosnippet>348</a>    <span class="kw">if </span>given_up.is_empty() &amp;&amp; missing.is_empty() {
+<a href=#349 id=349 data-nosnippet>349</a>        <span class="kw">return</span>;
+<a href=#350 id=350 data-nosnippet>350</a>    }
+<a href=#351 id=351 data-nosnippet>351</a>    <span class="kw">let </span>retry_idx = world.resources.get_or_init_mut::&lt;RetryIndex&gt;();
+<a href=#352 id=352 data-nosnippet>352</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>(coords, kind) <span class="kw">in </span>given_up {
+<a href=#353 id=353 data-nosnippet>353</a>        retry_idx.clear_kind(kind, coords);
+<a href=#354 id=354 data-nosnippet>354</a>    }
+<a href=#355 id=355 data-nosnippet>355</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>gone <span class="kw">in </span>missing {
+<a href=#356 id=356 data-nosnippet>356</a>        <span class="kw">for </span>kind <span class="kw">in </span>REQUEST_KINDS {
+<a href=#357 id=357 data-nosnippet>357</a>            retry_idx.clear_kind(kind, gone);
+<a href=#358 id=358 data-nosnippet>358</a>        }
+<a href=#359 id=359 data-nosnippet>359</a>    }
+<a href=#360 id=360 data-nosnippet>360</a>}
+<a href=#361 id=361 data-nosnippet>361</a>
+<a href=#362 id=362 data-nosnippet>362</a><span class="doccomment">/// Gives up the requests in flight that no request family wanted this frame, returning each
+<a href=#363 id=363 data-nosnippet>363</a>/// cancelled `(coords, kind)` pair so kept resident tiles can reschedule cleanly.
+<a href=#364 id=364 data-nosnippet>364</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>cancel_unwanted_with_kinds&lt;S: std::hash::BuildHasher&gt;(
+<a href=#365 id=365 data-nosnippet>365</a>    world: <span class="kw-2">&amp;mut </span>World,
+<a href=#366 id=366 data-nosnippet>366</a>    in_use: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
+<a href=#367 id=367 data-nosnippet>367</a>) -&gt; Vec&lt;(WorldTileCoords, RequestKind)&gt; {
+<a href=#368 id=368 data-nosnippet>368</a>    <span class="kw">if </span>world
+<a href=#369 id=369 data-nosnippet>369</a>        .resources
+<a href=#370 id=370 data-nosnippet>370</a>        .get::&lt;RetryIndex&gt;()
+<a href=#371 id=371 data-nosnippet>371</a>        .is_none_or(|idx| !idx.has_any_pending())
+<a href=#372 id=372 data-nosnippet>372</a>    {
+<a href=#373 id=373 data-nosnippet>373</a>        <span class="kw">return </span>Vec::new();
+<a href=#374 id=374 data-nosnippet>374</a>    }
+<a href=#375 id=375 data-nosnippet>375</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(wanted) = world
+<a href=#376 id=376 data-nosnippet>376</a>        .resources
+<a href=#377 id=377 data-nosnippet>377</a>        .get_mut::&lt;WantedRequests&gt;()
+<a href=#378 id=378 data-nosnippet>378</a>        .map(std::mem::take)
+<a href=#379 id=379 data-nosnippet>379</a>    <span class="kw">else </span>{
+<a href=#380 id=380 data-nosnippet>380</a>        <span class="kw">return </span>Vec::new();
+<a href=#381 id=381 data-nosnippet>381</a>    };
+<a href=#382 id=382 data-nosnippet>382</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(coords_list) = world
+<a href=#383 id=383 data-nosnippet>383</a>        .resources
+<a href=#384 id=384 data-nosnippet>384</a>        .get::&lt;RetryIndex&gt;()
+<a href=#385 id=385 data-nosnippet>385</a>        .map(|idx| collect_unwanted_candidates(idx, in_use))
+<a href=#386 id=386 data-nosnippet>386</a>        .filter(|list| !list.is_empty())
+<a href=#387 id=387 data-nosnippet>387</a>    <span class="kw">else </span>{
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="kw">return </span>Vec::new();
+<a href=#389 id=389 data-nosnippet>389</a>    };
+<a href=#390 id=390 data-nosnippet>390</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = CancelUnwantedScratch {
+<a href=#391 id=391 data-nosnippet>391</a>        cancelled: Vec::new(),
+<a href=#392 id=392 data-nosnippet>392</a>        tiles: Vec::new(),
+<a href=#393 id=393 data-nosnippet>393</a>        given_up: Vec::new(),
+<a href=#394 id=394 data-nosnippet>394</a>        missing: Vec::new(),
+<a href=#395 id=395 data-nosnippet>395</a>    };
+<a href=#396 id=396 data-nosnippet>396</a>    <span class="kw">for </span>coords <span class="kw">in </span>coords_list {
+<a href=#397 id=397 data-nosnippet>397</a>        cancel_tile_unwanted_kinds(world, coords, <span class="kw-2">&amp;</span>wanted, <span class="kw-2">&amp;mut </span>out);
+<a href=#398 id=398 data-nosnippet>398</a>    }
+<a href=#399 id=399 data-nosnippet>399</a>    apply_cancelled_index_updates(world, <span class="kw-2">&amp;</span>out.given_up, <span class="kw-2">&amp;</span>out.missing);
+<a href=#400 id=400 data-nosnippet>400</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>(coords, kind) <span class="kw">in </span><span class="kw-2">&amp;</span>out.given_up {
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="kw">crate</span>::io::tile_load::abandoned(world, coords, kind);
+<a href=#402 id=402 data-nosnippet>402</a>    }
+<a href=#403 id=403 data-nosnippet>403</a>    queue_cancelled(world, out.cancelled);
+<a href=#404 id=404 data-nosnippet>404</a>    out.given_up
+<a href=#405 id=405 data-nosnippet>405</a>}
+<a href=#406 id=406 data-nosnippet>406</a>
+<a href=#407 id=407 data-nosnippet>407</a><span class="doccomment">/// Gives up the requests in flight that no request family wanted this frame, so they stop
+<a href=#408 id=408 data-nosnippet>408</a>/// holding a slot, and returns the tiles they were for. Tiles in `in_use` keep theirs: the
+<a href=#409 id=409 data-nosnippet>409</a>/// drape requests a family follows lag a frame behind what the view uses.
+<a href=#410 id=410 data-nosnippet>410</a></span><span class="attr">#[cfg_attr(not(test), allow(dead_code))]
+<a href=#411 id=411 data-nosnippet>411</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>cancel_unwanted&lt;S: std::hash::BuildHasher&gt;(
+<a href=#412 id=412 data-nosnippet>412</a>    world: <span class="kw-2">&amp;mut </span>World,
+<a href=#413 id=413 data-nosnippet>413</a>    in_use: <span class="kw-2">&amp;</span>HashSet&lt;WorldTileCoords, S&gt;,
+<a href=#414 id=414 data-nosnippet>414</a>) -&gt; Vec&lt;WorldTileCoords&gt; {
+<a href=#415 id=415 data-nosnippet>415</a>    <span class="kw">let </span><span class="kw-2">mut </span>tiles = Vec::new();
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="kw">for </span>(coords, <span class="kw">_</span>) <span class="kw">in </span>cancel_unwanted_with_kinds(world, in_use) {
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">if </span>!tiles.contains(<span class="kw-2">&amp;</span>coords) {
+<a href=#418 id=418 data-nosnippet>418</a>            tiles.push(coords);
+<a href=#419 id=419 data-nosnippet>419</a>        }
+<a href=#420 id=420 data-nosnippet>420</a>    }
+<a href=#421 id=421 data-nosnippet>421</a>    tiles
 <a href=#422 id=422 data-nosnippet>422</a>}
 <a href=#423 id=423 data-nosnippet>423</a>
-<a href=#424 id=424 data-nosnippet>424</a><span class="doccomment">/// Stops the worker calls of the attempts cancelled since the last call.
-<a href=#425 id=425 data-nosnippet>425</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>stop_cancelled&lt;K: <span class="kw">crate</span>::io::apc::OffscreenKernel&gt;(
-<a href=#426 id=426 data-nosnippet>426</a>    world: <span class="kw-2">&amp;mut </span>World,
-<a href=#427 id=427 data-nosnippet>427</a>    apc: <span class="kw-2">&amp;</span><span class="kw">impl </span><span class="kw">crate</span>::io::apc::AsyncProcedureCall&lt;K&gt;,
-<a href=#428 id=428 data-nosnippet>428</a>) {
-<a href=#429 id=429 data-nosnippet>429</a>    <span class="kw">let </span><span class="kw-2">mut </span>cancelled = world
-<a href=#430 id=430 data-nosnippet>430</a>        .resources
-<a href=#431 id=431 data-nosnippet>431</a>        .get_mut::&lt;CancelledAttempts&gt;()
-<a href=#432 id=432 data-nosnippet>432</a>        .map(|cancelled| std::mem::take(<span class="kw-2">&amp;mut </span>cancelled.<span class="number">0</span>))
-<a href=#433 id=433 data-nosnippet>433</a>        .unwrap_or_default();
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">if </span>cancelled.is_empty() {
-<a href=#435 id=435 data-nosnippet>435</a>        <span class="kw">return</span>;
-<a href=#436 id=436 data-nosnippet>436</a>    }
-<a href=#437 id=437 data-nosnippet>437</a>    cancelled.sort_unstable_by(|a, b| b.cmp(a));
-<a href=#438 id=438 data-nosnippet>438</a>    cancelled.dedup();
-<a href=#439 id=439 data-nosnippet>439</a>    apc.cancel_batch(<span class="kw-2">&amp;</span>cancelled);
-<a href=#440 id=440 data-nosnippet>440</a>}
+<a href=#424 id=424 data-nosnippet>424</a><span class="doccomment">/// Records attempts to stop in the worker on the next cancellation drain.
+<a href=#425 id=425 data-nosnippet>425</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>queue_cancelled(world: <span class="kw-2">&amp;mut </span>World, attempts: <span class="kw">impl </span>IntoIterator&lt;Item = u64&gt;) {
+<a href=#426 id=426 data-nosnippet>426</a>    <span class="kw">let </span><span class="kw-2">mut </span>iter = attempts.into_iter().peekable();
+<a href=#427 id=427 data-nosnippet>427</a>    <span class="kw">if </span>iter.peek().is_none() {
+<a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">return</span>;
+<a href=#429 id=429 data-nosnippet>429</a>    }
+<a href=#430 id=430 data-nosnippet>430</a>    world
+<a href=#431 id=431 data-nosnippet>431</a>        .resources
+<a href=#432 id=432 data-nosnippet>432</a>        .get_or_init_mut::&lt;CancelledAttempts&gt;()
+<a href=#433 id=433 data-nosnippet>433</a>        .<span class="number">0
+<a href=#434 id=434 data-nosnippet>434</a>        </span>.extend(iter);
+<a href=#435 id=435 data-nosnippet>435</a>}
+<a href=#436 id=436 data-nosnippet>436</a>
+<a href=#437 id=437 data-nosnippet>437</a><span class="doccomment">/// Stops the worker calls of the attempts cancelled since the last call.
+<a href=#438 id=438 data-nosnippet>438</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>stop_cancelled&lt;K: <span class="kw">crate</span>::io::apc::OffscreenKernel&gt;(
+<a href=#439 id=439 data-nosnippet>439</a>    world: <span class="kw-2">&amp;mut </span>World,
+<a href=#440 id=440 data-nosnippet>440</a>    apc: <span class="kw-2">&amp;</span><span class="kw">impl </span><span class="kw">crate</span>::io::apc::AsyncProcedureCall&lt;K&gt;,
+<a href=#441 id=441 data-nosnippet>441</a>) {
+<a href=#442 id=442 data-nosnippet>442</a>    <span class="kw">let </span><span class="kw-2">mut </span>cancelled = world
+<a href=#443 id=443 data-nosnippet>443</a>        .resources
+<a href=#444 id=444 data-nosnippet>444</a>        .get_mut::&lt;CancelledAttempts&gt;()
+<a href=#445 id=445 data-nosnippet>445</a>        .map(|cancelled| std::mem::take(<span class="kw-2">&amp;mut </span>cancelled.<span class="number">0</span>))
+<a href=#446 id=446 data-nosnippet>446</a>        .unwrap_or_default();
+<a href=#447 id=447 data-nosnippet>447</a>    <span class="kw">if </span>cancelled.is_empty() {
+<a href=#448 id=448 data-nosnippet>448</a>        <span class="kw">return</span>;
+<a href=#449 id=449 data-nosnippet>449</a>    }
+<a href=#450 id=450 data-nosnippet>450</a>    cancelled.sort_unstable_by(|a, b| b.cmp(a));
+<a href=#451 id=451 data-nosnippet>451</a>    cancelled.dedup();
+<a href=#452 id=452 data-nosnippet>452</a>    apc.cancel_batch(<span class="kw-2">&amp;</span>cancelled);
+<a href=#453 id=453 data-nosnippet>453</a>}
 </code></pre></div></section></main></body></html>

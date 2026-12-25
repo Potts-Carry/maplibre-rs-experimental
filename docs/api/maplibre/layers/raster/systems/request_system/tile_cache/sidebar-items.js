@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["load_raster_tile"]};
+window.SIDEBAR_ITEMS = {"fn":["load_or_reuse","load_raster_tile"]};

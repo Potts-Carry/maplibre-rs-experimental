@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["decode_dem","load_dem_tile"],"struct":["CachedDemEntry"]};
+window.SIDEBAR_ITEMS = {"fn":["decode_dem","load_dem_tile","load_or_reuse"],"struct":["CachedDemEntry"]};
