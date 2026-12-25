@@ -1,5 +1,6 @@
 //! Wire form of a tile request's final report: a fixed header, then each source that failed.
 
+#[cfg(any(test, feature = "renderer"))]
 use std::time::Duration;
 
 use maplibre::io::tile_retry::{RequestDisposition, RequestKind, TileRequestReport};
