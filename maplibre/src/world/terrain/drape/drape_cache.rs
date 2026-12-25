@@ -6,93 +6,21 @@
 //! keeps its texture untouched, and textures of tiles that left the view wait in a free list
 //! for the next tile that needs one.
 
-use std::{
-    collections::VecDeque,
-    hash::{Hash, Hasher},
-};
+use std::collections::VecDeque;
 
 use rustc_hash::FxHashMap as HashMap;
 
-use crate::{coords::WorldTileCoords, terrain::drape_targets::TargetSpec};
+use crate::coords::WorldTileCoords;
 
 /// Largest number of released textures kept for reuse.
 const MAX_FREE_TEXTURES: usize = 4;
 /// Hard ceiling on total drape textures (`entries + parked + free`) held in [`DrapeCache`].
 pub const HARD_MAX_DRAPE_TEXTURES: usize = crate::render::memory_budget::DRAPE_TEXTURE_LIMIT;
 
-/// What of a source tile is on the GPU right now, so a drape redraws when its own tile's
-/// content arrives or leaves and not when any other tile's does.
-pub(crate) trait SourceContent {
-    /// Identity of the uploaded style-layer geometry, or `None` when it has no allocation.
-    fn vector_layer_revision(
-        &self,
-        coords: WorldTileCoords,
-        layer_id: crate::style::StyleLayerId,
-        cached_revision: u64,
-    ) -> Option<u64>;
-    /// Revision of the raster binding, or `None` while no texture is uploaded.
-    fn raster_revision(&self, coords: WorldTileCoords, layer: &str) -> Option<u64>;
-    /// Evaluated paint fingerprint of a non-DEM raster layer (tracks zoom-ramped opacity).
-    fn raster_paint_fingerprint(&self, layer: &str) -> Option<u64>;
-    /// Identity of the evaluated uniforms used by a DEM-shaded layer.
-    fn dem_layer_fingerprint(&self, layer: &str) -> Option<u64>;
-}
+mod content;
+mod resize;
 
-/// Fingerprint of everything that decides a drape texture's content.
-pub(crate) fn fingerprint(
-    spec: &TargetSpec,
-    content: &impl SourceContent,
-    clear: wgpu::Color,
-    paint_zoom: f64,
-) -> u64 {
-    let mut hasher = rustc_hash::FxHasher::default();
-    spec.coords.hash(&mut hasher);
-    crate::tcs::paint_zoom::drape_paint_zoom(paint_zoom)
-        .to_bits()
-        .hash(&mut hasher);
-    for component in [clear.r, clear.g, clear.b, clear.a] {
-        component.to_bits().hash(&mut hasher);
-    }
-    if let [shape] = spec.shapes.as_slice() {
-        hash_shape_spec(shape, content, &mut hasher);
-    } else if spec.shapes.len() > 1 {
-        let mut shapes: Vec<&crate::terrain::drape_targets::ShapeSpec> =
-            spec.shapes.iter().collect();
-        shapes.sort_by_key(|shape| shape.source);
-        for shape in shapes {
-            hash_shape_spec(shape, content, &mut hasher);
-        }
-    }
-    hasher.finish()
-}
-
-fn hash_shape_spec(
-    shape: &crate::terrain::drape_targets::ShapeSpec,
-    content: &impl SourceContent,
-    hasher: &mut rustc_hash::FxHasher,
-) {
-    shape.source.hash(hasher);
-    shape.empty_raster_source.is_some().hash(hasher);
-    for layer in &shape.vector_layers {
-        layer.id.hash(hasher);
-        layer.index.hash(hasher);
-        layer.coords.hash(hasher);
-        content
-            .vector_layer_revision(layer.coords, layer.id, layer.content_revision)
-            .hash(hasher);
-    }
-    for (id, index, dem) in &shape.raster_layers {
-        id.hash(hasher);
-        index.hash(hasher);
-        dem.hash(hasher);
-        content.raster_revision(shape.source, id).hash(hasher);
-        if *dem {
-            content.dem_layer_fingerprint(id).hash(hasher);
-        } else {
-            content.raster_paint_fingerprint(id).hash(hasher);
-        }
-    }
-}
+pub(crate) use content::{fingerprint, SourceContent};
 
 struct Entry<T> {
     texture: T,
@@ -115,6 +43,23 @@ impl<T> Entry<T> {
         self.fingerprint = Some(fingerprint);
         self.has_content = true;
         state
+    }
+
+    /// Acquires the drape in the texture it has. One that does not fit the tile any more keeps
+    /// showing its content until it is drawn into a texture that does.
+    fn keep(&mut self, fingerprint: u64, shown: bool, fits: bool) -> DrapeState {
+        // Only a view's own fingerprint decides whether the content is old.
+        let state = if !shown && self.has_content {
+            DrapeState::Unchanged
+        } else {
+            self.shown |= shown;
+            self.acquire(fingerprint)
+        };
+        if state == DrapeState::Unchanged && !fits {
+            DrapeState::Resize
+        } else {
+            state
+        }
     }
 }
 
@@ -152,6 +97,9 @@ pub enum DrapeState {
     Unchanged,
     /// Older content of the tile, to be drawn again.
     Changed,
+    /// The content of the same sources at another resolution than the tile wants now; shown
+    /// until [`DrapeCache::replace_texture`] gives the tile a texture of the wanted one.
+    Resize,
     /// Whatever the texture held before, another tile's content or nothing; to be drawn
     /// before it shows.
     New,
@@ -255,12 +203,9 @@ impl<T, K: Copy + Eq + std::hash::Hash> DrapeCache<T, K> {
         keep_existing: &impl Fn(&T) -> bool,
     ) -> Result<DrapeState, bool> {
         if let Some(entry) = self.entries.get_mut(coords) {
-            if !shown && entry.has_content {
-                return Ok(DrapeState::Unchanged);
-            }
-            if keep_existing(&entry.texture) {
-                entry.shown |= shown;
-                return Ok(entry.acquire(fingerprint));
+            let fits = keep_existing(&entry.texture);
+            if fits || entry.has_content {
+                return Ok(entry.keep(fingerprint, shown, fits));
             }
             if let Some(old) = self.entries.remove(coords) {
                 if may_create && self.total_textures() < HARD_MAX_DRAPE_TEXTURES {
@@ -278,9 +223,10 @@ impl<T, K: Copy + Eq + std::hash::Hash> DrapeCache<T, K> {
         let Some((_, mut entry)) = self.parked.remove(index) else {
             return Err(false);
         };
-        if (!shown && entry.has_content) || keep_existing(&entry.texture) {
-            entry.shown |= shown;
-            let state = entry.acquire(fingerprint);
+        let fits = keep_existing(&entry.texture);
+        if fits || entry.has_content {
+            // A parked drape comes back for a view or ahead of one, and is compared either way.
+            let state = entry.keep(fingerprint, true, fits);
             self.entries.insert(*coords, entry);
             return Ok(state);
         }

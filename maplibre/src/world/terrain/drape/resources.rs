@@ -24,10 +24,12 @@ mod bindings;
 mod drapes;
 mod edge_heights;
 mod elevation_textures;
+mod resize;
 #[cfg(test)]
 mod tests;
 
 use elevation_textures::DemTexture;
+pub(crate) use resize::DrapeTier;
 
 static NEXT_TERRAIN_TEXTURE_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -261,36 +263,6 @@ impl TerrainResources {
     /// Active terrain drape mode.
     pub fn drape_mode(&self) -> TerrainDrapeMode {
         self.drape_mode
-    }
-
-    /// Updates the active [`TerrainDrapeMode`], immediately releasing `DrapeScratch` and
-    /// `DrapeCache` textures when switching to [`TerrainDrapeMode::ProceduralRelief`] or resizing.
-    pub fn set_drape_mode(&mut self, device: &wgpu::Device, mode: TerrainDrapeMode) {
-        let max_dim = device.limits().max_texture_dimension_2d.max(MIN_DRAPE_SIZE);
-        match mode {
-            TerrainDrapeMode::ProceduralRelief(style) => {
-                self.drape_mode = TerrainDrapeMode::ProceduralRelief(style);
-                self.drape_size = 0;
-                self.drape_scratches.clear();
-                self.drapes = DrapeCache::default();
-                self.drape_retain_state.clear();
-                self.bind_groups.clear();
-            }
-            TerrainDrapeMode::Draped { edge_px } => {
-                let clamped = edge_px.clamp(MIN_DRAPE_SIZE, max_dim);
-                if self.drape_size != clamped {
-                    self.drape_size = clamped;
-                    self.drape_scratches.clear();
-                    self.drapes = DrapeCache::default();
-                    self.drape_retain_state.clear();
-                    self.bind_groups.clear();
-                }
-                self.drape_mode = TerrainDrapeMode::Draped { edge_px: clamped };
-                if self.mipmaps.is_none() {
-                    self.mipmaps = Some(MipmapGenerator::new(device, self.color_format));
-                }
-            }
-        }
     }
 
     /// Edge in pixels of each drape texture and of the drape pass's attachments.

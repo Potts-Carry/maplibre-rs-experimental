@@ -411,11 +411,14 @@ fn tiered_matching_upgrades_distant_tile_and_reuses_same_size_spares() {
     );
     assert_eq!(cache.get(horizon), Some(&256));
 
-    // Horizon tile moves into camera focus (`1024`): upgrades and recycles `256` into free list.
+    // Horizon tile moves into camera focus (`1024`): it shows its `256` until it is drawn anew,
+    // which recycles that into the free list.
     assert_eq!(
         cache.acquire_matching(horizon, 10, true, |s| *s >= 1024, |s| *s == 1024, || 1024),
-        DrapeState::New
+        DrapeState::Resize
     );
+    assert_eq!(cache.get(horizon), Some(&256));
+    cache.replace_texture(horizon, 10, |_| true, |s| *s == 1024, || 1024);
     assert_eq!(cache.get(horizon), Some(&1024));
     assert_eq!(cache.free_len(), 1);
 
@@ -463,12 +466,13 @@ fn undersized_tile_upgrades_when_cache_at_limit_and_may_create_false() {
     assert_eq!(cache.total_textures(), super::HARD_MAX_DRAPE_TEXTURES);
     assert_eq!(cache.free_len(), 0);
 
-    // Focusing the 256px tile with `may_create = false` must evict its undersized texture and
-    // allocate the full-resolution replacement instead of pinning it at 256px forever.
+    // Focusing the 256px tile with `may_create = false` must exchange its undersized texture
+    // for the full-resolution one instead of pinning it at 256px forever.
     assert_eq!(
         cache.acquire_matching(target, 10, false, |s| *s >= 2048, |s| *s == 2048, || 2048),
-        DrapeState::New
+        DrapeState::Resize
     );
+    cache.replace_texture(target, 10, |_| false, |s| *s == 2048, || 2048);
     assert_eq!(cache.get(target), Some(&2048));
     assert_eq!(cache.total_textures(), super::HARD_MAX_DRAPE_TEXTURES);
 }
