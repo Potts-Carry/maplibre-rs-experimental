@@ -75,8 +75,8 @@ where
         Ok(())
     }
 
-    /// Compacts one tessellated polygon outline into 16-byte [`GpuShaderVertex`] storage so
-    /// multi-polygon buildings never retain 56-byte [`ShaderVertex`] scratch across polygons.
+    /// Compacts one tessellated polygon outline into 16-byte [`GpuShaderVertex`](crate::render::shaders::GpuShaderVertex)
+    /// storage so multi-polygon buildings never retain 56-byte [`ShaderVertex`] scratch across polygons.
     pub(super) fn flush_polygon_outline_prepack(&mut self, index_start: usize) {
         if self.streaming_prepack.is_none() || self.outline.vertices.is_empty() {
             return;

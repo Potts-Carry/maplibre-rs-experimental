@@ -22,7 +22,6 @@ default = ["native-io", "raster", "geojson", "mlt", "font-shaping", "webgpu"]
 native-io = [
     "dep:tokio",
     "dep:tokio-util",
-    "dep:env_logger",
     "dep:reqwest",
     "dep:http-cache-reqwest",
     "dep:reqwest-middleware",
@@ -33,9 +32,9 @@ web-webgl = ["wgpu/webgl", "wgpu/wgsl"]
 # Enable tracing using tracy on desktop/mobile and the chrome profiler on web
 trace = ["tracing-subscriber", "tracing-tracy", "wgpu/trace"]
 thread-safe-futures = ["dep:flate2"]
-embed-static-tiles = ["maplibre-build-tools/sqlite"]
+embed-static-tiles = ["dep:include_dir", "maplibre-build-tools/sqlite"]
 headless = ["png"]
-raster = []
+raster = ["dep:moxcms"]
 # Serves `chartpack://` sources: chart sheets kept on their native grids and resampled per tile.
 chartpack = ["raster", "dep:maplibre-chartpack"]
 geojson = []
@@ -60,7 +59,6 @@ experimental = []
 [target.'cfg(any(target_os = "macos", target_os = "ios", target_os = "visionos", target_os = "linux", target_os = "android", target_os = "windows"))'.dependencies]
 tokio = { workspace = true, optional = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 tokio-util = { workspace = true, optional = true }
-env_logger = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 http-cache-reqwest = { workspace = true, optional = true }
 reqwest-middleware = { workspace = true, optional = true }
@@ -73,7 +71,7 @@ flate2.workspace = true
 fontdb = { workspace = true, optional = true }
 image = { workspace = true, features = ["jpeg", "webp", "png", "gif"] }
 tile-grid.workspace = true
-moxcms = "0.9.1"
+moxcms = { version = "0.9.1", optional = true }
 fixed_decimal = { version = "0.7", features = ["ryu"] }
 icu_collator = "2.4"
 icu_decimal = { version = "2.4", features = ["alloc", "ryu"] }
@@ -116,7 +114,6 @@ geo-types.workspace = true
 rstar.workspace = true
 geozero.workspace = true
 mlt-core = { workspace = true, optional = true }
-unicode-normalization.workspace = true
 
 # Rendering
 lyon.workspace = true
@@ -133,7 +130,7 @@ bytemuck_derive.workspace = true
 thiserror.workspace = true
 
 # Static tiles inclusion
-include_dir.workspace = true
+include_dir = { workspace = true, optional = true }
 
 # JSON
 serde.workspace = true

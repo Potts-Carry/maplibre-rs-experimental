@@ -27,6 +27,9 @@ compile_error!("web works only on wasm32.");
 #[global_allocator]
 static GLOBAL_ALLOC: platform::alloc::MagazineAllocator = platform::alloc::MagazineAllocator;
 
+// Named only to turn on its browser backend, which `getrandom` leaves to the final crate.
+use getrandom as _;
+
 #[cfg(feature = "renderer")]
 mod application;
 #[cfg(all(feature = "renderer", feature = "arena-telemetry"))]

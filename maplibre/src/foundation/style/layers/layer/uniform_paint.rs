@@ -2,7 +2,8 @@
 
 use crate::style::layer::{classify::per_feature_pattern, LayerPaint, StyleLayer, StyleProperty};
 
-/// Whether uniform color for `style_layer` rides inside [`ShaderLayerMetadata::uniform_color`]
+/// Whether uniform color for `style_layer` rides inside
+/// [`ShaderLayerMetadata::uniform_color`](crate::render::shaders::ShaderLayerMetadata::uniform_color)
 /// instead of binding a separate feature-metadata buffer at Slot 3.
 #[inline]
 pub(crate) fn uses_layer_metadata_uniform_color(style_layer: &StyleLayer) -> bool {

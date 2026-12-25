@@ -5,7 +5,7 @@
 //! content in it; with one texture between them each would find the other's content changed
 //! and draw it again every frame, and what a view shows would depend on which other views
 //! share its frame. The lookups by tile answer for the view chosen with
-//! [`TerrainResources::show_drapes_of`], and the spare textures are common to all.
+//! [`TerrainResources::sync_frame_drape_mode`], and the spare textures are common to all.
 use rustc_hash::FxHashSet as HashSet;
 
 use super::TerrainResources;
@@ -204,7 +204,7 @@ impl TerrainResources {
         )
     }
 
-    /// Distance-, pressure-, and pitch-aware variant of [`acquire_drape_ranked`].
+    /// Distance-, pressure-, and pitch-aware variant of [`acquire_drape_ranked`](Self::acquire_drape_ranked).
     pub(crate) fn acquire_drape_ranked_for_view(
         &mut self,
         device: &wgpu::Device,
