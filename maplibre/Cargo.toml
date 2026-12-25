@@ -90,6 +90,7 @@ web-sys = { workspace = true, features = [
     "AbortController", "AbortSignal",
     "Blob", "Cache", "CacheStorage", "ImageBitmap", "Request", "RequestCache", "RequestInit",
     "Response", "ResponseInit", "Headers", "Window", "WorkerGlobalScope", "WorkerLocation",
+    "ReadableStream", "ReadableStreamDefaultReader",
     "OffscreenCanvas", "OffscreenCanvasRenderingContext2d", "TextMetrics", "ImageData",
 ] }
 

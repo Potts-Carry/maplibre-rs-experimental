@@ -203,3 +203,35 @@ test("broker isolates credentials, supports invalidation, retries after failure,
     });
     assert.equal(calls, before + 1);
 });
+
+test("a server that stops sending fails the range, and the next request asks again", async (t) => {
+    // The time limits of Node do not keep its event loop running.
+    const alive = setInterval(() => {}, 1000);
+    t.after(() => clearInterval(alive));
+    const range = {url: "https://tiles.test/silent.pmtiles", offset: 0, length: 4};
+    const half = () => new ReadableStream({
+        start(body) {
+            body.enqueue(new Uint8Array([1, 2]));
+        },
+    });
+    let calls = 0;
+    let aborted = 0;
+    const broker = createPmtilesMetadataBroker({
+        patienceMs: 50,
+        fetchFn: (_url, init) => {
+            calls += 1;
+            init.signal.addEventListener("abort", () => {
+                aborted += 1;
+            });
+            if (calls === 1) return new Promise(() => {});
+            if (calls === 2) return Promise.resolve(new Response(half(), {status: 206}));
+            return Promise.resolve(new Response(new Uint8Array([1, 2, 3, 4]), {status: 206}));
+        },
+    });
+    await assert.rejects(broker.requestRange(range), /sent nothing for 50 ms/);
+    await assert.rejects(broker.requestRange(range), /sent nothing for 50 ms/);
+    assert.equal(broker.stats().inFlight, 0);
+    const answer = await broker.requestRange(range);
+    assert.deepEqual([...new Uint8Array(answer.buffer)], [1, 2, 3, 4]);
+    assert.deepEqual([calls, aborted], [3, 2]);
+});

@@ -40,6 +40,60 @@ export function canonicalRangeKey(url, offset, length, headers = []) {
     return key;
 }
 
+/** How long a server may send nothing before a request to it fails, in milliseconds. */
+const PATIENCE_MS = 30_000;
+
+/**
+ * What `answer` comes to, unless it takes longer than `patienceMs`: then `request` is aborted
+ * and the returned promise rejects.
+ * @template T
+ * @param {Promise<T>} answer
+ * @param {number} patienceMs
+ * @param {AbortController} request
+ * @returns {Promise<T>}
+ */
+function unlessSilent(answer, patienceMs, request) {
+    return new Promise((resolve, reject) => {
+        const timer = AbortSignal.timeout(patienceMs);
+        const late = () => {
+            reject(new Error(`the server sent nothing for ${patienceMs} ms`));
+            request.abort();
+        };
+        timer.addEventListener("abort", late, {once: true});
+        answer.then(resolve, reject).finally(() => timer.removeEventListener("abort", late));
+    });
+}
+
+/**
+ * The body of `response`, whose server may pause for `patienceMs` between any two pieces.
+ * @param {Response} response
+ * @param {number} patienceMs
+ * @param {AbortController} request
+ * @returns {Promise<ArrayBuffer>}
+ */
+async function readBody(response, patienceMs, request) {
+    const reader = response.body?.getReader?.();
+    if (!reader) {
+        return unlessSilent(response.arrayBuffer(), patienceMs, request);
+    }
+    /** @type {Uint8Array[]} */
+    const pieces = [];
+    let length = 0;
+    for (;;) {
+        const {done, value} = await unlessSilent(reader.read(), patienceMs, request);
+        if (done) break;
+        pieces.push(value);
+        length += value.byteLength;
+    }
+    const body = new Uint8Array(length);
+    let at = 0;
+    for (const piece of pieces) {
+        body.set(piece, at);
+        at += piece.byteLength;
+    }
+    return body.buffer;
+}
+
 /**
  * @typedef {Object} BrokerRangeResult
  * @property {number} status
@@ -59,12 +113,14 @@ export function canonicalRangeKey(url, offset, length, headers = []) {
  *   fetchFn?: typeof fetch,
  *   maxEntries?: number,
  *   maxBytes?: number,
+ *   patienceMs?: number,
  * }} [options]
  */
 export function createPmtilesMetadataBroker(options = {}) {
     const fetchFn = options.fetchFn ?? globalThis.fetch?.bind(globalThis);
     const maxEntries = Math.max(1, Number(options.maxEntries ?? 64));
     const maxBytes = Math.max(1024, Number(options.maxBytes ?? 2 * 1024 * 1024));
+    const patienceMs = Number(options.patienceMs ?? PATIENCE_MS);
 
     /** @type {Map<string, { url: string, status: number, statusText: string, etag: string | null, bytes: ArrayBuffer }>} */
     const cache = new Map();
@@ -131,16 +187,20 @@ export function createPmtilesMetadataBroker(options = {}) {
 
         const promise = (async () => {
             try {
-                const response = await fetchFn(url, {
-                    method: "GET",
-                    headers: reqHeaders,
-                });
+                const request = new AbortController();
+                const response = await unlessSilent(
+                    fetchFn(url, {method: "GET", headers: reqHeaders, signal: request.signal}),
+                    patienceMs,
+                    request,
+                );
                 const status = response.status;
                 const statusText = response.statusText ?? "";
                 const etag = response.headers?.get?.("etag") ?? null;
                 const cacheControl = response.headers?.get?.("cache-control") ?? null;
                 const noStore = hasNoStoreCacheControl(cacheControl);
-                const buffer = response.ok ? await response.arrayBuffer() : new ArrayBuffer(0);
+                const buffer = response.ok
+                    ? await readBody(response, patienceMs, request)
+                    : new ArrayBuffer(0);
                 if (response.ok && !noStore && buffer.byteLength <= maxBytes) {
                     const existingCached = cache.get(key);
                     if (existingCached) {
