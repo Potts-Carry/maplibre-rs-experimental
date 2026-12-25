@@ -32,6 +32,12 @@ where
             .query::<Q>()
             .is_some_and(|resources| resources.has_tile(coords, world))
     }
+    fn has_part(&self, coords: WorldTileCoords, world: &World) -> bool {
+        world
+            .resources
+            .query::<Q>()
+            .is_some_and(|resources| resources.has_part(coords, world))
+    }
     fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
         world
             .resources
@@ -147,6 +153,9 @@ pub struct KindSources<'a>(&'a [Box<dyn HasTile>]);
 impl HasTile for KindSources<'_> {
     fn has_tile(&self, coords: WorldTileCoords, world: &World) -> bool {
         self.0.iter().all(|item| item.has_tile(coords, world))
+    }
+    fn has_part(&self, coords: WorldTileCoords, world: &World) -> bool {
+        self.0.iter().all(|item| item.has_part(coords, world))
     }
     fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
         self.0.iter().any(|item| item.is_in_flight(coords, world))

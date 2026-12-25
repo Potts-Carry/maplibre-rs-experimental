@@ -414,3 +414,47 @@ fn a_covering_digest_ignores_order_but_not_membership() {
     );
     assert_ne!(digest, hash_coord_set(&[tile(1, 2), tile(2, 2)]));
 }
+
+struct NoneUploaded;
+
+impl crate::render::tile_view_pattern::HasTile for NoneUploaded {
+    fn has_tile(&self, _: crate::coords::WorldTileCoords, _: &crate::tcs::world::World) -> bool {
+        false
+    }
+}
+
+/// The base map of a finer tile is drawn before a tile without one, however far the map zoomed
+/// out in between.
+#[test]
+fn a_finished_tile_far_below_is_uploaded_with_the_incomplete_one_behind_it() {
+    use crate::{
+        coords::{WorldTileCoords, ZoomLevel},
+        vector::{VectorLayerBucketComponent, VectorTilesDone},
+    };
+    let [incomplete, finished] = [0, 3].map(|z| WorldTileCoords {
+        x: 0,
+        y: 0,
+        z: ZoomLevel::new(z),
+    });
+    let mut world = crate::tcs::world::World::default();
+    for coords in [incomplete, finished] {
+        world
+            .tiles
+            .spawn_mut(coords)
+            .expect("tile")
+            .insert(VectorLayerBucketComponent {
+                done: true,
+                failed: coords == incomplete,
+                ..Default::default()
+            });
+    }
+
+    let (_, drawn, ..) = super::partition_non_terrain_sources(
+        &world,
+        Some(&[incomplete]),
+        &VectorTilesDone,
+        &NoneUploaded,
+    );
+    assert_eq!(drawn.len(), 2, "each once: {drawn:?}");
+    assert!(drawn.contains(&incomplete) && drawn.contains(&finished));
+}

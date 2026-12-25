@@ -53,6 +53,7 @@ pub(super) fn plan_non_terrain_fallbacks(
 }
 
 pub(crate) mod draped;
+pub(super) mod stand_ins;
 mod web;
 
 fn plan_non_terrain_fallbacks_for_platform(

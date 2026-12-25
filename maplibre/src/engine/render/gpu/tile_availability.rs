@@ -18,6 +18,12 @@ pub trait HasTile {
     /// Whether this tile has the resources required by the provider to render.
     fn has_tile(&self, coords: WorldTileCoords, world: &World) -> bool;
 
+    /// Whether the tile has anything to draw, even if not all it should. One with a part is
+    /// drawn where nothing at or above it is available.
+    fn has_part(&self, coords: WorldTileCoords, world: &World) -> bool {
+        self.has_tile(coords, world)
+    }
+
     /// Whether a tile is currently in flight (spawned or being built) rather than idle/absent.
     fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
         let _ = (coords, world);
@@ -83,19 +89,21 @@ pub trait HasTile {
         self.has_descendant_candidates(coords, max_depth, world)
     }
 
-    /// Finds the nearest available ancestor, including `coords` itself; returns `None` at an empty root.
+    /// Finds the nearest available ancestor, including `coords` itself, or else the nearest with
+    /// a part of its data; returns `None` at an empty root.
     fn get_available_parent(
         &self,
         coords: WorldTileCoords,
         world: &World,
     ) -> Option<WorldTileCoords> {
-        let mut current = coords;
-        loop {
-            if self.has_tile(current, world) {
-                return Some(current);
-            }
-            current = self.nearest_ancestor_candidate(current, world)?;
-        }
+        let upwards = || {
+            std::iter::successors(Some(coords), |tile| {
+                self.nearest_ancestor_candidate(*tile, world)
+            })
+        };
+        upwards()
+            .find(|tile| self.has_tile(*tile, world))
+            .or_else(|| upwards().find(|tile| self.has_part(*tile, world)))
     }
 
     /// Loaded descendants that cover `coords` completely, at most `search_depth` levels down.
@@ -202,6 +210,9 @@ impl<A: HasTile> HasTile for &A {
     fn has_tile(&self, coords: WorldTileCoords, world: &World) -> bool {
         A::has_tile(*self, coords, world)
     }
+    fn has_part(&self, coords: WorldTileCoords, world: &World) -> bool {
+        A::has_part(*self, coords, world)
+    }
     fn has_source_tile(
         &self,
         source: &RasterSourceId,
@@ -250,6 +261,9 @@ impl<A: HasTile> HasTile for &A {
 impl<A: HasTile> HasTile for (A,) {
     fn has_tile(&self, coords: WorldTileCoords, world: &World) -> bool {
         self.0.has_tile(coords, world)
+    }
+    fn has_part(&self, coords: WorldTileCoords, world: &World) -> bool {
+        self.0.has_part(coords, world)
     }
     fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
         self.0.is_in_flight(coords, world)
@@ -301,6 +315,9 @@ impl<A: HasTile> HasTile for (A,) {
 impl<A: HasTile, B: HasTile> HasTile for (A, B) {
     fn has_tile(&self, coords: WorldTileCoords, world: &World) -> bool {
         self.0.has_tile(coords, world) && self.1.has_tile(coords, world)
+    }
+    fn has_part(&self, coords: WorldTileCoords, world: &World) -> bool {
+        self.0.has_part(coords, world) && self.1.has_part(coords, world)
     }
     fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
         self.0.is_in_flight(coords, world) || self.1.is_in_flight(coords, world)
@@ -366,6 +383,11 @@ impl<A: HasTile, B: HasTile, C: HasTile> HasTile for (A, B, C) {
         self.0.has_tile(coords, world)
             && self.1.has_tile(coords, world)
             && self.2.has_tile(coords, world)
+    }
+    fn has_part(&self, coords: WorldTileCoords, world: &World) -> bool {
+        self.0.has_part(coords, world)
+            && self.1.has_part(coords, world)
+            && self.2.has_part(coords, world)
     }
     fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {
         self.0.is_in_flight(coords, world)
@@ -461,6 +483,10 @@ where
             Eventually::Initialized(value) => value.has_tile(coords, world),
             Eventually::Uninitialized => false,
         }
+    }
+
+    fn has_part(&self, coords: WorldTileCoords, world: &World) -> bool {
+        matches!(self, Eventually::Initialized(value) if value.has_part(coords, world))
     }
 
     fn is_in_flight(&self, coords: WorldTileCoords, world: &World) -> bool {

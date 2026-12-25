@@ -10,8 +10,8 @@ use std::{mem::size_of, ops::Range};
 use cgmath::Matrix4;
 pub use coverage::COMPLETE_CHILDREN_SEARCH_DEPTH;
 pub(crate) use pattern::{
-    compute_fast_memo_key, compute_memo_key, CoveringIndex, FastPatternKey, PatternDomainHooks,
-    PatternEpochSnapshot, PatternMemoKey,
+    compute_fast_memo_key, compute_memo_key, cover, CoveringIndex, FastPatternKey,
+    PatternDomainHooks, PatternEpochSnapshot, PatternMemoKey,
 };
 pub use pattern::{
     covering_shapes_for, RasterCoverings, TileMetadataOverflow, TileViewPattern,
