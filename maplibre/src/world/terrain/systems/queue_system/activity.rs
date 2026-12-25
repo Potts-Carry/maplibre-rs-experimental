@@ -82,7 +82,7 @@ impl PendingDrapes {
 
 impl FrameDrapes<'_> {
     /// Shown drapes whose content is still loading, or that wait for a later frame to be
-    /// drawn. A drape withheld for want of a texture is not counted: its tile keeps an
+    /// drawn, at another resolution included. A drape withheld for want of a texture is not counted: its tile keeps an
     /// ancestor's drape for as long as the view's allowance stays spent.
     fn pending(&self) -> usize {
         (0..self.specs.len())
@@ -92,7 +92,7 @@ impl FrameDrapes<'_> {
                 let drawn = self.redraw.get(*index).copied().unwrap_or(false);
                 let waiting = matches!(
                     self.states.get(*index),
-                    Some(DrapeState::New | DrapeState::Changed)
+                    Some(DrapeState::New | DrapeState::Changed | DrapeState::Resize)
                 ) && !drawn;
                 unready || waiting
             })
@@ -188,8 +188,12 @@ impl Window {
             self.changed += usize::from(state == Some(DrapeState::Changed));
             self.withheld += usize::from(state == Some(DrapeState::Withheld));
             self.redrawn += usize::from(drawn);
-            self.waiting +=
-                usize::from(matches!(state, Some(DrapeState::New | DrapeState::Changed)) && !drawn);
+            self.waiting += usize::from(
+                matches!(
+                    state,
+                    Some(DrapeState::New | DrapeState::Changed | DrapeState::Resize)
+                ) && !drawn,
+            );
             self.standing_in +=
                 usize::from(frame.sources.get(index).copied().flatten() != Some(spec.coords));
             if drawn {

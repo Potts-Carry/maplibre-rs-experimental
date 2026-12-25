@@ -20,7 +20,7 @@ use crate::{
         queue_system::{
             acquire::acquire_drapes, activity, cohort, steady_cache, surface_covering, DrapeBudget,
         },
-        resources::TerrainResources,
+        resources::{DrapeTier, TerrainResources},
     },
     vector::VectorBufferPool,
 };
@@ -389,9 +389,13 @@ fn drape_needs_redraw(
             !terrain_res.is_some_and(|terrain| {
                 terrain.holds_matching_drape(
                     spec.coords,
-                    rank,
                     *print,
-                    (is_prefetch, tight_memory, steep_pitch),
+                    DrapeTier {
+                        rank,
+                        prefetch: is_prefetch,
+                        tight_memory,
+                        steep_pitch,
+                    },
                 )
             })
         })
