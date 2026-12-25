@@ -187,6 +187,7 @@ impl<HC: super::HttpClient> super::SourceClient<HC> {
             } else {
                 super::tile_cache::CachedTileFailure::Transport {
                     retryable: error.is_retryable(),
+                    retry_after: error.retry_after(),
                     message: error.describe(),
                 }
             }

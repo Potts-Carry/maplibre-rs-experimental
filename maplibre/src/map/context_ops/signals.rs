@@ -3,7 +3,7 @@ use std::time::Duration;
 use crate::{
     context::MapContext,
     render::frame_signals::{
-        camera_of, eye_index, signals, FrameSignals, FrameStats, RedrawReasons, ResourceReady,
+        own_camera_moved, signals, FrameSignals, FrameStats, RedrawReasons, ResourceReady,
     },
 };
 
@@ -62,9 +62,7 @@ impl MapContext {
             loading: crate::io::tile_retry::needs_frame_at(&self.world, now)
                 || crate::io::tile_backpressure::has_unrequested_visible_tiles(&self.world),
             awaiting_images: crate::sdf::provided::awaiting(&self.world),
-            camera_moved: signals.is_some_and(|signals| {
-                signals.cameras.get(eye_index(&self.world)) != Some(&camera_of(&self.view_state))
-            }),
+            camera_moved: own_camera_moved(&self.world, &self.view_state),
             worker_results: false,
             uploads_deferred: signals.is_some_and(|signals| signals.uploads_deferred),
         }
@@ -89,7 +87,7 @@ impl MapContext {
             || retry_due
             || deferred_ready
             || self.has_pending_drapes()
-            || signals.cameras.get(eye_index(&self.world)) != Some(&camera_of(&self.view_state))
+            || own_camera_moved(&self.world, &self.view_state)
     }
 
     /// Changes whenever a frame draws the camera somewhere other than the frame before, from a

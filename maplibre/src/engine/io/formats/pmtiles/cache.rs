@@ -47,6 +47,7 @@ pub(super) struct SharedFailure {
     offline: bool,
     retryable: bool,
     http_status: Option<u16>,
+    retry_after: Option<std::time::Duration>,
     range_out_of_bounds: bool,
 }
 
@@ -58,6 +59,7 @@ impl SharedFailure {
             offline: error.is_offline(),
             retryable: error.is_retryable(),
             http_status: error.http_status(),
+            retry_after: error.retry_after(),
             range_out_of_bounds: error.is_range_out_of_bounds(),
         })
     }
@@ -70,7 +72,9 @@ impl SharedFailure {
             return SourceFetchError::offline(url);
         }
         if let Some(status) = self.http_status {
-            return SourceFetchError::http_response(url, status, SharedFailureWrapper(self));
+            let retry_after = self.retry_after;
+            return SourceFetchError::http_response(url, status, SharedFailureWrapper(self))
+                .with_retry_after(retry_after);
         }
         if self.range_out_of_bounds {
             return SourceFetchError(Box::new(RangeOutOfBounds {
@@ -81,7 +85,9 @@ impl SharedFailure {
             }));
         }
         if self.retryable {
-            return SourceFetchError::temporary(SharedFailureWrapper(self));
+            let retry_after = self.retry_after;
+            return SourceFetchError::temporary(SharedFailureWrapper(self))
+                .with_retry_after(retry_after);
         }
         SourceFetchError(Box::new(SharedFailureWrapper(self)))
     }

@@ -462,8 +462,8 @@ mod memo;
 mod raster;
 
 pub use cover::covering_shapes_for;
-pub(crate) use cover::CoveringIndex;
 use cover::{clip_region, source_shapes_bounded};
+pub(crate) use cover::{cover, CoveringIndex};
 pub use memo::TileViewPatternMemo;
 pub(crate) use memo::{
     compute_fast_memo_key, compute_memo_key, FastPatternKey, PatternEpochSnapshot, PatternMemoKey,

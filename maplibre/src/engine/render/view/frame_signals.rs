@@ -27,6 +27,36 @@ pub(crate) fn camera_moved(
         .is_some_and(|drawn| *drawn != camera_of(view_state))
 }
 
+/// Whether the map's own camera changed since the last frame, or was never part of one.
+///
+/// Unlike [`camera_moved`] this asks for the host between frames. After a frame of several
+/// views it compares with the map's own camera at the end of that frame, since the views have
+/// cameras of their own, which the host hands over with each frame.
+pub(crate) fn own_camera_moved(
+    world: &World,
+    view_state: &crate::render::view_state::ViewState,
+) -> bool {
+    world
+        .resources
+        .get::<FrameSignals>()
+        .is_some_and(|signals| {
+            let seen = signals
+                .undrawn_camera
+                .as_ref()
+                .or_else(|| signals.cameras.get(eye_index(world)));
+            seen != Some(&camera_of(view_state))
+        })
+}
+
+/// Takes the map's own camera as seen by the frame of several views that just ended.
+#[cfg(feature = "headless")]
+pub(crate) fn remember_own_camera(
+    world: &mut World,
+    view_state: &crate::render::view_state::ViewState,
+) {
+    signals(world).undrawn_camera = Some(camera_of(view_state));
+}
+
 pub(crate) fn camera_of(view_state: &crate::render::view_state::ViewState) -> [f64; 24] {
     let matrix: [[f64; 4]; 4] = view_state.view_projection().0.into();
     let mut flat = [0.0; 24];

@@ -148,9 +148,10 @@ fn pending_sources_for_coord<'a>(
     target_sources
         .iter()
         .filter(|source| {
-            !source_ready_at(world, source, coords)
-                || (retry_due
-                    && tile_retry::source_pending_refresh(world, coords, KIND, source.name()))
+            !tile_retry::holds(world, coords, KIND, source.name())
+                && (!source_ready_at(world, source, coords)
+                    || (retry_due
+                        && tile_retry::source_pending_refresh(world, coords, KIND, source.name())))
         })
         .collect()
 }
@@ -185,7 +186,7 @@ impl<E: Environment, T: RasterTransferables> RequestSystem<E, T> {
                 continue;
             }
             let retry_due = tile_retry::due(world, coords, KIND);
-            if tile_retry::waiting(world, coords, KIND) && !retry_due {
+            if tile_retry::holds_whole_tile(world, coords, KIND) && !retry_due {
                 continue;
             }
             let target_sources = acc
@@ -196,7 +197,6 @@ impl<E: Environment, T: RasterTransferables> RequestSystem<E, T> {
                 pending_sources_for_coord(world, coords, target_sources, retry_due);
             if pending_sources.is_empty() {
                 if retry_due {
-                    drop(tile_retry::take_refresh_sources(world, coords, KIND));
                     tile_retry::clear_due(world, coords, KIND);
                 }
                 continue;
@@ -206,9 +206,6 @@ impl<E: Environment, T: RasterTransferables> RequestSystem<E, T> {
                 continue;
             }
             budget -= 1;
-            if retry_due {
-                drop(tile_retry::take_refresh_sources(world, coords, KIND));
-            }
             let only_sources = (pending_sources.len() != all_sources.len())
                 .then(|| {
                     pending_sources

@@ -262,7 +262,7 @@ pub fn source_layer_groups(style: &Style, kind: TileKind) -> Vec<SourceLayerGrou
 }
 
 mod groups;
-pub(crate) use groups::matching_groups;
+pub(crate) use groups::{matching_groups, source_names};
 
 /// Cached non-hidden raster-like layer indices grouped by resolved source name.
 pub(crate) fn raster_source_layer_indices(

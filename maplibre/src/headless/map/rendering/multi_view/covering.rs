@@ -366,9 +366,11 @@ pub(super) fn build_multi_view_coverings(
         .into_iter()
         .map(|(source_id, lists)| (source_id, interleave_unique(&lists)))
         .collect::<RasterCoverings>();
-    let drape_requests = interleave_unique(&acc.drape_slots);
-    if !drape_requests.is_empty() {
-        world.resources.insert(DrapeRequests(drape_requests));
+    acc.extract.drape_tiles = interleave_unique(&acc.drape_slots);
+    if !acc.extract.drape_tiles.is_empty() {
+        world
+            .resources
+            .insert(DrapeRequests(acc.extract.drape_tiles.clone()));
     }
     (acc.extract, acc.floor)
 }

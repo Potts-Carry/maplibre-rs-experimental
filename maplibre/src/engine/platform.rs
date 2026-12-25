@@ -17,6 +17,8 @@ pub use noweb::{
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-io"))]
 mod noweb;
+#[cfg(any(target_arch = "wasm32", feature = "native-io"))]
+mod retry_after;
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(target_arch = "wasm32")]

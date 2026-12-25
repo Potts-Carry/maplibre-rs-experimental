@@ -480,11 +480,15 @@ impl HeadlessMap {
 }
 
 #[cfg(all(test, feature = "experimental"))]
+mod drape_resize_tests;
+#[cfg(all(test, feature = "experimental"))]
 mod frame_stats_tests;
 #[cfg(test)]
 mod hud_tests;
 #[cfg(all(test, feature = "experimental"))]
 mod pending_drapes_tests;
+#[cfg(all(test, feature = "experimental"))]
+mod rest_tests;
 #[cfg(all(test, feature = "experimental"))]
 mod shared_assets_tests;
 #[cfg(all(test, feature = "experimental"))]

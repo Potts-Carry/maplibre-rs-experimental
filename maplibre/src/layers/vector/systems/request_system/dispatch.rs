@@ -13,13 +13,40 @@ use crate::{
     vector::{transferables::VectorTransferables, VectorLayerBucketComponent},
 };
 
+/// Whether a request for the tile can be limited to the sources that are due: the tile otherwise
+/// holds what a request would bring, or knows which of its sources failed, and waits for no
+/// provided images, whose bookkeeping a partial request would lose. A request for any other
+/// reason asks every source that waits out no pause.
+pub(super) fn can_ask_for_some(
+    world: &crate::tcs::world::World,
+    style: &crate::style::Style,
+    coords: crate::coords::WorldTileCoords,
+    (overscaled_zoom, pixel_ratio): (Option<u8>, f32),
+) -> bool {
+    world
+        .tiles
+        .query::<&VectorLayerBucketComponent>(coords)
+        .is_some_and(|tile| {
+            tile.done
+                && (!tile.failed
+                    || tile_retry::knows_what_failed(world, coords, RequestKind::Vector))
+                && overscaled_zoom.is_none_or(|zoom| {
+                    super::overscaled_zoom_is_current(style, tile.overscaled_zoom, zoom)
+                })
+        })
+        && !crate::sdf::provided::drawn_for_another_ratio(world, coords, pixel_ratio)
+        && !crate::sdf::provided::is_awaiting(world, coords)
+}
+
+/// Requests the tile for `only_sources`, or for every source. `whole` says that the request is
+/// for all that the tile draws, less the sources that wait out a pause.
 pub(super) fn request_tile<E: Environment, T: VectorTransferables>(
     kernel: &Rc<Kernel<E>>,
     coords: crate::coords::WorldTileCoords,
     style: &mut FrameStyle,
     world: &mut crate::tcs::world::World,
     (overscaled_zoom, pixel_ratio): (u8, f32),
-    only_sources: Option<Vec<String>>,
+    (only_sources, whole): (Option<Vec<String>>, bool),
     (vectors_disabled, symbols_disabled): (bool, bool),
 ) -> SystemResult {
     if world.tiles.spawn_mut(coords).is_none() {
@@ -70,7 +97,7 @@ pub(super) fn request_tile<E: Environment, T: VectorTransferables>(
         issued_for.as_deref(),
     );
     if let Some(replaced) =
-        crate::sdf::provided::restarted(world, coords, pixel_ratio, issued_for.as_deref())
+        crate::sdf::provided::restarted(world, coords, pixel_ratio, (issued_for.as_deref(), whole))
     {
         kernel.apc().cancel(replaced);
     }

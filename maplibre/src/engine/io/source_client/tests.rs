@@ -23,7 +23,7 @@ fn the_description_keeps_the_cause_chain() {
 
 #[test]
 fn retry_classification_preserves_status_and_original_failure_context() {
-    for status in [400, 401, 403, 404, 408, 410, 429, 500, 503] {
+    for status in [400, 401, 403, 404, 408, 410, 425, 429, 500, 503] {
         let error = SourceFetchError::http_response(
             "https://tiles.test/a",
             status,
@@ -31,7 +31,7 @@ fn retry_classification_preserves_status_and_original_failure_context() {
         );
         assert_eq!(
             error.is_retryable(),
-            matches!(status, 408 | 429 | 500 | 503)
+            matches!(status, 408 | 425 | 429 | 500 | 503)
         );
         assert!(error.describe().contains("https://tiles.test/a"));
         assert!(error.describe().contains(&status.to_string()));

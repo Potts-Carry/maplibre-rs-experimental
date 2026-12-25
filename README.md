@@ -132,8 +132,8 @@ upstream commit `96b50a09d4925f46bd68e184e754d22ac3e356a2`.
 
 - Code as it stands at that upstream commit is licensed under either [MIT](LICENSE-MIT) or
   [Apache-2.0](LICENSE-APACHE), at your option.
-- Changes and additions made in this fork since that commit are Copyright (C) 2026 Fang Luo and
-  Sokoly Systems, and licensed under the [GNU Affero General Public License, version 3 or any
+- Changes and additions made in this fork since that commit are Copyright (C) 2026 Fang Luo, and
+  licensed under the [GNU Affero General Public License, version 3 or any
   later version](LICENSE-AGPL). The fork as a whole is therefore distributed under
   AGPL-3.0-or-later; the upstream code it contains remains available under its own licenses.
 - Third-party material bundled in the fork keeps its own license:

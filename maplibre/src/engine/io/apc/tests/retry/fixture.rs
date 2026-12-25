@@ -49,6 +49,9 @@ pub(super) struct Calls {
 impl AsyncProcedureCall<ReqwestOffscreenKernelEnvironment> for Calls {
     type Context = Replies;
     type ReceiveIterator<F: FnMut(&Message) -> bool> = IntoIter<Message>;
+    fn image_providers(&self) -> Option<&crate::io::source_client::ImageProviders> {
+        Some(&self.config.image_providers)
+    }
     fn receive<F: FnMut(&Message) -> bool>(&self, mut filter: F) -> Self::ReceiveIterator<F> {
         self.replies
             .0

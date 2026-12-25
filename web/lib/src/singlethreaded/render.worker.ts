@@ -69,7 +69,7 @@ type RenderWorkerMessage =
     | StyleReadyMessage
     | StyleErrorMessage
     | InitMessage
-    | { type: "pmtiles_range_res", reqId: number, ok: boolean, status?: number, statusText?: string, etag?: string | null, noStore?: boolean, buffer?: ArrayBuffer, error?: string }
+    | { type: "pmtiles_range_res", reqId: number, ok: boolean, status?: number, statusText?: string, etag?: string | null, noStore?: boolean, retryAfter?: string | null, date?: string | null, buffer?: ArrayBuffer, error?: string }
     | { type: "resize", width: number, height: number, scaleFactor: number }
     | { type: "pmove", x: number, y: number }
     | { type: "pbtn", button: number, pressed: boolean, x: number, y: number }

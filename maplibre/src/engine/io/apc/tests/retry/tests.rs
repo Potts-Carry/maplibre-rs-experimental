@@ -156,11 +156,16 @@ async fn raster_partial_source_success_retains_pixels_and_backs_off() {
         assert!(test.loaded(), "healthy source stays visible during retries");
         let requests = test.source.requests();
         assert_eq!(
-            requests,
-            previous_requests + 2,
-            "both source requests run at each retry deadline"
+            test.source.requests_for("/unstable/"),
+            previous_requests + 1,
+            "the source that failed is asked at each retry deadline"
         );
-        previous_requests = requests;
+        assert_eq!(
+            test.source.requests_for("/healthy/"),
+            1,
+            "the source that answered is not asked again"
+        );
+        previous_requests = test.source.requests_for("/unstable/");
         test.frame(time + delay - 1);
         test.receive().await;
         assert_eq!(
@@ -331,6 +336,31 @@ async fn partial_raster_result_keeps_request_capacity_until_final_reply() {
     test.source.set(Response::Image);
     test.frame(1000);
     test.receive().await;
-    assert_eq!(test.source.requests(), 4);
+    assert_eq!(test.source.requests_for("/unstable/"), 2);
+    assert_eq!(
+        test.source.requests_for("/healthy/"),
+        1,
+        "the source that answered is not asked again"
+    );
     assert!(test.loaded());
+}
+
+/// Whatever changes about a tile, a source that is unavailable waits out its pause.
+#[tokio::test]
+async fn a_tile_that_is_requested_anew_does_not_ask_an_unavailable_source() {
+    use crate::io::tile_retry::{refresh, RequestKind};
+    for (kind, requests) in [
+        (Kind::Raster, RequestKind::Raster),
+        (Kind::Dem, RequestKind::Dem),
+        (Kind::Vector, RequestKind::Vector),
+    ] {
+        let mut test = Fixture::new(kind, false).await;
+        test.source.set(Response::Status(503));
+        for (time, asked) in [(0, 1), (500, 1), (999, 1), (1000, 2)] {
+            refresh(&mut test.context.world, requests);
+            test.frame(time);
+            test.receive().await;
+            assert_eq!(test.source.requests(), asked, "at {time} ms");
+        }
+    }
 }

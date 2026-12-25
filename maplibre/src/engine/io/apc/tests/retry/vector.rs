@@ -1,6 +1,6 @@
 //! Vector tile loading through the production request and reply systems.
 
-fn tile() -> Vec<u8> {
+pub(super) fn tile() -> Vec<u8> {
     use geozero::mvt::{tile, Message, Tile};
     Tile {
         layers: vec![tile::Layer {
@@ -68,3 +68,5 @@ mod terrain;
 mod fallback;
 
 mod scoped_refresh;
+
+mod live_data;

@@ -10,8 +10,10 @@ use crate::{
     io::{
         frame_style::FrameStyle,
         tile_backpressure::vector_request_budget,
-        tile_retry::{self, RequestKind},
-        tile_sources::{outside_source_bounds, source_max_zoom, source_min_zoom, TileKind},
+        tile_retry::{self, Ask, RequestKind},
+        tile_sources::{
+            outside_source_bounds, source_max_zoom, source_min_zoom, source_names, TileKind,
+        },
     },
     kernel::Kernel,
     render::{tile_view_pattern::DEFAULT_TILE_SIZE, view_state::ViewStatePadding},
@@ -27,7 +29,7 @@ mod memo;
 mod velocity;
 mod worker;
 pub use dispatch::depends_on_overscaling;
-use dispatch::{request_tile, should_defer_overscaled_relayout};
+use dispatch::{can_ask_for_some, request_tile, should_defer_overscaled_relayout};
 pub(crate) use fallback::VectorFallbackTiles;
 pub(crate) use limiter::{clear_upload_permits, reconcile_upload_permits, snapshot_permit_sources};
 use memo::{
@@ -263,6 +265,10 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
             } else {
                 Vec::new()
             };
+            let targets = drapes
+                .iter()
+                .chain(view_tiles.iter().filter(|_| needs_view_tiles));
+            let stand_ins = fallback::stand_ins::stand_ins(style, world, targets.copied());
             let mut deferred = false;
             let mut deferred_overscaled = false;
             let mut issued_any = false;
@@ -273,7 +279,9 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 .chain(drape_ancestors)
                 .chain(drapes.iter().copied())
                 .chain(coarse_fallbacks)
+                .chain(stand_ins.coarser)
                 .chain(view_tiles.iter().copied().filter(|_| needs_view_tiles))
+                .chain(stand_ins.finer)
                 .chain(prefetch.iter().copied().filter(|_| !motion.rapid_tilt))
                 .chain(
                     lookahead_fallbacks
@@ -337,6 +345,18 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                     deferred_overscaled = true;
                     continue;
                 }
+                let whole = evicted_gpu || !can_ask_for_some(world, style, coords, laid_out_for);
+                let only_sources =
+                    match tile_retry::ask(world, coords, RequestKind::Vector, whole, || {
+                        source_names(style, TileKind::Vector)
+                    }) {
+                        Ask::Every => None,
+                        Ask::Only(sources) => Some(sources),
+                        Ask::Nothing => {
+                            tile_retry::clear_due(world, coords, RequestKind::Vector);
+                            continue;
+                        }
+                    };
                 // The rest wait for a later frame, once tiles in flight have landed.
                 if budget == 0 {
                     deferred = true;
@@ -345,16 +365,6 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 budget -= 1;
                 issued_any = true;
 
-                let only_sources = if evicted_gpu {
-                    drop(tile_retry::take_refresh_sources(
-                        world,
-                        coords,
-                        RequestKind::Vector,
-                    ));
-                    None
-                } else {
-                    refresh_only(world, style, coords, laid_out_for)
-                };
                 // One rejected tile must not cost the frame its other tiles.
                 if let Err(error) = request_tile::<E, T>(
                     &self.kernel,
@@ -362,7 +372,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                     &mut frame_style,
                     world,
                     (overscaled_zoom, pixel_ratio),
-                    only_sources.clone(),
+                    (only_sources.clone(), whole),
                     (vectors_disabled, symbols_disabled),
                 ) {
                     tracing::warn!(%error, "tile request rejected; it is requested again after a backoff");
@@ -425,28 +435,6 @@ fn is_current(
     overscaled_zoom.is_none_or(|zoom| overscaled_zoom_is_current(style, tile.overscaled_zoom, zoom))
         && !crate::sdf::provided::drawn_for_another_ratio(world, coords, pixel_ratio)
         && !tile_retry::due(world, coords, RequestKind::Vector)
-}
-
-/// The sources the request for the tile is limited to: the ones a refresh of their data alone
-/// is pending for, when the tile otherwise holds what a request would bring and draws no
-/// provided images, whose bookkeeping a partial request would lose. A request for any other
-/// reason processes every source.
-fn refresh_only(
-    world: &mut crate::tcs::world::World,
-    style: &crate::style::Style,
-    coords: crate::coords::WorldTileCoords,
-    (overscaled_zoom, pixel_ratio): (Option<u8>, f32),
-) -> Option<Vec<String>> {
-    let sources = tile_retry::take_refresh_sources(world, coords, RequestKind::Vector)?;
-    let tile = world.tiles.query::<&VectorLayerBucketComponent>(coords)?;
-    let complete = tile.done
-        && !tile.failed
-        && overscaled_zoom
-            .is_none_or(|zoom| overscaled_zoom_is_current(style, tile.overscaled_zoom, zoom));
-    (complete
-        && !crate::sdf::provided::drawn_for_another_ratio(world, coords, pixel_ratio)
-        && !crate::sdf::provided::is_awaiting(world, coords))
-    .then_some(sources)
 }
 
 fn overscaled_zoom_is_current(

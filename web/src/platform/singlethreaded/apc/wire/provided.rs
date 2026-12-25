@@ -53,7 +53,7 @@ fn read_u32(rest: &mut &[u8]) -> Option<usize> {
 }
 
 #[cfg(any(test, feature = "renderer"))]
-fn read_string(rest: &mut &[u8]) -> Option<String> {
+pub(super) fn read_string(rest: &mut &[u8]) -> Option<String> {
     let len = read_u32(rest)?;
     let (bytes, after) = rest.split_at_checked(len)?;
     *rest = after;

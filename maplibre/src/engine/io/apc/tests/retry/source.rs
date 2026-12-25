@@ -13,6 +13,8 @@ use tokio::{
 #[derive(Clone)]
 pub(super) enum Response {
     Status(u16),
+    /// A status with a pause in seconds that the server asks for.
+    RetryAfter(u16, u64),
     Image,
     Corrupt,
     Bytes(Vec<u8>),
@@ -70,15 +72,20 @@ impl Source {
                 if matches!(response, Response::Disconnect) {
                     continue;
                 }
+                let mut asked = String::new();
                 let (status, body) = match response {
                     Response::Status(status) => (status, Vec::new()),
+                    Response::RetryAfter(status, seconds) => {
+                        asked = format!("Retry-After: {seconds}\r\n");
+                        (status, Vec::new())
+                    }
                     Response::Image => (200, png()),
                     Response::Corrupt => (200, vec![255]),
                     Response::Bytes(bytes) => (200, bytes),
                     Response::Disconnect => unreachable!(),
                 };
                 let headers = format!(
-                    "HTTP/1.1 {status} test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    "HTTP/1.1 {status} test\r\n{asked}Content-Length: {}\r\nConnection: close\r\n\r\n",
                     body.len()
                 );
                 stream
@@ -150,8 +157,13 @@ impl Source {
                         ));
                     }
 
+                    let mut asked = None;
                     let (status, body) = match resp {
                         Response::Status(status) => (status, Vec::new()),
+                        Response::RetryAfter(status, seconds) => {
+                            asked = Some(std::time::Duration::from_secs(seconds));
+                            (status, Vec::new())
+                        }
                         Response::Image => (200, png()),
                         Response::Corrupt => (200, vec![255]),
                         Response::Bytes(bytes) => (200, bytes),
@@ -173,7 +185,8 @@ impl Source {
                             &url_owned,
                             status,
                             MockStatusError(status),
-                        ));
+                        )
+                        .with_retry_after(asked));
                     }
 
                     if let Some(range) = range {
