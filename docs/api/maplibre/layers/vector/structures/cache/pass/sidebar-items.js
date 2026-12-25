@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["collect_structures"],"struct":["Structure","StructurePass"]};

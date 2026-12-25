@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["FRAME_VERTICES"],"fn":["ground_sampler"],"struct":["StagedBuffer"]};
