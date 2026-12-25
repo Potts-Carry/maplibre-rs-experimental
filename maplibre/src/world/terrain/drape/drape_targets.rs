@@ -96,7 +96,8 @@ pub(crate) enum Arrivals {
     OverStandIn,
 }
 
-/// [`select_targets_with`] with the say over how a loading raster set shows.
+/// Pairs every view tile with the source tiles that hold its data, with the say over how a
+/// loading raster set shows.
 pub(crate) fn select_targets_as_with(
     coords: impl Iterator<Item = WorldTileCoords>,
     world: &World,

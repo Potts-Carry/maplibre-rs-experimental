@@ -213,7 +213,7 @@ const MAX_CACHED_RUNS_PER_FRAME: usize = 8;
 /// World-owned mutex wrapper around [`RenderBundleCache`] for the main render pass.
 ///
 /// Storing the cache in [`World::resources`](crate::tcs::world::World::resources) keeps
-/// [`MainPassNode`](crate::render::main_pass::MainPassNode) stateless and `Send + Sync` on
+/// `MainPassNode` stateless and `Send + Sync` on
 /// `wasm32`, where [`wgpu::RenderBundle`] wraps `!Send` WebGPU handles.
 #[derive(Default)]
 pub struct MainPassBundleCache(pub std::sync::Mutex<RenderBundleCache>);

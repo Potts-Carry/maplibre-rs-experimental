@@ -269,7 +269,7 @@ impl Style {
         facts
     }
 
-    /// Cached `id -> layer_index` map for [`Self::layers`], rebuilt only when [`Self::revision`]
+    /// Cached `id -> layer_index` map for the style's layers, rebuilt only when [`Self::revision`]
     /// changes.
     pub(crate) fn cached_layer_index_by_id(&self) -> Arc<FxHashMap<String, usize>> {
         let mut guard = lock_unpoisoned(&self.revision_state.snapshots);

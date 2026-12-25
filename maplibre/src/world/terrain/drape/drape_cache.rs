@@ -174,7 +174,8 @@ impl<T, K: Copy + Eq + std::hash::Hash> DrapeCache<T, K> {
         self.acquire_matching(coords, fingerprint, may_create, |_| true, |_| true, create)
     }
 
-    /// Like [`acquire`](Self::acquire), matching desired texture dimensions for tiered LOD reuse.
+    /// Ensures `coords` has a texture and reports what it holds, matching desired texture
+    /// dimensions for tiered LOD reuse: a tile with an unchanged fingerprint keeps its content.
     pub fn acquire_matching(
         &mut self,
         coords: K,
@@ -207,7 +208,7 @@ impl<T, K: Copy + Eq + std::hash::Hash> DrapeCache<T, K> {
         self.acquire_ahead_matching(coords, fingerprint, may_create, |_| true, |_| true, create)
     }
 
-    /// Like [`acquire_ahead`](Self::acquire_ahead), matching desired texture dimensions.
+    /// Like [`acquire_matching`](Self::acquire_matching), for a drape prepared ahead of the view.
     pub fn acquire_ahead_matching(
         &mut self,
         coords: K,

@@ -1,4 +1,4 @@
-//! Deferred GPU and TileJSON initialization for [`Map`](super::Map).
+//! Deferred GPU and TileJSON initialization for [`Map`].
 
 use crate::{
     context::MapContext,

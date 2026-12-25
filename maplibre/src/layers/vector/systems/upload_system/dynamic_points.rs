@@ -210,7 +210,8 @@ pub(crate) fn invalidate_after_style_change(style: &Style, world: &mut World) {
     }
 }
 
-/// Parses deferred stationary UTF-8 bytes on demand for read-only [`MapContext::query_source_features`].
+/// Parses deferred stationary UTF-8 bytes on demand for read-only
+/// [`MapContext::query_source_features`](crate::context::MapContext::query_source_features).
 pub(crate) fn deferred_inline_value(world: &World, source_name: &str) -> Option<JsonValue> {
     let src = world
         .resources

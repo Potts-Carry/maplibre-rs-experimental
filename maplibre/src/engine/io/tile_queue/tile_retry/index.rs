@@ -11,11 +11,11 @@ use crate::{coords::WorldTileCoords, tcs::world::World};
 /// avoiding full-store scans across settled cached tiles on every frame.
 #[derive(Default)]
 pub(super) struct RetryIndex {
-    /// Tiles whose retry state is pending for each [`RequestKind::index`].
+    /// Tiles whose retry state is pending for each [`RequestKind`].
     pending: [FxHashSet<WorldTileCoords>; 3],
-    /// Tiles whose retry state has a deadline for each [`RequestKind::index`].
+    /// Tiles whose retry state has a deadline for each [`RequestKind`].
     scheduled: [FxHashSet<WorldTileCoords>; 3],
-    /// Last wanted set recorded by [`want`] for each [`RequestKind::index`].
+    /// Last wanted set recorded by [`want`] for each [`RequestKind`].
     last_wanted: [Option<FxHashSet<WorldTileCoords>>; 3],
     active_scratch: Vec<WorldTileCoords>,
     missing_scratch: Vec<WorldTileCoords>,

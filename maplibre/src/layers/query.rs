@@ -88,7 +88,7 @@ pub(crate) use crate::style::feature_state::extract_source_properties as source_
 /// 3D globe / Mercator-to-globe transition views.
 ///
 /// Symbols use their screen placement; vector layers use the per-tile [`crate::io::geometry_index::GeometryIndex`]
-/// and resolve surface intersections through [`ResolvedFrameView`](crate::render::ResolvedFrameView). A point in the sky or beyond
+/// and resolve surface intersections through [`ResolvedFrameView`]. A point in the sky or beyond
 /// the globe limb returns nothing.
 pub fn query_rendered_features(
     world: &World,
