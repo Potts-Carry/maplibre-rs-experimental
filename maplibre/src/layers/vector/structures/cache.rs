@@ -16,10 +16,7 @@ use crate::{
     style::Style,
     tcs::{pyramid::TilePyramid, tiles::Tiles, world::World},
     terrain::{
-        coverage::TerrainCoverageIndex,
-        dem::dem_tile_coords,
-        source::{dem_source, DemSource},
-        DemTileComponent,
+        coverage::TerrainCoverageIndex, dem::dem_tile_coords, source::dem_source, DemTileComponent,
     },
     vector::VectorBufferPool,
 };
