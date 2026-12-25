@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["HARD_MAX_DRAPE_TEXTURES","MAX_FREE_TEXTURES","PARKED_TEXTURES"],"enum":["DrapeState"],"fn":["fingerprint","hash_shape_spec"],"struct":["DrapeCache","Entry"],"trait":["SourceContent"]};
+window.SIDEBAR_ITEMS = {"constant":["HARD_MAX_DRAPE_TEXTURES","MAX_FREE_TEXTURES","PARKED_TEXTURES"],"enum":["DrapeState"],"mod":["content","resize"],"struct":["DrapeCache","Entry"]};

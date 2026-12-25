@@ -24,476 +24,448 @@
 <a href=#24 id=24 data-nosnippet>24</a><span class="kw">mod </span>drapes;
 <a href=#25 id=25 data-nosnippet>25</a><span class="kw">mod </span>edge_heights;
 <a href=#26 id=26 data-nosnippet>26</a><span class="kw">mod </span>elevation_textures;
-<a href=#27 id=27 data-nosnippet>27</a><span class="attr">#[cfg(test)]
-<a href=#28 id=28 data-nosnippet>28</a></span><span class="kw">mod </span>tests;
-<a href=#29 id=29 data-nosnippet>29</a>
-<a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span>elevation_textures::DemTexture;
-<a href=#31 id=31 data-nosnippet>31</a>
-<a href=#32 id=32 data-nosnippet>32</a><span class="kw">static </span>NEXT_TERRAIN_TEXTURE_ID: AtomicU64 = AtomicU64::new(<span class="number">1</span>);
+<a href=#27 id=27 data-nosnippet>27</a><span class="kw">mod </span>resize;
+<a href=#28 id=28 data-nosnippet>28</a><span class="attr">#[cfg(test)]
+<a href=#29 id=29 data-nosnippet>29</a></span><span class="kw">mod </span>tests;
+<a href=#30 id=30 data-nosnippet>30</a>
+<a href=#31 id=31 data-nosnippet>31</a><span class="kw">use </span>elevation_textures::DemTexture;
+<a href=#32 id=32 data-nosnippet>32</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>resize::DrapeTier;
 <a href=#33 id=33 data-nosnippet>33</a>
-<a href=#34 id=34 data-nosnippet>34</a><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::world::terrain) <span class="kw">fn </span>next_texture_id() -&gt; u64 {
-<a href=#35 id=35 data-nosnippet>35</a>    NEXT_TERRAIN_TEXTURE_ID.fetch_add(<span class="number">1</span>, Ordering::Relaxed)
-<a href=#36 id=36 data-nosnippet>36</a>}
-<a href=#37 id=37 data-nosnippet>37</a>
-<a href=#38 id=38 data-nosnippet>38</a><span class="doccomment">/// Edge length in pixels of one drape texture; twice a 512 px tile (`1024 × 1024`).
-<a href=#39 id=39 data-nosnippet>39</a></span><span class="kw">pub use </span><span class="kw">crate</span>::render::settings::DRAPE_SIZE;
-<a href=#40 id=40 data-nosnippet>40</a><span class="doccomment">/// Smallest drape edge accepted; below it the ground is too coarse to read.
-<a href=#41 id=41 data-nosnippet>41</a></span><span class="kw">pub const </span>MIN_DRAPE_SIZE: u32 = <span class="number">256</span>;
-<a href=#42 id=42 data-nosnippet>42</a><span class="doccomment">/// Byte stride between per-tile uniform blocks, the WebGPU dynamic offset alignment.
-<a href=#43 id=43 data-nosnippet>43</a></span><span class="kw">pub const </span>UNIFORM_STRIDE: u64 = <span class="number">512</span>;
-<a href=#44 id=44 data-nosnippet>44</a><span class="comment">// A block that outgrows its stride would overwrite the next tile's; the stride is a
-<a href=#45 id=45 data-nosnippet>45</a>// multiple of the 256-byte offset alignment every backend accepts.
-<a href=#46 id=46 data-nosnippet>46</a></span><span class="kw">const _</span>: () = <span class="macro">assert!</span>(std::mem::size_of::&lt;TerrainTileUniforms&gt;() <span class="kw">as </span>u64 &lt;= UNIFORM_STRIDE);
-<a href=#47 id=47 data-nosnippet>47</a><span class="kw">const _</span>: () = <span class="macro">assert!</span>(std::mem::size_of::&lt;TerrainTileUniforms&gt;() == <span class="number">512</span>);
-<a href=#48 id=48 data-nosnippet>48</a><span class="doccomment">/// Largest number of terrain tiles drawn in one frame, matching `globe_view_region` / `MAX_N_TILES`.
-<a href=#49 id=49 data-nosnippet>49</a></span><span class="kw">const </span>UNIFORM_CAPACITY: u64 = <span class="number">512</span>;
-<a href=#50 id=50 data-nosnippet>50</a>
-<a href=#51 id=51 data-nosnippet>51</a><span class="doccomment">/// Per-tile inputs of the terrain shaders, one block per drawn tile.
-<a href=#52 id=52 data-nosnippet>52</a></span><span class="attr">#[repr(C)]
-<a href=#53 id=53 data-nosnippet>53</a>#[derive(Clone, Copy, Debug, Pod, Zeroable)]
-<a href=#54 id=54 data-nosnippet>54</a></span><span class="kw">pub struct </span>TerrainTileUniforms {
-<a href=#55 id=55 data-nosnippet>55</a>    <span class="doccomment">/// GPU view projection times the tile transform.
-<a href=#56 id=56 data-nosnippet>56</a>    </span><span class="kw">pub </span>transform: [[f32; <span class="number">4</span>]; <span class="number">4</span>],
-<a href=#57 id=57 data-nosnippet>57</a>    <span class="doccomment">/// Tile-centred globe projection, with the large translation resolved in f64.
-<a href=#58 id=58 data-nosnippet>58</a>    </span><span class="kw">pub </span>globe_transform: [[f32; <span class="number">4</span>]; <span class="number">4</span>],
-<a href=#59 id=59 data-nosnippet>59</a>    <span class="doccomment">/// Centre latitude sine/cosine, radians per tile unit, and radius; zero radius disables it.
-<a href=#60 id=60 data-nosnippet>60</a>    </span><span class="kw">pub </span>globe_origin: [f32; <span class="number">4</span>],
-<a href=#61 id=61 data-nosnippet>61</a>    <span class="doccomment">/// Maps tile coordinates to unit coordinates of the sampled DEM tile.
-<a href=#62 id=62 data-nosnippet>62</a>    </span><span class="kw">pub </span>dem_matrix: [[f32; <span class="number">4</span>]; <span class="number">4</span>],
-<a href=#63 id=63 data-nosnippet>63</a>    <span class="doccomment">/// Maps the tile's unit coordinates into the drape texture drawn for it, which is an
-<a href=#64 id=64 data-nosnippet>64</a>    /// ancestor's while the tile's own is not drawn yet.
-<a href=#65 id=65 data-nosnippet>65</a>    </span><span class="kw">pub </span>drape_matrix: [[f32; <span class="number">4</span>]; <span class="number">4</span>],
-<a href=#66 id=66 data-nosnippet>66</a>    <span class="doccomment">/// Mercator offset and scale of the tile for the globe path.
-<a href=#67 id=67 data-nosnippet>67</a>    </span><span class="kw">pub </span>tile_mercator_coords: [f32; <span class="number">4</span>],
-<a href=#68 id=68 data-nosnippet>68</a>    <span class="doccomment">/// Channel factors and base shift decoding DEM pixels to metres.
-<a href=#69 id=69 data-nosnippet>69</a>    </span><span class="kw">pub </span>dem_unpack: [f32; <span class="number">4</span>],
-<a href=#70 id=70 data-nosnippet>70</a>    <span class="doccomment">/// Samples per DEM tile edge without the border.
-<a href=#71 id=71 data-nosnippet>71</a>    </span><span class="kw">pub </span>dem_dim: f32,
-<a href=#72 id=72 data-nosnippet>72</a>    <span class="doccomment">/// Elevation multiplier.
-<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="kw">pub </span>exaggeration: f32,
-<a href=#74 id=74 data-nosnippet>74</a>    <span class="doccomment">/// Distance in metres the skirt vertices drop below the surface.
-<a href=#75 id=75 data-nosnippet>75</a>    </span><span class="kw">pub </span>skirt_length: f32,
-<a href=#76 id=76 data-nosnippet>76</a>    <span class="doccomment">/// Strength of directional relief lighting, zero for unlit map styles.
-<a href=#77 id=77 data-nosnippet>77</a>    </span><span class="kw">pub </span>relief_strength: f32,
-<a href=#78 id=78 data-nosnippet>78</a>    <span class="doccomment">/// Premultiplied fog colour.
-<a href=#79 id=79 data-nosnippet>79</a>    </span><span class="kw">pub </span>fog_color: [f32; <span class="number">4</span>],
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="doccomment">/// Premultiplied horizon colour the fog blends into.
-<a href=#81 id=81 data-nosnippet>81</a>    </span><span class="kw">pub </span>horizon_color: [f32; <span class="number">4</span>],
-<a href=#82 id=82 data-nosnippet>82</a>    <span class="doccomment">/// Fog depth range (metres for external eyes, otherwise pixels), then blend thresholds.
-<a href=#83 id=83 data-nosnippet>83</a>    </span><span class="kw">pub </span>fog_range: [f32; <span class="number">4</span>],
-<a href=#84 id=84 data-nosnippet>84</a>    <span class="doccomment">/// Fog opacity, globe flag, fallback surface flag, and radial fog flag.
-<a href=#85 id=85 data-nosnippet>85</a>    </span><span class="kw">pub </span>fog_opacity: [f32; <span class="number">4</span>],
-<a href=#86 id=86 data-nosnippet>86</a>    <span class="doccomment">/// Background color while a tile has no valid drape texture.
-<a href=#87 id=87 data-nosnippet>87</a>    </span><span class="kw">pub </span>surface_color: [f32; <span class="number">4</span>],
-<a href=#88 id=88 data-nosnippet>88</a>    <span class="doccomment">/// Tile origin relative to the eye in metres, and metres per tile coordinate.
-<a href=#89 id=89 data-nosnippet>89</a>    </span><span class="kw">pub </span>fog_position: [f32; <span class="number">4</span>],
-<a href=#90 id=90 data-nosnippet>90</a>    <span class="doccomment">/// Direction towards the sun in globe world axes, with w 1 while a host has set one; all
-<a href=#91 id=91 data-nosnippet>91</a>    /// zero leaves every tile lit as day.
-<a href=#92 id=92 data-nosnippet>92</a>    </span><span class="kw">pub </span>daylight: [f32; <span class="number">4</span>],
-<a href=#93 id=93 data-nosnippet>93</a>    <span class="doccomment">/// Sines of the solar elevations ending night and starting day, then the night brightness.
-<a href=#94 id=94 data-nosnippet>94</a>    </span><span class="kw">pub </span>twilight: [f32; <span class="number">4</span>],
-<a href=#95 id=95 data-nosnippet>95</a>    <span class="doccomment">/// Direction towards the Moon in globe world axes, with w the light it adds overhead;
-<a href=#96 id=96 data-nosnippet>96</a>    /// all zero without a host Moon.
-<a href=#97 id=97 data-nosnippet>97</a>    </span><span class="kw">pub </span>moonlight: [f32; <span class="number">4</span>],
-<a href=#98 id=98 data-nosnippet>98</a>    <span class="doccomment">/// Procedural DEM relief controls: `[enabled, hypsometric, slope_shading, reference_alt_m]`.
-<a href=#99 id=99 data-nosnippet>99</a>    </span><span class="kw">pub </span>procedural_relief: [f32; <span class="number">4</span>],
-<a href=#100 id=100 data-nosnippet>100</a>    <span class="doccomment">/// Procedural DEM grid &amp; TAWS controls: `[grid_spacing_m, grid_opacity, taws_enabled, tile_span_m]`.
-<a href=#101 id=101 data-nosnippet>101</a>    </span><span class="kw">pub </span>procedural_grid: [f32; <span class="number">4</span>],
-<a href=#102 id=102 data-nosnippet>102</a>    <span class="doccomment">/// Edge buffer index in `[0]`, and packed RGBA8 north/south polar cap colours in `[1]`/`[2]`.
-<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="kw">pub </span>edge_index: [u32; <span class="number">4</span>],
-<a href=#104 id=104 data-nosnippet>104</a>}
-<a href=#105 id=105 data-nosnippet>105</a>
-<a href=#106 id=106 data-nosnippet>106</a><span class="doccomment">/// The fog of a frame, shared by every terrain tile, as GL JS `terrainUniformValues` takes it.
-<a href=#107 id=107 data-nosnippet>107</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq)]
-<a href=#108 id=108 data-nosnippet>108</a></span><span class="kw">pub struct </span>TerrainFog {
-<a href=#109 id=109 data-nosnippet>109</a>    <span class="doccomment">/// Premultiplied fog colour.
-<a href=#110 id=110 data-nosnippet>110</a>    </span><span class="kw">pub </span>fog_color: [f32; <span class="number">4</span>],
-<a href=#111 id=111 data-nosnippet>111</a>    <span class="doccomment">/// Premultiplied horizon colour.
-<a href=#112 id=112 data-nosnippet>112</a>    </span><span class="kw">pub </span>horizon_color: [f32; <span class="number">4</span>],
-<a href=#113 id=113 data-nosnippet>113</a>    <span class="doccomment">/// Near fog distance in metres for external eyes, otherwise pixels.
-<a href=#114 id=114 data-nosnippet>114</a>    </span><span class="kw">pub </span>near: f32,
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="doccomment">/// Far fog distance in the same units as `near`.
-<a href=#116 id=116 data-nosnippet>116</a>    </span><span class="kw">pub </span>far: f32,
-<a href=#117 id=117 data-nosnippet>117</a>    <span class="doccomment">/// Fog depth at which the ground starts to take the fog colour.
-<a href=#118 id=118 data-nosnippet>118</a>    </span><span class="kw">pub </span>ground_blend: f32,
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="doccomment">/// Fog depth at which the fog colour turns into the horizon colour.
-<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">pub </span>horizon_blend: f32,
-<a href=#121 id=121 data-nosnippet>121</a>    <span class="doccomment">/// Opacity of the fog at the current pitch.
-<a href=#122 id=122 data-nosnippet>122</a>    </span><span class="kw">pub </span>opacity: f32,
-<a href=#123 id=123 data-nosnippet>123</a>    <span class="doccomment">/// Whether the map is drawn as a globe, where GL JS draws no fog.
-<a href=#124 id=124 data-nosnippet>124</a>    </span><span class="kw">pub </span>globe: bool,
-<a href=#125 id=125 data-nosnippet>125</a>}
-<a href=#126 id=126 data-nosnippet>126</a>
-<a href=#127 id=127 data-nosnippet>127</a><span class="doccomment">/// One terrain tile ready to draw.
-<a href=#128 id=128 data-nosnippet>128</a></span><span class="kw">pub struct </span>TerrainDraw {
-<a href=#129 id=129 data-nosnippet>129</a>    <span class="doccomment">/// The terrain tile drawn.
-<a href=#130 id=130 data-nosnippet>130</a>    </span><span class="kw">pub </span>coords: WorldTileCoords,
-<a href=#131 id=131 data-nosnippet>131</a>    <span class="doccomment">/// Uniform block, DEM texture and drape texture of the tile, shared with the cache that
-<a href=#132 id=132 data-nosnippet>132</a>    /// keeps it for the next frame.
-<a href=#133 id=133 data-nosnippet>133</a>    </span><span class="kw">pub </span>bind_group: Arc&lt;wgpu::BindGroup&gt;,
-<a href=#134 id=134 data-nosnippet>134</a>    <span class="doccomment">/// Dynamic offset of the tile's uniform block.
-<a href=#135 id=135 data-nosnippet>135</a>    </span><span class="kw">pub </span>uniform_offset: u32,
-<a href=#136 id=136 data-nosnippet>136</a>}
-<a href=#137 id=137 data-nosnippet>137</a>
-<a href=#138 id=138 data-nosnippet>138</a><span class="doccomment">/// Attachments every drape pass renders into before resolving to a tile texture.
-<a href=#139 id=139 data-nosnippet>139</a></span><span class="kw">pub struct </span>DrapeScratch {
-<a href=#140 id=140 data-nosnippet>140</a>    <span class="doccomment">/// Multisampled color target, or `None` when the layer pipelines are single-sampled.
-<a href=#141 id=141 data-nosnippet>141</a>    </span><span class="kw">pub </span>color: <span class="prelude-ty">Option</span>&lt;Texture&gt;,
-<a href=#142 id=142 data-nosnippet>142</a>    <span class="doccomment">/// Depth-stencil target matching the layer pipelines.
-<a href=#143 id=143 data-nosnippet>143</a>    </span><span class="kw">pub </span>depth_stencil: Texture,
-<a href=#144 id=144 data-nosnippet>144</a>}
-<a href=#145 id=145 data-nosnippet>145</a>
-<a href=#146 id=146 data-nosnippet>146</a><span class="doccomment">/// Pipeline, mesh, textures and per-frame draws of the terrain.
-<a href=#147 id=147 data-nosnippet>147</a></span><span class="kw">pub struct </span>TerrainResources {
-<a href=#148 id=148 data-nosnippet>148</a>    pipeline: wgpu::RenderPipeline,
-<a href=#149 id=149 data-nosnippet>149</a>    sampler: wgpu::Sampler,
-<a href=#150 id=150 data-nosnippet>150</a>    mipmaps: <span class="prelude-ty">Option</span>&lt;MipmapGenerator&gt;,
-<a href=#151 id=151 data-nosnippet>151</a>    vertex_buffer: wgpu::Buffer,
-<a href=#152 id=152 data-nosnippet>152</a>    index_buffer: wgpu::Buffer,
-<a href=#153 id=153 data-nosnippet>153</a>    index_count: u32,
-<a href=#154 id=154 data-nosnippet>154</a>    uniform_buffer: wgpu::Buffer,
-<a href=#155 id=155 data-nosnippet>155</a>    last_uploaded_uniforms: <span class="prelude-ty">Option</span>&lt;(u64, u64, usize)&gt;,
-<a href=#156 id=156 data-nosnippet>156</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) replay_uniforms_scratch: Vec&lt;TerrainTileUniforms&gt;,
-<a href=#157 id=157 data-nosnippet>157</a>    dem_textures: FxHashMap&lt;WorldTileCoords, DemTexture&gt;,
-<a href=#158 id=158 data-nosnippet>158</a>    dem_frame_tick: u64,
-<a href=#159 id=159 data-nosnippet>159</a>    empty_dem: Texture,
-<a href=#160 id=160 data-nosnippet>160</a>    empty_dem_id: u64,
-<a href=#161 id=161 data-nosnippet>161</a>    drapes: DrapeCache&lt;drapes::DrapeTexture, drapes::DrapeKey&gt;,
-<a href=#162 id=162 data-nosnippet>162</a>    <span class="doccomment">/// The view whose drapes the tile lookups below answer with.
-<a href=#163 id=163 data-nosnippet>163</a>    </span>drape_view: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::render::eye_covering::ViewSlotId&gt;,
-<a href=#164 id=164 data-nosnippet>164</a>    drape_retain_state: FxHashMap&lt;
-<a href=#165 id=165 data-nosnippet>165</a>        <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::render::eye_covering::ViewSlotId&gt;,
-<a href=#166 id=166 data-nosnippet>166</a>        (Vec&lt;WorldTileCoords&gt;, usize, bool),
-<a href=#167 id=167 data-nosnippet>167</a>    &gt;,
-<a href=#168 id=168 data-nosnippet>168</a>    drape_scratches: Vec&lt;(u32, DrapeScratch)&gt;,
-<a href=#169 id=169 data-nosnippet>169</a>    draws: Vec&lt;TerrainDraw&gt;,
-<a href=#170 id=170 data-nosnippet>170</a>    <span class="doccomment">/// Bind groups keyed by monotonic `(dem_id, drape_id)` texture IDs, avoiding
-<a href=#171 id=171 data-nosnippet>171</a>    /// `wgpu::Texture` clones on hit and stale retention across drops.
-<a href=#172 id=172 data-nosnippet>172</a>    </span>bind_groups: FxHashMap&lt;(u64, u64), Arc&lt;wgpu::BindGroup&gt;&gt;,
-<a href=#173 id=173 data-nosnippet>173</a>    edge_heights: edge_heights::EdgeHeightTexture,
-<a href=#174 id=174 data-nosnippet>174</a>    msaa: Msaa,
-<a href=#175 id=175 data-nosnippet>175</a>    color_format: wgpu::TextureFormat,
-<a href=#176 id=176 data-nosnippet>176</a>    depth_format: wgpu::TextureFormat,
-<a href=#177 id=177 data-nosnippet>177</a>    drape_size: u32,
-<a href=#178 id=178 data-nosnippet>178</a>    drape_mode: TerrainDrapeMode,
-<a href=#179 id=179 data-nosnippet>179</a>}
-<a href=#180 id=180 data-nosnippet>180</a>
-<a href=#181 id=181 data-nosnippet>181</a><span class="kw">impl </span>TerrainResources {
-<a href=#182 id=182 data-nosnippet>182</a>    <span class="doccomment">/// Creates the shared mesh, sampler and uniform storage for an initialized pipeline.
-<a href=#183 id=183 data-nosnippet>183</a>    </span><span class="kw">pub fn </span>new(
-<a href=#184 id=184 data-nosnippet>184</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
-<a href=#185 id=185 data-nosnippet>185</a>        queue: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::upload_queue::UploadQueue,
-<a href=#186 id=186 data-nosnippet>186</a>        pipeline: wgpu::RenderPipeline,
-<a href=#187 id=187 data-nosnippet>187</a>        color_format: wgpu::TextureFormat,
-<a href=#188 id=188 data-nosnippet>188</a>        depth_format: wgpu::TextureFormat,
-<a href=#189 id=189 data-nosnippet>189</a>        msaa: Msaa,
-<a href=#190 id=190 data-nosnippet>190</a>        drape_size: u32,
-<a href=#191 id=191 data-nosnippet>191</a>    ) -&gt; <span class="self">Self </span>{
-<a href=#192 id=192 data-nosnippet>192</a>        <span class="self">Self</span>::new_with_mode(
-<a href=#193 id=193 data-nosnippet>193</a>            device,
-<a href=#194 id=194 data-nosnippet>194</a>            queue,
-<a href=#195 id=195 data-nosnippet>195</a>            pipeline,
-<a href=#196 id=196 data-nosnippet>196</a>            color_format,
-<a href=#197 id=197 data-nosnippet>197</a>            depth_format,
-<a href=#198 id=198 data-nosnippet>198</a>            msaa,
-<a href=#199 id=199 data-nosnippet>199</a>            TerrainDrapeMode::Draped {
-<a href=#200 id=200 data-nosnippet>200</a>                edge_px: drape_size,
-<a href=#201 id=201 data-nosnippet>201</a>            },
-<a href=#202 id=202 data-nosnippet>202</a>        )
-<a href=#203 id=203 data-nosnippet>203</a>    }
-<a href=#204 id=204 data-nosnippet>204</a>
-<a href=#205 id=205 data-nosnippet>205</a>    <span class="doccomment">/// Creates terrain resources configured for `drape_mode`, omitting `MipmapGenerator` and
-<a href=#206 id=206 data-nosnippet>206</a>    /// drape allocations when [`TerrainDrapeMode::ProceduralRelief`] is active.
-<a href=#207 id=207 data-nosnippet>207</a>    </span><span class="kw">pub fn </span>new_with_mode(
-<a href=#208 id=208 data-nosnippet>208</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
-<a href=#209 id=209 data-nosnippet>209</a>        queue: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::upload_queue::UploadQueue,
-<a href=#210 id=210 data-nosnippet>210</a>        pipeline: wgpu::RenderPipeline,
-<a href=#211 id=211 data-nosnippet>211</a>        color_format: wgpu::TextureFormat,
-<a href=#212 id=212 data-nosnippet>212</a>        depth_format: wgpu::TextureFormat,
-<a href=#213 id=213 data-nosnippet>213</a>        msaa: Msaa,
-<a href=#214 id=214 data-nosnippet>214</a>        drape_mode: TerrainDrapeMode,
-<a href=#215 id=215 data-nosnippet>215</a>    ) -&gt; <span class="self">Self </span>{
-<a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">let </span>max_dim = device.limits().max_texture_dimension_2d.max(MIN_DRAPE_SIZE);
-<a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">let </span>(drape_size, drape_mode, mipmaps) = <span class="kw">match </span>drape_mode {
-<a href=#218 id=218 data-nosnippet>218</a>            TerrainDrapeMode::Draped { edge_px } =&gt; {
-<a href=#219 id=219 data-nosnippet>219</a>                <span class="kw">let </span>clamped = edge_px.clamp(MIN_DRAPE_SIZE, max_dim);
-<a href=#220 id=220 data-nosnippet>220</a>                (
-<a href=#221 id=221 data-nosnippet>221</a>                    clamped,
-<a href=#222 id=222 data-nosnippet>222</a>                    TerrainDrapeMode::Draped { edge_px: clamped },
-<a href=#223 id=223 data-nosnippet>223</a>                    <span class="prelude-val">Some</span>(MipmapGenerator::new(device, color_format)),
-<a href=#224 id=224 data-nosnippet>224</a>                )
-<a href=#225 id=225 data-nosnippet>225</a>            }
-<a href=#226 id=226 data-nosnippet>226</a>            TerrainDrapeMode::ProceduralRelief(style) =&gt; {
-<a href=#227 id=227 data-nosnippet>227</a>                (<span class="number">0</span>, TerrainDrapeMode::ProceduralRelief(style), <span class="prelude-val">None</span>)
-<a href=#228 id=228 data-nosnippet>228</a>            }
-<a href=#229 id=229 data-nosnippet>229</a>        };
-<a href=#230 id=230 data-nosnippet>230</a>        <span class="kw">let </span>gpu = bindings::create_shared_gpu_resources(device, queue);
-<a href=#231 id=231 data-nosnippet>231</a>        <span class="kw">let </span>edge_heights = edge_heights::EdgeHeightTexture::new(device);
-<a href=#232 id=232 data-nosnippet>232</a>        <span class="self">Self </span>{
-<a href=#233 id=233 data-nosnippet>233</a>            pipeline,
-<a href=#234 id=234 data-nosnippet>234</a>            sampler: gpu.sampler,
-<a href=#235 id=235 data-nosnippet>235</a>            mipmaps,
-<a href=#236 id=236 data-nosnippet>236</a>            vertex_buffer: gpu.vertex_buffer,
-<a href=#237 id=237 data-nosnippet>237</a>            index_buffer: gpu.index_buffer,
-<a href=#238 id=238 data-nosnippet>238</a>            index_count: gpu.index_count,
-<a href=#239 id=239 data-nosnippet>239</a>            uniform_buffer: gpu.uniform_buffer,
-<a href=#240 id=240 data-nosnippet>240</a>            last_uploaded_uniforms: <span class="prelude-val">None</span>,
-<a href=#241 id=241 data-nosnippet>241</a>            replay_uniforms_scratch: Vec::new(),
-<a href=#242 id=242 data-nosnippet>242</a>            dem_textures: FxHashMap::default(),
-<a href=#243 id=243 data-nosnippet>243</a>            dem_frame_tick: <span class="number">1</span>,
-<a href=#244 id=244 data-nosnippet>244</a>            empty_dem: gpu.empty_dem,
-<a href=#245 id=245 data-nosnippet>245</a>            empty_dem_id: next_texture_id(),
-<a href=#246 id=246 data-nosnippet>246</a>            drapes: DrapeCache::default(),
-<a href=#247 id=247 data-nosnippet>247</a>            drape_view: <span class="prelude-val">None</span>,
-<a href=#248 id=248 data-nosnippet>248</a>            drape_retain_state: FxHashMap::default(),
-<a href=#249 id=249 data-nosnippet>249</a>            drape_scratches: Vec::new(),
-<a href=#250 id=250 data-nosnippet>250</a>            draws: Vec::new(),
-<a href=#251 id=251 data-nosnippet>251</a>            bind_groups: FxHashMap::default(),
-<a href=#252 id=252 data-nosnippet>252</a>            edge_heights,
-<a href=#253 id=253 data-nosnippet>253</a>            msaa,
-<a href=#254 id=254 data-nosnippet>254</a>            color_format,
-<a href=#255 id=255 data-nosnippet>255</a>            depth_format,
-<a href=#256 id=256 data-nosnippet>256</a>            drape_size,
-<a href=#257 id=257 data-nosnippet>257</a>            drape_mode,
-<a href=#258 id=258 data-nosnippet>258</a>        }
-<a href=#259 id=259 data-nosnippet>259</a>    }
-<a href=#260 id=260 data-nosnippet>260</a>
-<a href=#261 id=261 data-nosnippet>261</a>    <span class="doccomment">/// Active terrain drape mode.
-<a href=#262 id=262 data-nosnippet>262</a>    </span><span class="kw">pub fn </span>drape_mode(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; TerrainDrapeMode {
-<a href=#263 id=263 data-nosnippet>263</a>        <span class="self">self</span>.drape_mode
-<a href=#264 id=264 data-nosnippet>264</a>    }
-<a href=#265 id=265 data-nosnippet>265</a>
-<a href=#266 id=266 data-nosnippet>266</a>    <span class="doccomment">/// Updates the active [`TerrainDrapeMode`], immediately releasing `DrapeScratch` and
-<a href=#267 id=267 data-nosnippet>267</a>    /// `DrapeCache` textures when switching to [`TerrainDrapeMode::ProceduralRelief`] or resizing.
-<a href=#268 id=268 data-nosnippet>268</a>    </span><span class="kw">pub fn </span>set_drape_mode(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device, mode: TerrainDrapeMode) {
-<a href=#269 id=269 data-nosnippet>269</a>        <span class="kw">let </span>max_dim = device.limits().max_texture_dimension_2d.max(MIN_DRAPE_SIZE);
-<a href=#270 id=270 data-nosnippet>270</a>        <span class="kw">match </span>mode {
-<a href=#271 id=271 data-nosnippet>271</a>            TerrainDrapeMode::ProceduralRelief(style) =&gt; {
-<a href=#272 id=272 data-nosnippet>272</a>                <span class="self">self</span>.drape_mode = TerrainDrapeMode::ProceduralRelief(style);
-<a href=#273 id=273 data-nosnippet>273</a>                <span class="self">self</span>.drape_size = <span class="number">0</span>;
-<a href=#274 id=274 data-nosnippet>274</a>                <span class="self">self</span>.drape_scratches.clear();
-<a href=#275 id=275 data-nosnippet>275</a>                <span class="self">self</span>.drapes = DrapeCache::default();
-<a href=#276 id=276 data-nosnippet>276</a>                <span class="self">self</span>.drape_retain_state.clear();
-<a href=#277 id=277 data-nosnippet>277</a>                <span class="self">self</span>.bind_groups.clear();
-<a href=#278 id=278 data-nosnippet>278</a>            }
-<a href=#279 id=279 data-nosnippet>279</a>            TerrainDrapeMode::Draped { edge_px } =&gt; {
-<a href=#280 id=280 data-nosnippet>280</a>                <span class="kw">let </span>clamped = edge_px.clamp(MIN_DRAPE_SIZE, max_dim);
-<a href=#281 id=281 data-nosnippet>281</a>                <span class="kw">if </span><span class="self">self</span>.drape_size != clamped {
-<a href=#282 id=282 data-nosnippet>282</a>                    <span class="self">self</span>.drape_size = clamped;
-<a href=#283 id=283 data-nosnippet>283</a>                    <span class="self">self</span>.drape_scratches.clear();
-<a href=#284 id=284 data-nosnippet>284</a>                    <span class="self">self</span>.drapes = DrapeCache::default();
-<a href=#285 id=285 data-nosnippet>285</a>                    <span class="self">self</span>.drape_retain_state.clear();
-<a href=#286 id=286 data-nosnippet>286</a>                    <span class="self">self</span>.bind_groups.clear();
-<a href=#287 id=287 data-nosnippet>287</a>                }
-<a href=#288 id=288 data-nosnippet>288</a>                <span class="self">self</span>.drape_mode = TerrainDrapeMode::Draped { edge_px: clamped };
-<a href=#289 id=289 data-nosnippet>289</a>                <span class="kw">if </span><span class="self">self</span>.mipmaps.is_none() {
-<a href=#290 id=290 data-nosnippet>290</a>                    <span class="self">self</span>.mipmaps = <span class="prelude-val">Some</span>(MipmapGenerator::new(device, <span class="self">self</span>.color_format));
-<a href=#291 id=291 data-nosnippet>291</a>                }
-<a href=#292 id=292 data-nosnippet>292</a>            }
-<a href=#293 id=293 data-nosnippet>293</a>        }
+<a href=#34 id=34 data-nosnippet>34</a><span class="kw">static </span>NEXT_TERRAIN_TEXTURE_ID: AtomicU64 = AtomicU64::new(<span class="number">1</span>);
+<a href=#35 id=35 data-nosnippet>35</a>
+<a href=#36 id=36 data-nosnippet>36</a><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::world::terrain) <span class="kw">fn </span>next_texture_id() -&gt; u64 {
+<a href=#37 id=37 data-nosnippet>37</a>    NEXT_TERRAIN_TEXTURE_ID.fetch_add(<span class="number">1</span>, Ordering::Relaxed)
+<a href=#38 id=38 data-nosnippet>38</a>}
+<a href=#39 id=39 data-nosnippet>39</a>
+<a href=#40 id=40 data-nosnippet>40</a><span class="doccomment">/// Edge length in pixels of one drape texture; twice a 512 px tile (`1024 × 1024`).
+<a href=#41 id=41 data-nosnippet>41</a></span><span class="kw">pub use </span><span class="kw">crate</span>::render::settings::DRAPE_SIZE;
+<a href=#42 id=42 data-nosnippet>42</a><span class="doccomment">/// Smallest drape edge accepted; below it the ground is too coarse to read.
+<a href=#43 id=43 data-nosnippet>43</a></span><span class="kw">pub const </span>MIN_DRAPE_SIZE: u32 = <span class="number">256</span>;
+<a href=#44 id=44 data-nosnippet>44</a><span class="doccomment">/// Byte stride between per-tile uniform blocks, the WebGPU dynamic offset alignment.
+<a href=#45 id=45 data-nosnippet>45</a></span><span class="kw">pub const </span>UNIFORM_STRIDE: u64 = <span class="number">512</span>;
+<a href=#46 id=46 data-nosnippet>46</a><span class="comment">// A block that outgrows its stride would overwrite the next tile's; the stride is a
+<a href=#47 id=47 data-nosnippet>47</a>// multiple of the 256-byte offset alignment every backend accepts.
+<a href=#48 id=48 data-nosnippet>48</a></span><span class="kw">const _</span>: () = <span class="macro">assert!</span>(std::mem::size_of::&lt;TerrainTileUniforms&gt;() <span class="kw">as </span>u64 &lt;= UNIFORM_STRIDE);
+<a href=#49 id=49 data-nosnippet>49</a><span class="kw">const _</span>: () = <span class="macro">assert!</span>(std::mem::size_of::&lt;TerrainTileUniforms&gt;() == <span class="number">512</span>);
+<a href=#50 id=50 data-nosnippet>50</a><span class="doccomment">/// Largest number of terrain tiles drawn in one frame, matching `globe_view_region` / `MAX_N_TILES`.
+<a href=#51 id=51 data-nosnippet>51</a></span><span class="kw">const </span>UNIFORM_CAPACITY: u64 = <span class="number">512</span>;
+<a href=#52 id=52 data-nosnippet>52</a>
+<a href=#53 id=53 data-nosnippet>53</a><span class="doccomment">/// Per-tile inputs of the terrain shaders, one block per drawn tile.
+<a href=#54 id=54 data-nosnippet>54</a></span><span class="attr">#[repr(C)]
+<a href=#55 id=55 data-nosnippet>55</a>#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+<a href=#56 id=56 data-nosnippet>56</a></span><span class="kw">pub struct </span>TerrainTileUniforms {
+<a href=#57 id=57 data-nosnippet>57</a>    <span class="doccomment">/// GPU view projection times the tile transform.
+<a href=#58 id=58 data-nosnippet>58</a>    </span><span class="kw">pub </span>transform: [[f32; <span class="number">4</span>]; <span class="number">4</span>],
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="doccomment">/// Tile-centred globe projection, with the large translation resolved in f64.
+<a href=#60 id=60 data-nosnippet>60</a>    </span><span class="kw">pub </span>globe_transform: [[f32; <span class="number">4</span>]; <span class="number">4</span>],
+<a href=#61 id=61 data-nosnippet>61</a>    <span class="doccomment">/// Centre latitude sine/cosine, radians per tile unit, and radius; zero radius disables it.
+<a href=#62 id=62 data-nosnippet>62</a>    </span><span class="kw">pub </span>globe_origin: [f32; <span class="number">4</span>],
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="doccomment">/// Maps tile coordinates to unit coordinates of the sampled DEM tile.
+<a href=#64 id=64 data-nosnippet>64</a>    </span><span class="kw">pub </span>dem_matrix: [[f32; <span class="number">4</span>]; <span class="number">4</span>],
+<a href=#65 id=65 data-nosnippet>65</a>    <span class="doccomment">/// Maps the tile's unit coordinates into the drape texture drawn for it, which is an
+<a href=#66 id=66 data-nosnippet>66</a>    /// ancestor's while the tile's own is not drawn yet.
+<a href=#67 id=67 data-nosnippet>67</a>    </span><span class="kw">pub </span>drape_matrix: [[f32; <span class="number">4</span>]; <span class="number">4</span>],
+<a href=#68 id=68 data-nosnippet>68</a>    <span class="doccomment">/// Mercator offset and scale of the tile for the globe path.
+<a href=#69 id=69 data-nosnippet>69</a>    </span><span class="kw">pub </span>tile_mercator_coords: [f32; <span class="number">4</span>],
+<a href=#70 id=70 data-nosnippet>70</a>    <span class="doccomment">/// Channel factors and base shift decoding DEM pixels to metres.
+<a href=#71 id=71 data-nosnippet>71</a>    </span><span class="kw">pub </span>dem_unpack: [f32; <span class="number">4</span>],
+<a href=#72 id=72 data-nosnippet>72</a>    <span class="doccomment">/// Samples per DEM tile edge without the border.
+<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="kw">pub </span>dem_dim: f32,
+<a href=#74 id=74 data-nosnippet>74</a>    <span class="doccomment">/// Elevation multiplier.
+<a href=#75 id=75 data-nosnippet>75</a>    </span><span class="kw">pub </span>exaggeration: f32,
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="doccomment">/// Distance in metres the skirt vertices drop below the surface.
+<a href=#77 id=77 data-nosnippet>77</a>    </span><span class="kw">pub </span>skirt_length: f32,
+<a href=#78 id=78 data-nosnippet>78</a>    <span class="doccomment">/// Strength of directional relief lighting, zero for unlit map styles.
+<a href=#79 id=79 data-nosnippet>79</a>    </span><span class="kw">pub </span>relief_strength: f32,
+<a href=#80 id=80 data-nosnippet>80</a>    <span class="doccomment">/// Premultiplied fog colour.
+<a href=#81 id=81 data-nosnippet>81</a>    </span><span class="kw">pub </span>fog_color: [f32; <span class="number">4</span>],
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="doccomment">/// Premultiplied horizon colour the fog blends into.
+<a href=#83 id=83 data-nosnippet>83</a>    </span><span class="kw">pub </span>horizon_color: [f32; <span class="number">4</span>],
+<a href=#84 id=84 data-nosnippet>84</a>    <span class="doccomment">/// Fog depth range (metres for external eyes, otherwise pixels), then blend thresholds.
+<a href=#85 id=85 data-nosnippet>85</a>    </span><span class="kw">pub </span>fog_range: [f32; <span class="number">4</span>],
+<a href=#86 id=86 data-nosnippet>86</a>    <span class="doccomment">/// Fog opacity, globe flag, fallback surface flag, and radial fog flag.
+<a href=#87 id=87 data-nosnippet>87</a>    </span><span class="kw">pub </span>fog_opacity: [f32; <span class="number">4</span>],
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="doccomment">/// Background color while a tile has no valid drape texture.
+<a href=#89 id=89 data-nosnippet>89</a>    </span><span class="kw">pub </span>surface_color: [f32; <span class="number">4</span>],
+<a href=#90 id=90 data-nosnippet>90</a>    <span class="doccomment">/// Tile origin relative to the eye in metres, and metres per tile coordinate.
+<a href=#91 id=91 data-nosnippet>91</a>    </span><span class="kw">pub </span>fog_position: [f32; <span class="number">4</span>],
+<a href=#92 id=92 data-nosnippet>92</a>    <span class="doccomment">/// Direction towards the sun in globe world axes, with w 1 while a host has set one; all
+<a href=#93 id=93 data-nosnippet>93</a>    /// zero leaves every tile lit as day.
+<a href=#94 id=94 data-nosnippet>94</a>    </span><span class="kw">pub </span>daylight: [f32; <span class="number">4</span>],
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="doccomment">/// Sines of the solar elevations ending night and starting day, then the night brightness.
+<a href=#96 id=96 data-nosnippet>96</a>    </span><span class="kw">pub </span>twilight: [f32; <span class="number">4</span>],
+<a href=#97 id=97 data-nosnippet>97</a>    <span class="doccomment">/// Direction towards the Moon in globe world axes, with w the light it adds overhead;
+<a href=#98 id=98 data-nosnippet>98</a>    /// all zero without a host Moon.
+<a href=#99 id=99 data-nosnippet>99</a>    </span><span class="kw">pub </span>moonlight: [f32; <span class="number">4</span>],
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="doccomment">/// Procedural DEM relief controls: `[enabled, hypsometric, slope_shading, reference_alt_m]`.
+<a href=#101 id=101 data-nosnippet>101</a>    </span><span class="kw">pub </span>procedural_relief: [f32; <span class="number">4</span>],
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="doccomment">/// Procedural DEM grid &amp; TAWS controls: `[grid_spacing_m, grid_opacity, taws_enabled, tile_span_m]`.
+<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="kw">pub </span>procedural_grid: [f32; <span class="number">4</span>],
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="doccomment">/// Edge buffer index in `[0]`, and packed RGBA8 north/south polar cap colours in `[1]`/`[2]`.
+<a href=#105 id=105 data-nosnippet>105</a>    </span><span class="kw">pub </span>edge_index: [u32; <span class="number">4</span>],
+<a href=#106 id=106 data-nosnippet>106</a>}
+<a href=#107 id=107 data-nosnippet>107</a>
+<a href=#108 id=108 data-nosnippet>108</a><span class="doccomment">/// The fog of a frame, shared by every terrain tile, as GL JS `terrainUniformValues` takes it.
+<a href=#109 id=109 data-nosnippet>109</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq)]
+<a href=#110 id=110 data-nosnippet>110</a></span><span class="kw">pub struct </span>TerrainFog {
+<a href=#111 id=111 data-nosnippet>111</a>    <span class="doccomment">/// Premultiplied fog colour.
+<a href=#112 id=112 data-nosnippet>112</a>    </span><span class="kw">pub </span>fog_color: [f32; <span class="number">4</span>],
+<a href=#113 id=113 data-nosnippet>113</a>    <span class="doccomment">/// Premultiplied horizon colour.
+<a href=#114 id=114 data-nosnippet>114</a>    </span><span class="kw">pub </span>horizon_color: [f32; <span class="number">4</span>],
+<a href=#115 id=115 data-nosnippet>115</a>    <span class="doccomment">/// Near fog distance in metres for external eyes, otherwise pixels.
+<a href=#116 id=116 data-nosnippet>116</a>    </span><span class="kw">pub </span>near: f32,
+<a href=#117 id=117 data-nosnippet>117</a>    <span class="doccomment">/// Far fog distance in the same units as `near`.
+<a href=#118 id=118 data-nosnippet>118</a>    </span><span class="kw">pub </span>far: f32,
+<a href=#119 id=119 data-nosnippet>119</a>    <span class="doccomment">/// Fog depth at which the ground starts to take the fog colour.
+<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">pub </span>ground_blend: f32,
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="doccomment">/// Fog depth at which the fog colour turns into the horizon colour.
+<a href=#122 id=122 data-nosnippet>122</a>    </span><span class="kw">pub </span>horizon_blend: f32,
+<a href=#123 id=123 data-nosnippet>123</a>    <span class="doccomment">/// Opacity of the fog at the current pitch.
+<a href=#124 id=124 data-nosnippet>124</a>    </span><span class="kw">pub </span>opacity: f32,
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="doccomment">/// Whether the map is drawn as a globe, where GL JS draws no fog.
+<a href=#126 id=126 data-nosnippet>126</a>    </span><span class="kw">pub </span>globe: bool,
+<a href=#127 id=127 data-nosnippet>127</a>}
+<a href=#128 id=128 data-nosnippet>128</a>
+<a href=#129 id=129 data-nosnippet>129</a><span class="doccomment">/// One terrain tile ready to draw.
+<a href=#130 id=130 data-nosnippet>130</a></span><span class="kw">pub struct </span>TerrainDraw {
+<a href=#131 id=131 data-nosnippet>131</a>    <span class="doccomment">/// The terrain tile drawn.
+<a href=#132 id=132 data-nosnippet>132</a>    </span><span class="kw">pub </span>coords: WorldTileCoords,
+<a href=#133 id=133 data-nosnippet>133</a>    <span class="doccomment">/// Uniform block, DEM texture and drape texture of the tile, shared with the cache that
+<a href=#134 id=134 data-nosnippet>134</a>    /// keeps it for the next frame.
+<a href=#135 id=135 data-nosnippet>135</a>    </span><span class="kw">pub </span>bind_group: Arc&lt;wgpu::BindGroup&gt;,
+<a href=#136 id=136 data-nosnippet>136</a>    <span class="doccomment">/// Dynamic offset of the tile's uniform block.
+<a href=#137 id=137 data-nosnippet>137</a>    </span><span class="kw">pub </span>uniform_offset: u32,
+<a href=#138 id=138 data-nosnippet>138</a>}
+<a href=#139 id=139 data-nosnippet>139</a>
+<a href=#140 id=140 data-nosnippet>140</a><span class="doccomment">/// Attachments every drape pass renders into before resolving to a tile texture.
+<a href=#141 id=141 data-nosnippet>141</a></span><span class="kw">pub struct </span>DrapeScratch {
+<a href=#142 id=142 data-nosnippet>142</a>    <span class="doccomment">/// Multisampled color target, or `None` when the layer pipelines are single-sampled.
+<a href=#143 id=143 data-nosnippet>143</a>    </span><span class="kw">pub </span>color: <span class="prelude-ty">Option</span>&lt;Texture&gt;,
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="doccomment">/// Depth-stencil target matching the layer pipelines.
+<a href=#145 id=145 data-nosnippet>145</a>    </span><span class="kw">pub </span>depth_stencil: Texture,
+<a href=#146 id=146 data-nosnippet>146</a>}
+<a href=#147 id=147 data-nosnippet>147</a>
+<a href=#148 id=148 data-nosnippet>148</a><span class="doccomment">/// Pipeline, mesh, textures and per-frame draws of the terrain.
+<a href=#149 id=149 data-nosnippet>149</a></span><span class="kw">pub struct </span>TerrainResources {
+<a href=#150 id=150 data-nosnippet>150</a>    pipeline: wgpu::RenderPipeline,
+<a href=#151 id=151 data-nosnippet>151</a>    sampler: wgpu::Sampler,
+<a href=#152 id=152 data-nosnippet>152</a>    mipmaps: <span class="prelude-ty">Option</span>&lt;MipmapGenerator&gt;,
+<a href=#153 id=153 data-nosnippet>153</a>    vertex_buffer: wgpu::Buffer,
+<a href=#154 id=154 data-nosnippet>154</a>    index_buffer: wgpu::Buffer,
+<a href=#155 id=155 data-nosnippet>155</a>    index_count: u32,
+<a href=#156 id=156 data-nosnippet>156</a>    uniform_buffer: wgpu::Buffer,
+<a href=#157 id=157 data-nosnippet>157</a>    last_uploaded_uniforms: <span class="prelude-ty">Option</span>&lt;(u64, u64, usize)&gt;,
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) replay_uniforms_scratch: Vec&lt;TerrainTileUniforms&gt;,
+<a href=#159 id=159 data-nosnippet>159</a>    dem_textures: FxHashMap&lt;WorldTileCoords, DemTexture&gt;,
+<a href=#160 id=160 data-nosnippet>160</a>    dem_frame_tick: u64,
+<a href=#161 id=161 data-nosnippet>161</a>    empty_dem: Texture,
+<a href=#162 id=162 data-nosnippet>162</a>    empty_dem_id: u64,
+<a href=#163 id=163 data-nosnippet>163</a>    drapes: DrapeCache&lt;drapes::DrapeTexture, drapes::DrapeKey&gt;,
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="doccomment">/// The view whose drapes the tile lookups below answer with.
+<a href=#165 id=165 data-nosnippet>165</a>    </span>drape_view: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::render::eye_covering::ViewSlotId&gt;,
+<a href=#166 id=166 data-nosnippet>166</a>    drape_retain_state: FxHashMap&lt;
+<a href=#167 id=167 data-nosnippet>167</a>        <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::render::eye_covering::ViewSlotId&gt;,
+<a href=#168 id=168 data-nosnippet>168</a>        (Vec&lt;WorldTileCoords&gt;, usize, bool),
+<a href=#169 id=169 data-nosnippet>169</a>    &gt;,
+<a href=#170 id=170 data-nosnippet>170</a>    drape_scratches: Vec&lt;(u32, DrapeScratch)&gt;,
+<a href=#171 id=171 data-nosnippet>171</a>    draws: Vec&lt;TerrainDraw&gt;,
+<a href=#172 id=172 data-nosnippet>172</a>    <span class="doccomment">/// Bind groups keyed by monotonic `(dem_id, drape_id)` texture IDs, avoiding
+<a href=#173 id=173 data-nosnippet>173</a>    /// `wgpu::Texture` clones on hit and stale retention across drops.
+<a href=#174 id=174 data-nosnippet>174</a>    </span>bind_groups: FxHashMap&lt;(u64, u64), Arc&lt;wgpu::BindGroup&gt;&gt;,
+<a href=#175 id=175 data-nosnippet>175</a>    edge_heights: edge_heights::EdgeHeightTexture,
+<a href=#176 id=176 data-nosnippet>176</a>    msaa: Msaa,
+<a href=#177 id=177 data-nosnippet>177</a>    color_format: wgpu::TextureFormat,
+<a href=#178 id=178 data-nosnippet>178</a>    depth_format: wgpu::TextureFormat,
+<a href=#179 id=179 data-nosnippet>179</a>    drape_size: u32,
+<a href=#180 id=180 data-nosnippet>180</a>    drape_mode: TerrainDrapeMode,
+<a href=#181 id=181 data-nosnippet>181</a>}
+<a href=#182 id=182 data-nosnippet>182</a>
+<a href=#183 id=183 data-nosnippet>183</a><span class="kw">impl </span>TerrainResources {
+<a href=#184 id=184 data-nosnippet>184</a>    <span class="doccomment">/// Creates the shared mesh, sampler and uniform storage for an initialized pipeline.
+<a href=#185 id=185 data-nosnippet>185</a>    </span><span class="kw">pub fn </span>new(
+<a href=#186 id=186 data-nosnippet>186</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#187 id=187 data-nosnippet>187</a>        queue: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::upload_queue::UploadQueue,
+<a href=#188 id=188 data-nosnippet>188</a>        pipeline: wgpu::RenderPipeline,
+<a href=#189 id=189 data-nosnippet>189</a>        color_format: wgpu::TextureFormat,
+<a href=#190 id=190 data-nosnippet>190</a>        depth_format: wgpu::TextureFormat,
+<a href=#191 id=191 data-nosnippet>191</a>        msaa: Msaa,
+<a href=#192 id=192 data-nosnippet>192</a>        drape_size: u32,
+<a href=#193 id=193 data-nosnippet>193</a>    ) -&gt; <span class="self">Self </span>{
+<a href=#194 id=194 data-nosnippet>194</a>        <span class="self">Self</span>::new_with_mode(
+<a href=#195 id=195 data-nosnippet>195</a>            device,
+<a href=#196 id=196 data-nosnippet>196</a>            queue,
+<a href=#197 id=197 data-nosnippet>197</a>            pipeline,
+<a href=#198 id=198 data-nosnippet>198</a>            color_format,
+<a href=#199 id=199 data-nosnippet>199</a>            depth_format,
+<a href=#200 id=200 data-nosnippet>200</a>            msaa,
+<a href=#201 id=201 data-nosnippet>201</a>            TerrainDrapeMode::Draped {
+<a href=#202 id=202 data-nosnippet>202</a>                edge_px: drape_size,
+<a href=#203 id=203 data-nosnippet>203</a>            },
+<a href=#204 id=204 data-nosnippet>204</a>        )
+<a href=#205 id=205 data-nosnippet>205</a>    }
+<a href=#206 id=206 data-nosnippet>206</a>
+<a href=#207 id=207 data-nosnippet>207</a>    <span class="doccomment">/// Creates terrain resources configured for `drape_mode`, omitting `MipmapGenerator` and
+<a href=#208 id=208 data-nosnippet>208</a>    /// drape allocations when [`TerrainDrapeMode::ProceduralRelief`] is active.
+<a href=#209 id=209 data-nosnippet>209</a>    </span><span class="kw">pub fn </span>new_with_mode(
+<a href=#210 id=210 data-nosnippet>210</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#211 id=211 data-nosnippet>211</a>        queue: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::upload_queue::UploadQueue,
+<a href=#212 id=212 data-nosnippet>212</a>        pipeline: wgpu::RenderPipeline,
+<a href=#213 id=213 data-nosnippet>213</a>        color_format: wgpu::TextureFormat,
+<a href=#214 id=214 data-nosnippet>214</a>        depth_format: wgpu::TextureFormat,
+<a href=#215 id=215 data-nosnippet>215</a>        msaa: Msaa,
+<a href=#216 id=216 data-nosnippet>216</a>        drape_mode: TerrainDrapeMode,
+<a href=#217 id=217 data-nosnippet>217</a>    ) -&gt; <span class="self">Self </span>{
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="kw">let </span>max_dim = device.limits().max_texture_dimension_2d.max(MIN_DRAPE_SIZE);
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">let </span>(drape_size, drape_mode, mipmaps) = <span class="kw">match </span>drape_mode {
+<a href=#220 id=220 data-nosnippet>220</a>            TerrainDrapeMode::Draped { edge_px } =&gt; {
+<a href=#221 id=221 data-nosnippet>221</a>                <span class="kw">let </span>clamped = edge_px.clamp(MIN_DRAPE_SIZE, max_dim);
+<a href=#222 id=222 data-nosnippet>222</a>                (
+<a href=#223 id=223 data-nosnippet>223</a>                    clamped,
+<a href=#224 id=224 data-nosnippet>224</a>                    TerrainDrapeMode::Draped { edge_px: clamped },
+<a href=#225 id=225 data-nosnippet>225</a>                    <span class="prelude-val">Some</span>(MipmapGenerator::new(device, color_format)),
+<a href=#226 id=226 data-nosnippet>226</a>                )
+<a href=#227 id=227 data-nosnippet>227</a>            }
+<a href=#228 id=228 data-nosnippet>228</a>            TerrainDrapeMode::ProceduralRelief(style) =&gt; {
+<a href=#229 id=229 data-nosnippet>229</a>                (<span class="number">0</span>, TerrainDrapeMode::ProceduralRelief(style), <span class="prelude-val">None</span>)
+<a href=#230 id=230 data-nosnippet>230</a>            }
+<a href=#231 id=231 data-nosnippet>231</a>        };
+<a href=#232 id=232 data-nosnippet>232</a>        <span class="kw">let </span>gpu = bindings::create_shared_gpu_resources(device, queue);
+<a href=#233 id=233 data-nosnippet>233</a>        <span class="kw">let </span>edge_heights = edge_heights::EdgeHeightTexture::new(device);
+<a href=#234 id=234 data-nosnippet>234</a>        <span class="self">Self </span>{
+<a href=#235 id=235 data-nosnippet>235</a>            pipeline,
+<a href=#236 id=236 data-nosnippet>236</a>            sampler: gpu.sampler,
+<a href=#237 id=237 data-nosnippet>237</a>            mipmaps,
+<a href=#238 id=238 data-nosnippet>238</a>            vertex_buffer: gpu.vertex_buffer,
+<a href=#239 id=239 data-nosnippet>239</a>            index_buffer: gpu.index_buffer,
+<a href=#240 id=240 data-nosnippet>240</a>            index_count: gpu.index_count,
+<a href=#241 id=241 data-nosnippet>241</a>            uniform_buffer: gpu.uniform_buffer,
+<a href=#242 id=242 data-nosnippet>242</a>            last_uploaded_uniforms: <span class="prelude-val">None</span>,
+<a href=#243 id=243 data-nosnippet>243</a>            replay_uniforms_scratch: Vec::new(),
+<a href=#244 id=244 data-nosnippet>244</a>            dem_textures: FxHashMap::default(),
+<a href=#245 id=245 data-nosnippet>245</a>            dem_frame_tick: <span class="number">1</span>,
+<a href=#246 id=246 data-nosnippet>246</a>            empty_dem: gpu.empty_dem,
+<a href=#247 id=247 data-nosnippet>247</a>            empty_dem_id: next_texture_id(),
+<a href=#248 id=248 data-nosnippet>248</a>            drapes: DrapeCache::default(),
+<a href=#249 id=249 data-nosnippet>249</a>            drape_view: <span class="prelude-val">None</span>,
+<a href=#250 id=250 data-nosnippet>250</a>            drape_retain_state: FxHashMap::default(),
+<a href=#251 id=251 data-nosnippet>251</a>            drape_scratches: Vec::new(),
+<a href=#252 id=252 data-nosnippet>252</a>            draws: Vec::new(),
+<a href=#253 id=253 data-nosnippet>253</a>            bind_groups: FxHashMap::default(),
+<a href=#254 id=254 data-nosnippet>254</a>            edge_heights,
+<a href=#255 id=255 data-nosnippet>255</a>            msaa,
+<a href=#256 id=256 data-nosnippet>256</a>            color_format,
+<a href=#257 id=257 data-nosnippet>257</a>            depth_format,
+<a href=#258 id=258 data-nosnippet>258</a>            drape_size,
+<a href=#259 id=259 data-nosnippet>259</a>            drape_mode,
+<a href=#260 id=260 data-nosnippet>260</a>        }
+<a href=#261 id=261 data-nosnippet>261</a>    }
+<a href=#262 id=262 data-nosnippet>262</a>
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="doccomment">/// Active terrain drape mode.
+<a href=#264 id=264 data-nosnippet>264</a>    </span><span class="kw">pub fn </span>drape_mode(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; TerrainDrapeMode {
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="self">self</span>.drape_mode
+<a href=#266 id=266 data-nosnippet>266</a>    }
+<a href=#267 id=267 data-nosnippet>267</a>
+<a href=#268 id=268 data-nosnippet>268</a>    <span class="doccomment">/// Edge in pixels of each drape texture and of the drape pass's attachments.
+<a href=#269 id=269 data-nosnippet>269</a>    </span><span class="kw">pub fn </span>drape_size(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; u32 {
+<a href=#270 id=270 data-nosnippet>270</a>        <span class="self">self</span>.drape_size
+<a href=#271 id=271 data-nosnippet>271</a>    }
+<a href=#272 id=272 data-nosnippet>272</a>
+<a href=#273 id=273 data-nosnippet>273</a>    <span class="doccomment">/// Terrain render pipeline.
+<a href=#274 id=274 data-nosnippet>274</a>    </span><span class="attr">#[cfg(test)]
+<a href=#275 id=275 data-nosnippet>275</a>    </span><span class="kw">pub fn </span>pipeline(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>wgpu::RenderPipeline {
+<a href=#276 id=276 data-nosnippet>276</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.pipeline
+<a href=#277 id=277 data-nosnippet>277</a>    }
+<a href=#278 id=278 data-nosnippet>278</a>
+<a href=#279 id=279 data-nosnippet>279</a>    <span class="doccomment">/// Shared grid vertex buffer.
+<a href=#280 id=280 data-nosnippet>280</a>    </span><span class="attr">#[cfg(test)]
+<a href=#281 id=281 data-nosnippet>281</a>    </span><span class="kw">pub fn </span>vertex_buffer(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>wgpu::Buffer {
+<a href=#282 id=282 data-nosnippet>282</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.vertex_buffer
+<a href=#283 id=283 data-nosnippet>283</a>    }
+<a href=#284 id=284 data-nosnippet>284</a>
+<a href=#285 id=285 data-nosnippet>285</a>    <span class="doccomment">/// Shared grid index buffer, 32-bit indices.
+<a href=#286 id=286 data-nosnippet>286</a>    </span><span class="attr">#[cfg(test)]
+<a href=#287 id=287 data-nosnippet>287</a>    </span><span class="kw">pub fn </span>index_buffer(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>wgpu::Buffer {
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.index_buffer
+<a href=#289 id=289 data-nosnippet>289</a>    }
+<a href=#290 id=290 data-nosnippet>290</a>
+<a href=#291 id=291 data-nosnippet>291</a>    <span class="doccomment">/// Number of indices in the shared grid.
+<a href=#292 id=292 data-nosnippet>292</a>    </span><span class="kw">pub fn </span>index_count(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; u32 {
+<a href=#293 id=293 data-nosnippet>293</a>        <span class="self">self</span>.index_count
 <a href=#294 id=294 data-nosnippet>294</a>    }
 <a href=#295 id=295 data-nosnippet>295</a>
-<a href=#296 id=296 data-nosnippet>296</a>    <span class="doccomment">/// Edge in pixels of each drape texture and of the drape pass's attachments.
-<a href=#297 id=297 data-nosnippet>297</a>    </span><span class="kw">pub fn </span>drape_size(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; u32 {
-<a href=#298 id=298 data-nosnippet>298</a>        <span class="self">self</span>.drape_size
+<a href=#296 id=296 data-nosnippet>296</a>    <span class="doccomment">/// Sample count the drape passes and terrain pipeline were built for.
+<a href=#297 id=297 data-nosnippet>297</a>    </span><span class="kw">pub fn </span>msaa(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Msaa {
+<a href=#298 id=298 data-nosnippet>298</a>        <span class="self">self</span>.msaa
 <a href=#299 id=299 data-nosnippet>299</a>    }
 <a href=#300 id=300 data-nosnippet>300</a>
-<a href=#301 id=301 data-nosnippet>301</a>    <span class="doccomment">/// Terrain render pipeline.
-<a href=#302 id=302 data-nosnippet>302</a>    </span><span class="attr">#[cfg(test)]
-<a href=#303 id=303 data-nosnippet>303</a>    </span><span class="kw">pub fn </span>pipeline(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>wgpu::RenderPipeline {
-<a href=#304 id=304 data-nosnippet>304</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.pipeline
-<a href=#305 id=305 data-nosnippet>305</a>    }
-<a href=#306 id=306 data-nosnippet>306</a>
-<a href=#307 id=307 data-nosnippet>307</a>    <span class="doccomment">/// Shared grid vertex buffer.
-<a href=#308 id=308 data-nosnippet>308</a>    </span><span class="attr">#[cfg(test)]
-<a href=#309 id=309 data-nosnippet>309</a>    </span><span class="kw">pub fn </span>vertex_buffer(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>wgpu::Buffer {
-<a href=#310 id=310 data-nosnippet>310</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.vertex_buffer
+<a href=#301 id=301 data-nosnippet>301</a>    <span class="doccomment">/// Bytes of drape textures, held and free, and of DEM textures.
+<a href=#302 id=302 data-nosnippet>302</a>    </span><span class="kw">pub fn </span>texture_bytes(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; (usize, usize) {
+<a href=#303 id=303 data-nosnippet>303</a>        <span class="comment">// Four bytes a texel, and a mip chain adds a third.
+<a href=#304 id=304 data-nosnippet>304</a>        </span><span class="kw">let </span>drape = <span class="self">self</span>.drape_texture_bytes();
+<a href=#305 id=305 data-nosnippet>305</a>        <span class="kw">let </span>dem = <span class="self">self
+<a href=#306 id=306 data-nosnippet>306</a>            </span>.dem_textures
+<a href=#307 id=307 data-nosnippet>307</a>            .values()
+<a href=#308 id=308 data-nosnippet>308</a>            .map(|dem| (dem.texture.extent().width * dem.texture.extent().height * <span class="number">4</span>) <span class="kw">as </span>usize)
+<a href=#309 id=309 data-nosnippet>309</a>            .sum();
+<a href=#310 id=310 data-nosnippet>310</a>        (drape, dem)
 <a href=#311 id=311 data-nosnippet>311</a>    }
 <a href=#312 id=312 data-nosnippet>312</a>
-<a href=#313 id=313 data-nosnippet>313</a>    <span class="doccomment">/// Shared grid index buffer, 32-bit indices.
-<a href=#314 id=314 data-nosnippet>314</a>    </span><span class="attr">#[cfg(test)]
-<a href=#315 id=315 data-nosnippet>315</a>    </span><span class="kw">pub fn </span>index_buffer(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>wgpu::Buffer {
-<a href=#316 id=316 data-nosnippet>316</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.index_buffer
-<a href=#317 id=317 data-nosnippet>317</a>    }
-<a href=#318 id=318 data-nosnippet>318</a>
-<a href=#319 id=319 data-nosnippet>319</a>    <span class="doccomment">/// Number of indices in the shared grid.
-<a href=#320 id=320 data-nosnippet>320</a>    </span><span class="kw">pub fn </span>index_count(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; u32 {
-<a href=#321 id=321 data-nosnippet>321</a>        <span class="self">self</span>.index_count
-<a href=#322 id=322 data-nosnippet>322</a>    }
-<a href=#323 id=323 data-nosnippet>323</a>
-<a href=#324 id=324 data-nosnippet>324</a>    <span class="doccomment">/// Sample count the drape passes and terrain pipeline were built for.
-<a href=#325 id=325 data-nosnippet>325</a>    </span><span class="kw">pub fn </span>msaa(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Msaa {
-<a href=#326 id=326 data-nosnippet>326</a>        <span class="self">self</span>.msaa
-<a href=#327 id=327 data-nosnippet>327</a>    }
-<a href=#328 id=328 data-nosnippet>328</a>
-<a href=#329 id=329 data-nosnippet>329</a>    <span class="doccomment">/// Bytes of drape textures, held and free, and of DEM textures.
-<a href=#330 id=330 data-nosnippet>330</a>    </span><span class="kw">pub fn </span>texture_bytes(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; (usize, usize) {
-<a href=#331 id=331 data-nosnippet>331</a>        <span class="comment">// Four bytes a texel, and a mip chain adds a third.
-<a href=#332 id=332 data-nosnippet>332</a>        </span><span class="kw">let </span>drape = <span class="self">self</span>.drape_texture_bytes();
-<a href=#333 id=333 data-nosnippet>333</a>        <span class="kw">let </span>dem = <span class="self">self
-<a href=#334 id=334 data-nosnippet>334</a>            </span>.dem_textures
-<a href=#335 id=335 data-nosnippet>335</a>            .values()
-<a href=#336 id=336 data-nosnippet>336</a>            .map(|dem| (dem.texture.extent().width * dem.texture.extent().height * <span class="number">4</span>) <span class="kw">as </span>usize)
-<a href=#337 id=337 data-nosnippet>337</a>            .sum();
-<a href=#338 id=338 data-nosnippet>338</a>        (drape, dem)
-<a href=#339 id=339 data-nosnippet>339</a>    }
-<a href=#340 id=340 data-nosnippet>340</a>
-<a href=#341 id=341 data-nosnippet>341</a>    <span class="doccomment">/// Creates the scratch attachments used by drape passes at the configured maximum edge size.
-<a href=#342 id=342 data-nosnippet>342</a>    </span><span class="kw">pub fn </span>ensure_scratch(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device) {
-<a href=#343 id=343 data-nosnippet>343</a>        <span class="self">self</span>.ensure_scratch_for_size(device, <span class="self">self</span>.drape_size);
-<a href=#344 id=344 data-nosnippet>344</a>    }
-<a href=#345 id=345 data-nosnippet>345</a>
-<a href=#346 id=346 data-nosnippet>346</a>    <span class="doccomment">/// Creates per-tier scratch attachments matching `edge_px` when not yet allocated.
-<a href=#347 id=347 data-nosnippet>347</a>    </span><span class="kw">pub fn </span>ensure_scratch_for_size(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device, edge_px: u32) {
-<a href=#348 id=348 data-nosnippet>348</a>        <span class="kw">if </span><span class="self">self</span>.drape_mode.is_procedural_relief()
-<a href=#349 id=349 data-nosnippet>349</a>            || edge_px == <span class="number">0
-<a href=#350 id=350 data-nosnippet>350</a>            </span>|| <span class="self">self</span>.scratch_for_size(edge_px).is_some()
-<a href=#351 id=351 data-nosnippet>351</a>        {
-<a href=#352 id=352 data-nosnippet>352</a>            <span class="kw">return</span>;
-<a href=#353 id=353 data-nosnippet>353</a>        }
-<a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">let </span>color = <span class="self">self</span>.msaa.is_multisampling().then(|| {
-<a href=#355 id=355 data-nosnippet>355</a>            Texture::new(
-<a href=#356 id=356 data-nosnippet>356</a>                <span class="prelude-val">Some</span>(<span class="string">"drape multisampled color"</span>),
-<a href=#357 id=357 data-nosnippet>357</a>                device,
-<a href=#358 id=358 data-nosnippet>358</a>                <span class="self">self</span>.color_format,
-<a href=#359 id=359 data-nosnippet>359</a>                edge_px,
-<a href=#360 id=360 data-nosnippet>360</a>                edge_px,
-<a href=#361 id=361 data-nosnippet>361</a>                <span class="self">self</span>.msaa,
-<a href=#362 id=362 data-nosnippet>362</a>                wgpu::TextureUsages::RENDER_ATTACHMENT,
-<a href=#363 id=363 data-nosnippet>363</a>            )
-<a href=#364 id=364 data-nosnippet>364</a>        });
-<a href=#365 id=365 data-nosnippet>365</a>        <span class="kw">let </span>depth_stencil = Texture::new(
-<a href=#366 id=366 data-nosnippet>366</a>            <span class="prelude-val">Some</span>(<span class="string">"drape depth stencil"</span>),
-<a href=#367 id=367 data-nosnippet>367</a>            device,
-<a href=#368 id=368 data-nosnippet>368</a>            <span class="self">self</span>.depth_format,
-<a href=#369 id=369 data-nosnippet>369</a>            edge_px,
-<a href=#370 id=370 data-nosnippet>370</a>            edge_px,
-<a href=#371 id=371 data-nosnippet>371</a>            <span class="self">self</span>.msaa,
-<a href=#372 id=372 data-nosnippet>372</a>            wgpu::TextureUsages::RENDER_ATTACHMENT,
-<a href=#373 id=373 data-nosnippet>373</a>        );
-<a href=#374 id=374 data-nosnippet>374</a>        <span class="self">self</span>.drape_scratches.push((
-<a href=#375 id=375 data-nosnippet>375</a>            edge_px,
-<a href=#376 id=376 data-nosnippet>376</a>            DrapeScratch {
-<a href=#377 id=377 data-nosnippet>377</a>                color,
-<a href=#378 id=378 data-nosnippet>378</a>                depth_stencil,
-<a href=#379 id=379 data-nosnippet>379</a>            },
-<a href=#380 id=380 data-nosnippet>380</a>        ));
-<a href=#381 id=381 data-nosnippet>381</a>    }
-<a href=#382 id=382 data-nosnippet>382</a>
-<a href=#383 id=383 data-nosnippet>383</a>    <span class="doccomment">/// Scratch attachments matching `edge_px` for a tiered drape pass.
-<a href=#384 id=384 data-nosnippet>384</a>    </span><span class="kw">pub fn </span>scratch_for_size(<span class="kw-2">&amp;</span><span class="self">self</span>, edge_px: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>DrapeScratch&gt; {
-<a href=#385 id=385 data-nosnippet>385</a>        <span class="self">self</span>.drape_scratches
-<a href=#386 id=386 data-nosnippet>386</a>            .iter()
-<a href=#387 id=387 data-nosnippet>387</a>            .find(|(size, <span class="kw">_</span>)| <span class="kw-2">*</span>size == edge_px)
-<a href=#388 id=388 data-nosnippet>388</a>            .map(|(<span class="kw">_</span>, scratch)| scratch)
-<a href=#389 id=389 data-nosnippet>389</a>    }
-<a href=#390 id=390 data-nosnippet>390</a>
-<a href=#391 id=391 data-nosnippet>391</a>    <span class="doccomment">/// Scratch attachments of the configured primary drape size.
-<a href=#392 id=392 data-nosnippet>392</a>    </span><span class="kw">pub fn </span>scratch(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>DrapeScratch&gt; {
-<a href=#393 id=393 data-nosnippet>393</a>        <span class="self">self</span>.scratch_for_size(<span class="self">self</span>.drape_size)
-<a href=#394 id=394 data-nosnippet>394</a>    }
-<a href=#395 id=395 data-nosnippet>395</a>
-<a href=#396 id=396 data-nosnippet>396</a>    <span class="doccomment">/// Writes the per-tile uniform blocks when their bytes changed and returns how many fit.
-<a href=#397 id=397 data-nosnippet>397</a>    </span><span class="kw">pub fn </span>write_uniforms(
-<a href=#398 id=398 data-nosnippet>398</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#399 id=399 data-nosnippet>399</a>        queue: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::upload_queue::UploadQueue,
-<a href=#400 id=400 data-nosnippet>400</a>        uniforms: <span class="kw-2">&amp;</span>[TerrainTileUniforms],
-<a href=#401 id=401 data-nosnippet>401</a>    ) -&gt; usize {
-<a href=#402 id=402 data-nosnippet>402</a>        write_uniforms_into(
-<a href=#403 id=403 data-nosnippet>403</a>            (<span class="kw-2">&amp;</span><span class="self">self</span>.uniform_buffer, <span class="self">self</span>.edge_heights.capacity()),
-<a href=#404 id=404 data-nosnippet>404</a>            <span class="kw-2">&amp;mut </span><span class="self">self</span>.last_uploaded_uniforms,
-<a href=#405 id=405 data-nosnippet>405</a>            queue,
-<a href=#406 id=406 data-nosnippet>406</a>            uniforms,
-<a href=#407 id=407 data-nosnippet>407</a>        )
-<a href=#408 id=408 data-nosnippet>408</a>    }
-<a href=#409 id=409 data-nosnippet>409</a>
-<a href=#410 id=410 data-nosnippet>410</a>    <span class="doccomment">/// Replaces this frame's terrain draws.
-<a href=#411 id=411 data-nosnippet>411</a>    </span><span class="kw">pub fn </span>set_draws(<span class="kw-2">&amp;mut </span><span class="self">self</span>, draws: Vec&lt;TerrainDraw&gt;) {
-<a href=#412 id=412 data-nosnippet>412</a>        <span class="self">self</span>.draws = draws;
-<a href=#413 id=413 data-nosnippet>413</a>        <span class="comment">// A bind group keeps its textures alive; only the ones this frame draws with stay.
-<a href=#414 id=414 data-nosnippet>414</a>        </span><span class="kw">if </span><span class="self">self</span>.bind_groups.len() &lt;= <span class="self">self</span>.draws.len()
-<a href=#415 id=415 data-nosnippet>415</a>            &amp;&amp; <span class="self">self</span>.bind_groups.values().all(|g| Arc::strong_count(g) &gt; <span class="number">1</span>)
-<a href=#416 id=416 data-nosnippet>416</a>        {
-<a href=#417 id=417 data-nosnippet>417</a>            <span class="kw">return</span>;
-<a href=#418 id=418 data-nosnippet>418</a>        }
-<a href=#419 id=419 data-nosnippet>419</a>        <span class="kw">let </span>used: rustc_hash::FxHashSet&lt;usize&gt; = <span class="self">self
-<a href=#420 id=420 data-nosnippet>420</a>            </span>.draws
-<a href=#421 id=421 data-nosnippet>421</a>            .iter()
-<a href=#422 id=422 data-nosnippet>422</a>            .map(|draw| Arc::as_ptr(<span class="kw-2">&amp;</span>draw.bind_group) <span class="kw">as </span>usize)
-<a href=#423 id=423 data-nosnippet>423</a>            .collect();
-<a href=#424 id=424 data-nosnippet>424</a>        <span class="self">self</span>.bind_groups
-<a href=#425 id=425 data-nosnippet>425</a>            .retain(|<span class="kw">_</span>, group| used.contains(<span class="kw-2">&amp;</span>(Arc::as_ptr(group) <span class="kw">as </span>usize)));
+<a href=#313 id=313 data-nosnippet>313</a>    <span class="doccomment">/// Creates the scratch attachments used by drape passes at the configured maximum edge size.
+<a href=#314 id=314 data-nosnippet>314</a>    </span><span class="kw">pub fn </span>ensure_scratch(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device) {
+<a href=#315 id=315 data-nosnippet>315</a>        <span class="self">self</span>.ensure_scratch_for_size(device, <span class="self">self</span>.drape_size);
+<a href=#316 id=316 data-nosnippet>316</a>    }
+<a href=#317 id=317 data-nosnippet>317</a>
+<a href=#318 id=318 data-nosnippet>318</a>    <span class="doccomment">/// Creates per-tier scratch attachments matching `edge_px` when not yet allocated.
+<a href=#319 id=319 data-nosnippet>319</a>    </span><span class="kw">pub fn </span>ensure_scratch_for_size(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device, edge_px: u32) {
+<a href=#320 id=320 data-nosnippet>320</a>        <span class="kw">if </span><span class="self">self</span>.drape_mode.is_procedural_relief()
+<a href=#321 id=321 data-nosnippet>321</a>            || edge_px == <span class="number">0
+<a href=#322 id=322 data-nosnippet>322</a>            </span>|| <span class="self">self</span>.scratch_for_size(edge_px).is_some()
+<a href=#323 id=323 data-nosnippet>323</a>        {
+<a href=#324 id=324 data-nosnippet>324</a>            <span class="kw">return</span>;
+<a href=#325 id=325 data-nosnippet>325</a>        }
+<a href=#326 id=326 data-nosnippet>326</a>        <span class="kw">let </span>color = <span class="self">self</span>.msaa.is_multisampling().then(|| {
+<a href=#327 id=327 data-nosnippet>327</a>            Texture::new(
+<a href=#328 id=328 data-nosnippet>328</a>                <span class="prelude-val">Some</span>(<span class="string">"drape multisampled color"</span>),
+<a href=#329 id=329 data-nosnippet>329</a>                device,
+<a href=#330 id=330 data-nosnippet>330</a>                <span class="self">self</span>.color_format,
+<a href=#331 id=331 data-nosnippet>331</a>                edge_px,
+<a href=#332 id=332 data-nosnippet>332</a>                edge_px,
+<a href=#333 id=333 data-nosnippet>333</a>                <span class="self">self</span>.msaa,
+<a href=#334 id=334 data-nosnippet>334</a>                wgpu::TextureUsages::RENDER_ATTACHMENT,
+<a href=#335 id=335 data-nosnippet>335</a>            )
+<a href=#336 id=336 data-nosnippet>336</a>        });
+<a href=#337 id=337 data-nosnippet>337</a>        <span class="kw">let </span>depth_stencil = Texture::new(
+<a href=#338 id=338 data-nosnippet>338</a>            <span class="prelude-val">Some</span>(<span class="string">"drape depth stencil"</span>),
+<a href=#339 id=339 data-nosnippet>339</a>            device,
+<a href=#340 id=340 data-nosnippet>340</a>            <span class="self">self</span>.depth_format,
+<a href=#341 id=341 data-nosnippet>341</a>            edge_px,
+<a href=#342 id=342 data-nosnippet>342</a>            edge_px,
+<a href=#343 id=343 data-nosnippet>343</a>            <span class="self">self</span>.msaa,
+<a href=#344 id=344 data-nosnippet>344</a>            wgpu::TextureUsages::RENDER_ATTACHMENT,
+<a href=#345 id=345 data-nosnippet>345</a>        );
+<a href=#346 id=346 data-nosnippet>346</a>        <span class="self">self</span>.drape_scratches.push((
+<a href=#347 id=347 data-nosnippet>347</a>            edge_px,
+<a href=#348 id=348 data-nosnippet>348</a>            DrapeScratch {
+<a href=#349 id=349 data-nosnippet>349</a>                color,
+<a href=#350 id=350 data-nosnippet>350</a>                depth_stencil,
+<a href=#351 id=351 data-nosnippet>351</a>            },
+<a href=#352 id=352 data-nosnippet>352</a>        ));
+<a href=#353 id=353 data-nosnippet>353</a>    }
+<a href=#354 id=354 data-nosnippet>354</a>
+<a href=#355 id=355 data-nosnippet>355</a>    <span class="doccomment">/// Scratch attachments matching `edge_px` for a tiered drape pass.
+<a href=#356 id=356 data-nosnippet>356</a>    </span><span class="kw">pub fn </span>scratch_for_size(<span class="kw-2">&amp;</span><span class="self">self</span>, edge_px: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>DrapeScratch&gt; {
+<a href=#357 id=357 data-nosnippet>357</a>        <span class="self">self</span>.drape_scratches
+<a href=#358 id=358 data-nosnippet>358</a>            .iter()
+<a href=#359 id=359 data-nosnippet>359</a>            .find(|(size, <span class="kw">_</span>)| <span class="kw-2">*</span>size == edge_px)
+<a href=#360 id=360 data-nosnippet>360</a>            .map(|(<span class="kw">_</span>, scratch)| scratch)
+<a href=#361 id=361 data-nosnippet>361</a>    }
+<a href=#362 id=362 data-nosnippet>362</a>
+<a href=#363 id=363 data-nosnippet>363</a>    <span class="doccomment">/// Scratch attachments of the configured primary drape size.
+<a href=#364 id=364 data-nosnippet>364</a>    </span><span class="kw">pub fn </span>scratch(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>DrapeScratch&gt; {
+<a href=#365 id=365 data-nosnippet>365</a>        <span class="self">self</span>.scratch_for_size(<span class="self">self</span>.drape_size)
+<a href=#366 id=366 data-nosnippet>366</a>    }
+<a href=#367 id=367 data-nosnippet>367</a>
+<a href=#368 id=368 data-nosnippet>368</a>    <span class="doccomment">/// Writes the per-tile uniform blocks when their bytes changed and returns how many fit.
+<a href=#369 id=369 data-nosnippet>369</a>    </span><span class="kw">pub fn </span>write_uniforms(
+<a href=#370 id=370 data-nosnippet>370</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#371 id=371 data-nosnippet>371</a>        queue: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::upload_queue::UploadQueue,
+<a href=#372 id=372 data-nosnippet>372</a>        uniforms: <span class="kw-2">&amp;</span>[TerrainTileUniforms],
+<a href=#373 id=373 data-nosnippet>373</a>    ) -&gt; usize {
+<a href=#374 id=374 data-nosnippet>374</a>        write_uniforms_into(
+<a href=#375 id=375 data-nosnippet>375</a>            (<span class="kw-2">&amp;</span><span class="self">self</span>.uniform_buffer, <span class="self">self</span>.edge_heights.capacity()),
+<a href=#376 id=376 data-nosnippet>376</a>            <span class="kw-2">&amp;mut </span><span class="self">self</span>.last_uploaded_uniforms,
+<a href=#377 id=377 data-nosnippet>377</a>            queue,
+<a href=#378 id=378 data-nosnippet>378</a>            uniforms,
+<a href=#379 id=379 data-nosnippet>379</a>        )
+<a href=#380 id=380 data-nosnippet>380</a>    }
+<a href=#381 id=381 data-nosnippet>381</a>
+<a href=#382 id=382 data-nosnippet>382</a>    <span class="doccomment">/// Replaces this frame's terrain draws.
+<a href=#383 id=383 data-nosnippet>383</a>    </span><span class="kw">pub fn </span>set_draws(<span class="kw-2">&amp;mut </span><span class="self">self</span>, draws: Vec&lt;TerrainDraw&gt;) {
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="self">self</span>.draws = draws;
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="comment">// A bind group keeps its textures alive; only the ones this frame draws with stay.
+<a href=#386 id=386 data-nosnippet>386</a>        </span><span class="kw">if </span><span class="self">self</span>.bind_groups.len() &lt;= <span class="self">self</span>.draws.len()
+<a href=#387 id=387 data-nosnippet>387</a>            &amp;&amp; <span class="self">self</span>.bind_groups.values().all(|g| Arc::strong_count(g) &gt; <span class="number">1</span>)
+<a href=#388 id=388 data-nosnippet>388</a>        {
+<a href=#389 id=389 data-nosnippet>389</a>            <span class="kw">return</span>;
+<a href=#390 id=390 data-nosnippet>390</a>        }
+<a href=#391 id=391 data-nosnippet>391</a>        <span class="kw">let </span>used: rustc_hash::FxHashSet&lt;usize&gt; = <span class="self">self
+<a href=#392 id=392 data-nosnippet>392</a>            </span>.draws
+<a href=#393 id=393 data-nosnippet>393</a>            .iter()
+<a href=#394 id=394 data-nosnippet>394</a>            .map(|draw| Arc::as_ptr(<span class="kw-2">&amp;</span>draw.bind_group) <span class="kw">as </span>usize)
+<a href=#395 id=395 data-nosnippet>395</a>            .collect();
+<a href=#396 id=396 data-nosnippet>396</a>        <span class="self">self</span>.bind_groups
+<a href=#397 id=397 data-nosnippet>397</a>            .retain(|<span class="kw">_</span>, group| used.contains(<span class="kw-2">&amp;</span>(Arc::as_ptr(group) <span class="kw">as </span>usize)));
+<a href=#398 id=398 data-nosnippet>398</a>    }
+<a href=#399 id=399 data-nosnippet>399</a>
+<a href=#400 id=400 data-nosnippet>400</a>    <span class="doccomment">/// Terrain draws of the current frame.
+<a href=#401 id=401 data-nosnippet>401</a>    </span><span class="attr">#[cfg(test)]
+<a href=#402 id=402 data-nosnippet>402</a>    </span><span class="kw">pub fn </span>draws(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>[TerrainDraw] {
+<a href=#403 id=403 data-nosnippet>403</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.draws
+<a href=#404 id=404 data-nosnippet>404</a>    }
+<a href=#405 id=405 data-nosnippet>405</a>
+<a href=#406 id=406 data-nosnippet>406</a>    <span class="doccomment">/// The draw of a terrain tile this frame, whose bind group also elevates symbols on it.
+<a href=#407 id=407 data-nosnippet>407</a>    </span><span class="kw">pub fn </span>draw_for(<span class="kw-2">&amp;</span><span class="self">self</span>, coords: WorldTileCoords) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>TerrainDraw&gt; {
+<a href=#408 id=408 data-nosnippet>408</a>        <span class="self">self</span>.draws.iter().find(|draw| draw.coords == coords)
+<a href=#409 id=409 data-nosnippet>409</a>    }
+<a href=#410 id=410 data-nosnippet>410</a>}
+<a href=#411 id=411 data-nosnippet>411</a>
+<a href=#412 id=412 data-nosnippet>412</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>write_uniforms_into(
+<a href=#413 id=413 data-nosnippet>413</a>    (uniform_buffer, edge_cap): (<span class="kw-2">&amp;</span>wgpu::Buffer, usize),
+<a href=#414 id=414 data-nosnippet>414</a>    last_uploaded_uniforms: <span class="kw-2">&amp;mut </span><span class="prelude-ty">Option</span>&lt;(u64, u64, usize)&gt;,
+<a href=#415 id=415 data-nosnippet>415</a>    queue: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::upload_queue::UploadQueue,
+<a href=#416 id=416 data-nosnippet>416</a>    uniforms: <span class="kw-2">&amp;</span>[TerrainTileUniforms],
+<a href=#417 id=417 data-nosnippet>417</a>) -&gt; usize {
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="kw">let </span>capacity = (UNIFORM_CAPACITY <span class="kw">as </span>usize).min(edge_cap);
+<a href=#419 id=419 data-nosnippet>419</a>    <span class="kw">let </span>count = uniforms.len().min(capacity);
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">if </span>count &lt; uniforms.len() {
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="macro">tracing::warn!</span>(
+<a href=#422 id=422 data-nosnippet>422</a>            requested = uniforms.len(),
+<a href=#423 id=423 data-nosnippet>423</a>            capacity,
+<a href=#424 id=424 data-nosnippet>424</a>            <span class="string">"more terrain tiles than uniform blocks; distant tiles are skipped"
+<a href=#425 id=425 data-nosnippet>425</a>        </span>);
 <a href=#426 id=426 data-nosnippet>426</a>    }
-<a href=#427 id=427 data-nosnippet>427</a>
-<a href=#428 id=428 data-nosnippet>428</a>    <span class="doccomment">/// Terrain draws of the current frame.
-<a href=#429 id=429 data-nosnippet>429</a>    </span><span class="attr">#[cfg(test)]
-<a href=#430 id=430 data-nosnippet>430</a>    </span><span class="kw">pub fn </span>draws(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>[TerrainDraw] {
-<a href=#431 id=431 data-nosnippet>431</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.draws
-<a href=#432 id=432 data-nosnippet>432</a>    }
-<a href=#433 id=433 data-nosnippet>433</a>
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="doccomment">/// The draw of a terrain tile this frame, whose bind group also elevates symbols on it.
-<a href=#435 id=435 data-nosnippet>435</a>    </span><span class="kw">pub fn </span>draw_for(<span class="kw-2">&amp;</span><span class="self">self</span>, coords: WorldTileCoords) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>TerrainDraw&gt; {
-<a href=#436 id=436 data-nosnippet>436</a>        <span class="self">self</span>.draws.iter().find(|draw| draw.coords == coords)
-<a href=#437 id=437 data-nosnippet>437</a>    }
+<a href=#427 id=427 data-nosnippet>427</a>    <span class="kw">if </span>count &gt; <span class="number">0
+<a href=#428 id=428 data-nosnippet>428</a>        </span>&amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(slice) = uniforms.get(..count)
+<a href=#429 id=429 data-nosnippet>429</a>    {
+<a href=#430 id=430 data-nosnippet>430</a>        <span class="kw">let </span>bytes = bytemuck::cast_slice(slice);
+<a href=#431 id=431 data-nosnippet>431</a>        <span class="kw">let </span>digest = uniform_bytes_digest(bytes);
+<a href=#432 id=432 data-nosnippet>432</a>        <span class="kw">if </span><span class="kw-2">*</span>last_uploaded_uniforms != <span class="prelude-val">Some</span>(digest) {
+<a href=#433 id=433 data-nosnippet>433</a>            queue.write_buffer(uniform_buffer, <span class="number">0</span>, bytes);
+<a href=#434 id=434 data-nosnippet>434</a>            <span class="kw-2">*</span>last_uploaded_uniforms = <span class="prelude-val">Some</span>(digest);
+<a href=#435 id=435 data-nosnippet>435</a>        }
+<a href=#436 id=436 data-nosnippet>436</a>    }
+<a href=#437 id=437 data-nosnippet>437</a>    count
 <a href=#438 id=438 data-nosnippet>438</a>}
 <a href=#439 id=439 data-nosnippet>439</a>
-<a href=#440 id=440 data-nosnippet>440</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>write_uniforms_into(
-<a href=#441 id=441 data-nosnippet>441</a>    (uniform_buffer, edge_cap): (<span class="kw-2">&amp;</span>wgpu::Buffer, usize),
-<a href=#442 id=442 data-nosnippet>442</a>    last_uploaded_uniforms: <span class="kw-2">&amp;mut </span><span class="prelude-ty">Option</span>&lt;(u64, u64, usize)&gt;,
-<a href=#443 id=443 data-nosnippet>443</a>    queue: <span class="kw-2">&amp;</span><span class="kw">crate</span>::render::upload_queue::UploadQueue,
-<a href=#444 id=444 data-nosnippet>444</a>    uniforms: <span class="kw-2">&amp;</span>[TerrainTileUniforms],
-<a href=#445 id=445 data-nosnippet>445</a>) -&gt; usize {
-<a href=#446 id=446 data-nosnippet>446</a>    <span class="kw">let </span>capacity = (UNIFORM_CAPACITY <span class="kw">as </span>usize).min(edge_cap);
-<a href=#447 id=447 data-nosnippet>447</a>    <span class="kw">let </span>count = uniforms.len().min(capacity);
-<a href=#448 id=448 data-nosnippet>448</a>    <span class="kw">if </span>count &lt; uniforms.len() {
-<a href=#449 id=449 data-nosnippet>449</a>        <span class="macro">tracing::warn!</span>(
-<a href=#450 id=450 data-nosnippet>450</a>            requested = uniforms.len(),
-<a href=#451 id=451 data-nosnippet>451</a>            capacity,
-<a href=#452 id=452 data-nosnippet>452</a>            <span class="string">"more terrain tiles than uniform blocks; distant tiles are skipped"
-<a href=#453 id=453 data-nosnippet>453</a>        </span>);
-<a href=#454 id=454 data-nosnippet>454</a>    }
-<a href=#455 id=455 data-nosnippet>455</a>    <span class="kw">if </span>count &gt; <span class="number">0
-<a href=#456 id=456 data-nosnippet>456</a>        </span>&amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(slice) = uniforms.get(..count)
-<a href=#457 id=457 data-nosnippet>457</a>    {
-<a href=#458 id=458 data-nosnippet>458</a>        <span class="kw">let </span>bytes = bytemuck::cast_slice(slice);
-<a href=#459 id=459 data-nosnippet>459</a>        <span class="kw">let </span>digest = uniform_bytes_digest(bytes);
-<a href=#460 id=460 data-nosnippet>460</a>        <span class="kw">if </span><span class="kw-2">*</span>last_uploaded_uniforms != <span class="prelude-val">Some</span>(digest) {
-<a href=#461 id=461 data-nosnippet>461</a>            queue.write_buffer(uniform_buffer, <span class="number">0</span>, bytes);
-<a href=#462 id=462 data-nosnippet>462</a>            <span class="kw-2">*</span>last_uploaded_uniforms = <span class="prelude-val">Some</span>(digest);
-<a href=#463 id=463 data-nosnippet>463</a>        }
-<a href=#464 id=464 data-nosnippet>464</a>    }
-<a href=#465 id=465 data-nosnippet>465</a>    count
-<a href=#466 id=466 data-nosnippet>466</a>}
-<a href=#467 id=467 data-nosnippet>467</a>
-<a href=#468 id=468 data-nosnippet>468</a><span class="kw">impl </span>Drop <span class="kw">for </span>TerrainResources {
-<a href=#469 id=469 data-nosnippet>469</a>    <span class="kw">fn </span>drop(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#470 id=470 data-nosnippet>470</a>        <span class="self">self</span>.draws.clear();
-<a href=#471 id=471 data-nosnippet>471</a>        <span class="self">self</span>.bind_groups.clear();
-<a href=#472 id=472 data-nosnippet>472</a>        <span class="self">self</span>.vertex_buffer.destroy();
-<a href=#473 id=473 data-nosnippet>473</a>        <span class="self">self</span>.index_buffer.destroy();
-<a href=#474 id=474 data-nosnippet>474</a>        <span class="self">self</span>.uniform_buffer.destroy();
-<a href=#475 id=475 data-nosnippet>475</a>    }
-<a href=#476 id=476 data-nosnippet>476</a>}
-<a href=#477 id=477 data-nosnippet>477</a>
-<a href=#478 id=478 data-nosnippet>478</a><span class="kw">fn </span>uniform_bytes_digest(bytes: <span class="kw-2">&amp;</span>[u8]) -&gt; (u64, u64, usize) {
-<a href=#479 id=479 data-nosnippet>479</a>    <span class="kw">let </span><span class="kw-2">mut </span>h1 = <span class="number">0x517c_c1b7_2722_0a95_u64</span>;
-<a href=#480 id=480 data-nosnippet>480</a>    <span class="kw">let </span><span class="kw-2">mut </span>h2 = <span class="number">0xcbf2_9ce4_8422_2325_u64</span>;
-<a href=#481 id=481 data-nosnippet>481</a>    <span class="kw">let </span>(chunks, rem) = bytes.as_chunks::&lt;<span class="number">8</span>&gt;();
-<a href=#482 id=482 data-nosnippet>482</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>chunk <span class="kw">in </span>chunks {
-<a href=#483 id=483 data-nosnippet>483</a>        <span class="kw">let </span>word = u64::from_le_bytes(chunk);
-<a href=#484 id=484 data-nosnippet>484</a>        h1 = h1
-<a href=#485 id=485 data-nosnippet>485</a>            .rotate_left(<span class="number">5</span>)
-<a href=#486 id=486 data-nosnippet>486</a>            .wrapping_add(word)
-<a href=#487 id=487 data-nosnippet>487</a>            .wrapping_mul(<span class="number">0x517c_c1b7_2722_0a95</span>);
-<a href=#488 id=488 data-nosnippet>488</a>        h2 = (h2 ^ word).wrapping_mul(<span class="number">0x0100_0000_01b3</span>).rotate_right(<span class="number">7</span>);
-<a href=#489 id=489 data-nosnippet>489</a>    }
-<a href=#490 id=490 data-nosnippet>490</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>byte <span class="kw">in </span>rem {
-<a href=#491 id=491 data-nosnippet>491</a>        h1 = h1
-<a href=#492 id=492 data-nosnippet>492</a>            .rotate_left(<span class="number">5</span>)
-<a href=#493 id=493 data-nosnippet>493</a>            .wrapping_add(u64::from(byte))
-<a href=#494 id=494 data-nosnippet>494</a>            .wrapping_mul(<span class="number">0x517c_c1b7_2722_0a95</span>);
-<a href=#495 id=495 data-nosnippet>495</a>        h2 = (h2 ^ u64::from(byte)).wrapping_mul(<span class="number">0x0100_0000_01b3</span>);
-<a href=#496 id=496 data-nosnippet>496</a>    }
-<a href=#497 id=497 data-nosnippet>497</a>    (h1, h2, bytes.len())
-<a href=#498 id=498 data-nosnippet>498</a>}
+<a href=#440 id=440 data-nosnippet>440</a><span class="kw">impl </span>Drop <span class="kw">for </span>TerrainResources {
+<a href=#441 id=441 data-nosnippet>441</a>    <span class="kw">fn </span>drop(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#442 id=442 data-nosnippet>442</a>        <span class="self">self</span>.draws.clear();
+<a href=#443 id=443 data-nosnippet>443</a>        <span class="self">self</span>.bind_groups.clear();
+<a href=#444 id=444 data-nosnippet>444</a>        <span class="self">self</span>.vertex_buffer.destroy();
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="self">self</span>.index_buffer.destroy();
+<a href=#446 id=446 data-nosnippet>446</a>        <span class="self">self</span>.uniform_buffer.destroy();
+<a href=#447 id=447 data-nosnippet>447</a>    }
+<a href=#448 id=448 data-nosnippet>448</a>}
+<a href=#449 id=449 data-nosnippet>449</a>
+<a href=#450 id=450 data-nosnippet>450</a><span class="kw">fn </span>uniform_bytes_digest(bytes: <span class="kw-2">&amp;</span>[u8]) -&gt; (u64, u64, usize) {
+<a href=#451 id=451 data-nosnippet>451</a>    <span class="kw">let </span><span class="kw-2">mut </span>h1 = <span class="number">0x517c_c1b7_2722_0a95_u64</span>;
+<a href=#452 id=452 data-nosnippet>452</a>    <span class="kw">let </span><span class="kw-2">mut </span>h2 = <span class="number">0xcbf2_9ce4_8422_2325_u64</span>;
+<a href=#453 id=453 data-nosnippet>453</a>    <span class="kw">let </span>(chunks, rem) = bytes.as_chunks::&lt;<span class="number">8</span>&gt;();
+<a href=#454 id=454 data-nosnippet>454</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>chunk <span class="kw">in </span>chunks {
+<a href=#455 id=455 data-nosnippet>455</a>        <span class="kw">let </span>word = u64::from_le_bytes(chunk);
+<a href=#456 id=456 data-nosnippet>456</a>        h1 = h1
+<a href=#457 id=457 data-nosnippet>457</a>            .rotate_left(<span class="number">5</span>)
+<a href=#458 id=458 data-nosnippet>458</a>            .wrapping_add(word)
+<a href=#459 id=459 data-nosnippet>459</a>            .wrapping_mul(<span class="number">0x517c_c1b7_2722_0a95</span>);
+<a href=#460 id=460 data-nosnippet>460</a>        h2 = (h2 ^ word).wrapping_mul(<span class="number">0x0100_0000_01b3</span>).rotate_right(<span class="number">7</span>);
+<a href=#461 id=461 data-nosnippet>461</a>    }
+<a href=#462 id=462 data-nosnippet>462</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>byte <span class="kw">in </span>rem {
+<a href=#463 id=463 data-nosnippet>463</a>        h1 = h1
+<a href=#464 id=464 data-nosnippet>464</a>            .rotate_left(<span class="number">5</span>)
+<a href=#465 id=465 data-nosnippet>465</a>            .wrapping_add(u64::from(byte))
+<a href=#466 id=466 data-nosnippet>466</a>            .wrapping_mul(<span class="number">0x517c_c1b7_2722_0a95</span>);
+<a href=#467 id=467 data-nosnippet>467</a>        h2 = (h2 ^ u64::from(byte)).wrapping_mul(<span class="number">0x0100_0000_01b3</span>);
+<a href=#468 id=468 data-nosnippet>468</a>    }
+<a href=#469 id=469 data-nosnippet>469</a>    (h1, h2, bytes.len())
+<a href=#470 id=470 data-nosnippet>470</a>}
 </code></pre></div></section></main></body></html>

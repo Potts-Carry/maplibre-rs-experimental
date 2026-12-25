@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["is_finished"],"struct":["DeepestVectorZoom","VectorTilesDone"]};
+window.SIDEBAR_ITEMS = {"fn":["has_come","is_all_there_is","is_finished","is_finished_below","nearest_above"],"struct":["DeepestVectorZoom","VectorTilesDone"]};

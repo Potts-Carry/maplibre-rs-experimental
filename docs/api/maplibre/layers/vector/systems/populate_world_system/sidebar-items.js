@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["apply_layer_indexed","apply_layer_missing","apply_layer_tessellated","apply_request_outcome","apply_vector_worker_batch","finish_tile"],"mod":["shared_keys"],"struct":["PopulateWorldSystem"]};
+window.SIDEBAR_ITEMS = {"fn":["apply_layer_indexed","apply_layer_missing","apply_layer_tessellated","apply_request_outcome","apply_vector_worker_batch","drop_undelivered_besides","finish_tile"],"mod":["shared_keys"],"struct":["PopulateWorldSystem"]};

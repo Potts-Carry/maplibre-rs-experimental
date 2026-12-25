@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["TransportClassification"],"fn":["is_transient_io_error"]};
+window.SIDEBAR_ITEMS = {"enum":["TransportClassification"],"fn":["is_transient_io_error","retry_after"]};

@@ -408,8 +408,8 @@
 <a href=#408 id=408 data-nosnippet>408</a>                    Gate::enter(<span class="kw-2">&amp;</span>registry.gate, limits.max_running, limits.max_waiting).<span class="kw">await
 <a href=#409 id=409 data-nosnippet>409</a>                else </span>{
 <a href=#410 id=410 data-nosnippet>410</a>                    Counters::add(<span class="kw-2">&amp;</span>registry.counters.refused);
-<a href=#411 id=411 data-nosnippet>411</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(AssetFailure::Retryable(
-<a href=#412 id=412 data-nosnippet>412</a>                        <span class="string">"the image generation queue is full"</span>.to_owned(),
+<a href=#411 id=411 data-nosnippet>411</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(AssetFailure::retryable(
+<a href=#412 id=412 data-nosnippet>412</a>                        <span class="string">"the image generation queue is full"</span>,
 <a href=#413 id=413 data-nosnippet>413</a>                    ));
 <a href=#414 id=414 data-nosnippet>414</a>                };
 <a href=#415 id=415 data-nosnippet>415</a>                Counters::add(<span class="kw-2">&amp;</span>registry.counters.calls);
@@ -424,7 +424,7 @@
 <a href=#424 id=424 data-nosnippet>424</a>            })
 <a href=#425 id=425 data-nosnippet>425</a>            .<span class="kw">await</span>;
 <a href=#426 id=426 data-nosnippet>426</a>        answer.map_err(|failure| <span class="kw">match </span>failure {
-<a href=#427 id=427 data-nosnippet>427</a>            AssetFailure::Retryable(reason) | AssetFailure::Terminal(reason) =&gt; reason,
+<a href=#427 id=427 data-nosnippet>427</a>            AssetFailure::Retryable { reason, .. } | AssetFailure::Terminal(reason) =&gt; reason,
 <a href=#428 id=428 data-nosnippet>428</a>            AssetFailure::NotFound =&gt; <span class="string">"not found"</span>.to_owned(),
 <a href=#429 id=429 data-nosnippet>429</a>        })
 <a href=#430 id=430 data-nosnippet>430</a>    }
@@ -466,7 +466,7 @@
 <a href=#466 id=466 data-nosnippet>466</a>            <span class="prelude-val">Err</span>(ImageProviderError::Unavailable(reason)) =&gt; {
 <a href=#467 id=467 data-nosnippet>467</a>                Counters::add(<span class="kw-2">&amp;</span>counters.unavailable);
 <a href=#468 id=468 data-nosnippet>468</a>                <span class="macro">tracing::warn!</span>(%name, %reason, <span class="string">"provided image temporarily unavailable"</span>);
-<a href=#469 id=469 data-nosnippet>469</a>                <span class="prelude-val">Err</span>(AssetFailure::Retryable(reason))
+<a href=#469 id=469 data-nosnippet>469</a>                <span class="prelude-val">Err</span>(AssetFailure::retryable(reason))
 <a href=#470 id=470 data-nosnippet>470</a>            }
 <a href=#471 id=471 data-nosnippet>471</a>        }
 <a href=#472 id=472 data-nosnippet>472</a>    }

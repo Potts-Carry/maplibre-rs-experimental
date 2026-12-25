@@ -7,7 +7,7 @@
 <a href=#7 id=7 data-nosnippet>7</a>    environment::Environment,
 <a href=#8 id=8 data-nosnippet>8</a>    io::{
 <a href=#9 id=9 data-nosnippet>9</a>        apc::{apply_worker_messages, AsyncProcedureCall},
-<a href=#10 id=10 data-nosnippet>10</a>        tile_retry::{<span class="self">self</span>, RequestKind, TileRequestOutcome},
+<a href=#10 id=10 data-nosnippet>10</a>        tile_retry::{<span class="self">self</span>, RequestKind, TileRequestReport},
 <a href=#11 id=11 data-nosnippet>11</a>    },
 <a href=#12 id=12 data-nosnippet>12</a>    kernel::Kernel,
 <a href=#13 id=13 data-nosnippet>13</a>    schedule::system::{System, SystemResult},
@@ -63,7 +63,7 @@
 <a href=#63 id=63 data-nosnippet>63</a>        });
 <a href=#64 id=64 data-nosnippet>64</a>        apply_worker_messages(messages, |message| {
 <a href=#65 id=65 data-nosnippet>65</a>            <span class="kw">if </span>message.has_tag(RequestKind::Dem.message_tag()) {
-<a href=#66 id=66 data-nosnippet>66</a>                tile_retry::completed(world, <span class="kw-2">*</span>message.into_transferable::&lt;TileRequestOutcome&gt;()<span class="question-mark">?</span>);
+<a href=#66 id=66 data-nosnippet>66</a>                tile_retry::completed(world, <span class="kw-2">*</span>message.into_transferable::&lt;TileRequestReport&gt;()<span class="question-mark">?</span>);
 <a href=#67 id=67 data-nosnippet>67</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(());
 <a href=#68 id=68 data-nosnippet>68</a>            }
 <a href=#69 id=69 data-nosnippet>69</a>            <span class="kw">let </span>attempt = message.attempt();

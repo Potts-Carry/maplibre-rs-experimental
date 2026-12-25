@@ -259,12 +259,12 @@
 <a href=#259 id=259 data-nosnippet>259</a>    world: <span class="kw-2">&amp;mut </span>World,
 <a href=#260 id=260 data-nosnippet>260</a>    coords: WorldTileCoords,
 <a href=#261 id=261 data-nosnippet>261</a>    pixel_ratio: f32,
-<a href=#262 id=262 data-nosnippet>262</a>    only_sources: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[String]&gt;,
+<a href=#262 id=262 data-nosnippet>262</a>    (only_sources, whole): (<span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[String]&gt;, bool),
 <a href=#263 id=263 data-nosnippet>263</a>) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
-<a href=#264 id=264 data-nosnippet>264</a>    <span class="kw">if </span>only_sources.is_none() {
+<a href=#264 id=264 data-nosnippet>264</a>    <span class="kw">if </span>whole {
 <a href=#265 id=265 data-nosnippet>265</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(density) = world.tiles.query_mut::&lt;<span class="kw-2">&amp;mut </span>TileSpriteDensity&gt;(coords) {
 <a href=#266 id=266 data-nosnippet>266</a>            density.retina = pixel_ratio &gt; <span class="number">1.0</span>;
-<a href=#267 id=267 data-nosnippet>267</a>            density.has_icons = <span class="bool-val">false</span>;
+<a href=#267 id=267 data-nosnippet>267</a>            density.has_icons &amp;= only_sources.is_some();
 <a href=#268 id=268 data-nosnippet>268</a>        } <span class="kw">else if let </span><span class="prelude-val">Some</span>(<span class="kw-2">mut </span>tile) = world.tiles.spawn_mut(coords) {
 <a href=#269 id=269 data-nosnippet>269</a>            tile.insert(TileSpriteDensity {
 <a href=#270 id=270 data-nosnippet>270</a>                retina: pixel_ratio &gt; <span class="number">1.0</span>,

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["matching_groups","push_layer"]};
+window.SIDEBAR_ITEMS = {"fn":["matching_groups","push_layer","source_names"]};

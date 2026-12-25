@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["begin_vector_tile_request","depends_on_overscaling","request_tile","should_defer_overscaled_relayout","vector_layer_ids"]};
+window.SIDEBAR_ITEMS = {"fn":["begin_vector_tile_request","can_ask_for_some","depends_on_overscaling","request_tile","should_defer_overscaled_relayout","vector_layer_ids"]};

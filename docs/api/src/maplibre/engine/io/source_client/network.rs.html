@@ -187,10 +187,11 @@
 <a href=#187 id=187 data-nosnippet>187</a>            } <span class="kw">else </span>{
 <a href=#188 id=188 data-nosnippet>188</a>                <span class="kw">super</span>::tile_cache::CachedTileFailure::Transport {
 <a href=#189 id=189 data-nosnippet>189</a>                    retryable: error.is_retryable(),
-<a href=#190 id=190 data-nosnippet>190</a>                    message: error.describe(),
-<a href=#191 id=191 data-nosnippet>191</a>                }
-<a href=#192 id=192 data-nosnippet>192</a>            }
-<a href=#193 id=193 data-nosnippet>193</a>        })
-<a href=#194 id=194 data-nosnippet>194</a>    }
-<a href=#195 id=195 data-nosnippet>195</a>}
+<a href=#190 id=190 data-nosnippet>190</a>                    retry_after: error.retry_after(),
+<a href=#191 id=191 data-nosnippet>191</a>                    message: error.describe(),
+<a href=#192 id=192 data-nosnippet>192</a>                }
+<a href=#193 id=193 data-nosnippet>193</a>            }
+<a href=#194 id=194 data-nosnippet>194</a>        })
+<a href=#195 id=195 data-nosnippet>195</a>    }
+<a href=#196 id=196 data-nosnippet>196</a>}
 </code></pre></div></section></main></body></html>

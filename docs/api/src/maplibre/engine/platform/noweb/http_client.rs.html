@@ -406,88 +406,92 @@
 <a href=#406 id=406 data-nosnippet>406</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(SourceFetchError::not_found(url));
 <a href=#407 id=407 data-nosnippet>407</a>        }
 <a href=#408 id=408 data-nosnippet>408</a>        <span class="kw">let </span>status = response.status().as_u16();
-<a href=#409 id=409 data-nosnippet>409</a>        <span class="kw">match </span>response.error_for_status() {
-<a href=#410 id=410 data-nosnippet>410</a>            <span class="prelude-val">Ok</span>(response) =&gt; {
-<a href=#411 id=411 data-nosnippet>411</a>                <span class="kw">if </span>response.status() == StatusCode::NOT_MODIFIED {
-<a href=#412 id=412 data-nosnippet>412</a>                    <span class="macro">log::info!</span>(<span class="string">"Using data from cache"</span>);
-<a href=#413 id=413 data-nosnippet>413</a>                }
-<a href=#414 id=414 data-nosnippet>414</a>
-<a href=#415 id=415 data-nosnippet>415</a>                <span class="kw">let </span>etag = response
-<a href=#416 id=416 data-nosnippet>416</a>                    .headers()
-<a href=#417 id=417 data-nosnippet>417</a>                    .get(reqwest::header::ETAG)
-<a href=#418 id=418 data-nosnippet>418</a>                    .and_then(|value| value.to_str().ok())
-<a href=#419 id=419 data-nosnippet>419</a>                    .map(str::to_owned);
-<a href=#420 id=420 data-nosnippet>420</a>                <span class="kw">let </span>cache_control = response
-<a href=#421 id=421 data-nosnippet>421</a>                    .headers()
-<a href=#422 id=422 data-nosnippet>422</a>                    .get(reqwest::header::CACHE_CONTROL)
-<a href=#423 id=423 data-nosnippet>423</a>                    .and_then(|value| value.to_str().ok());
-<a href=#424 id=424 data-nosnippet>424</a>                <span class="kw">let </span>no_store = cache_control_forbids_store(cache_control);
-<a href=#425 id=425 data-nosnippet>425</a>                <span class="kw">let </span>partial = response.status() == StatusCode::PARTIAL_CONTENT;
-<a href=#426 id=426 data-nosnippet>426</a>                <span class="kw">let </span>body = response.bytes().<span class="kw">await</span><span class="question-mark">?</span>;
-<a href=#427 id=427 data-nosnippet>427</a>                <span class="kw">let </span>out = <span class="kw">match </span>range {
-<a href=#428 id=428 data-nosnippet>428</a>                    <span class="prelude-val">Some</span>(range) <span class="kw">if </span>!partial =&gt; range.slice(url, <span class="kw-2">&amp;</span>body).map(&lt;[u8]&gt;::to_vec)<span class="question-mark">?</span>,
-<a href=#429 id=429 data-nosnippet>429</a>                    <span class="prelude-val">Some</span>(<span class="kw">_</span>) | <span class="prelude-val">None </span>=&gt; Vec::from(body.as_ref()),
-<a href=#430 id=430 data-nosnippet>430</a>                };
-<a href=#431 id=431 data-nosnippet>431</a>                <span class="kw">if </span>!policy.is_volatile() &amp;&amp; !no_store {
-<a href=#432 id=432 data-nosnippet>432</a>                    <span class="kw">if let </span><span class="prelude-val">Some</span>(frontend) = <span class="kw-2">&amp;</span><span class="self">self</span>.frontend {
-<a href=#433 id=433 data-nosnippet>433</a>                        frontend.insert(cache_key, <span class="kw-2">&amp;</span>out);
-<a href=#434 id=434 data-nosnippet>434</a>                    }
-<a href=#435 id=435 data-nosnippet>435</a>                }
-<a href=#436 id=436 data-nosnippet>436</a>                <span class="prelude-val">Ok</span>(HttpResponse {
-<a href=#437 id=437 data-nosnippet>437</a>                    body: out,
-<a href=#438 id=438 data-nosnippet>438</a>                    etag,
-<a href=#439 id=439 data-nosnippet>439</a>                    no_store,
-<a href=#440 id=440 data-nosnippet>440</a>                })
-<a href=#441 id=441 data-nosnippet>441</a>            }
-<a href=#442 id=442 data-nosnippet>442</a>            <span class="prelude-val">Err</span>(error) =&gt; <span class="prelude-val">Err</span>(SourceFetchError::http_response(url, status, error)),
-<a href=#443 id=443 data-nosnippet>443</a>        }
-<a href=#444 id=444 data-nosnippet>444</a>    }
-<a href=#445 id=445 data-nosnippet>445</a>}
-<a href=#446 id=446 data-nosnippet>446</a>
-<a href=#447 id=447 data-nosnippet>447</a><span class="attr">#[cfg_attr(not(feature = <span class="string">"thread-safe-futures"</span>), async_trait(<span class="question-mark">?</span>Send))]
-<a href=#448 id=448 data-nosnippet>448</a>#[cfg_attr(feature = <span class="string">"thread-safe-futures"</span>, async_trait)]
-<a href=#449 id=449 data-nosnippet>449</a></span><span class="kw">impl </span>HttpClient <span class="kw">for </span>ReqwestHttpClient {
-<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">async fn </span>fetch(<span class="kw-2">&amp;</span><span class="self">self</span>, url: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, SourceFetchError&gt; {
-<a href=#451 id=451 data-nosnippet>451</a>        <span class="kw">let </span>req = HttpRequest::new(url, ResourceKind::infer_from_url(url));
-<a href=#452 id=452 data-nosnippet>452</a>        <span class="self">self</span>.execute(<span class="kw-2">&amp;</span>req, NetworkStatus::Online)
-<a href=#453 id=453 data-nosnippet>453</a>            .<span class="kw">await
-<a href=#454 id=454 data-nosnippet>454</a>            </span>.map(|resp| resp.body)
-<a href=#455 id=455 data-nosnippet>455</a>    }
-<a href=#456 id=456 data-nosnippet>456</a>
-<a href=#457 id=457 data-nosnippet>457</a>    <span class="kw">async fn </span>fetch_range(<span class="kw-2">&amp;</span><span class="self">self</span>, url: <span class="kw-2">&amp;</span>str, range: ByteRange) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, SourceFetchError&gt; {
-<a href=#458 id=458 data-nosnippet>458</a>        <span class="kw">let </span>req = HttpRequest::new(url, ResourceKind::infer_from_url(url)).with_range(range);
-<a href=#459 id=459 data-nosnippet>459</a>        <span class="self">self</span>.execute(<span class="kw-2">&amp;</span>req, NetworkStatus::Online)
-<a href=#460 id=460 data-nosnippet>460</a>            .<span class="kw">await
-<a href=#461 id=461 data-nosnippet>461</a>            </span>.map(|resp| resp.body)
-<a href=#462 id=462 data-nosnippet>462</a>    }
-<a href=#463 id=463 data-nosnippet>463</a>
-<a href=#464 id=464 data-nosnippet>464</a>    <span class="kw">async fn </span>fetch_request(<span class="kw-2">&amp;</span><span class="self">self</span>, req: <span class="kw-2">&amp;</span>HttpRequest) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, SourceFetchError&gt; {
-<a href=#465 id=465 data-nosnippet>465</a>        <span class="self">self</span>.execute(req, NetworkStatus::Online)
-<a href=#466 id=466 data-nosnippet>466</a>            .<span class="kw">await
-<a href=#467 id=467 data-nosnippet>467</a>            </span>.map(|resp| resp.body)
-<a href=#468 id=468 data-nosnippet>468</a>    }
-<a href=#469 id=469 data-nosnippet>469</a>
-<a href=#470 id=470 data-nosnippet>470</a>    <span class="kw">async fn </span>fetch_request_with_status(
-<a href=#471 id=471 data-nosnippet>471</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#472 id=472 data-nosnippet>472</a>        req: <span class="kw-2">&amp;</span>HttpRequest,
-<a href=#473 id=473 data-nosnippet>473</a>        status: NetworkStatus,
-<a href=#474 id=474 data-nosnippet>474</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, SourceFetchError&gt; {
-<a href=#475 id=475 data-nosnippet>475</a>        <span class="self">self</span>.execute(req, status).<span class="kw">await</span>.map(|resp| resp.body)
-<a href=#476 id=476 data-nosnippet>476</a>    }
-<a href=#477 id=477 data-nosnippet>477</a>
-<a href=#478 id=478 data-nosnippet>478</a>    <span class="kw">async fn </span>fetch_response_with_status(
-<a href=#479 id=479 data-nosnippet>479</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#480 id=480 data-nosnippet>480</a>        req: <span class="kw-2">&amp;</span>HttpRequest,
-<a href=#481 id=481 data-nosnippet>481</a>        status: NetworkStatus,
-<a href=#482 id=482 data-nosnippet>482</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;HttpResponse, SourceFetchError&gt; {
-<a href=#483 id=483 data-nosnippet>483</a>        <span class="self">self</span>.execute(req, status).<span class="kw">await
-<a href=#484 id=484 data-nosnippet>484</a>    </span>}
-<a href=#485 id=485 data-nosnippet>485</a>
-<a href=#486 id=486 data-nosnippet>486</a>    <span class="kw">async fn </span>forget_response(<span class="kw-2">&amp;</span><span class="self">self</span>, req: <span class="kw-2">&amp;</span>HttpRequest) {
-<a href=#487 id=487 data-nosnippet>487</a>        <span class="self">self</span>.drop_stored(req).<span class="kw">await</span>;
-<a href=#488 id=488 data-nosnippet>488</a>    }
-<a href=#489 id=489 data-nosnippet>489</a>}
-<a href=#490 id=490 data-nosnippet>490</a>
-<a href=#491 id=491 data-nosnippet>491</a><span class="attr">#[cfg(test)]
-<a href=#492 id=492 data-nosnippet>492</a></span><span class="kw">mod </span>tests;
+<a href=#409 id=409 data-nosnippet>409</a>        <span class="kw">let </span>retry_after = classify::retry_after(response.headers());
+<a href=#410 id=410 data-nosnippet>410</a>        <span class="kw">match </span>response.error_for_status() {
+<a href=#411 id=411 data-nosnippet>411</a>            <span class="prelude-val">Ok</span>(response) =&gt; {
+<a href=#412 id=412 data-nosnippet>412</a>                <span class="kw">if </span>response.status() == StatusCode::NOT_MODIFIED {
+<a href=#413 id=413 data-nosnippet>413</a>                    <span class="macro">log::info!</span>(<span class="string">"Using data from cache"</span>);
+<a href=#414 id=414 data-nosnippet>414</a>                }
+<a href=#415 id=415 data-nosnippet>415</a>
+<a href=#416 id=416 data-nosnippet>416</a>                <span class="kw">let </span>etag = response
+<a href=#417 id=417 data-nosnippet>417</a>                    .headers()
+<a href=#418 id=418 data-nosnippet>418</a>                    .get(reqwest::header::ETAG)
+<a href=#419 id=419 data-nosnippet>419</a>                    .and_then(|value| value.to_str().ok())
+<a href=#420 id=420 data-nosnippet>420</a>                    .map(str::to_owned);
+<a href=#421 id=421 data-nosnippet>421</a>                <span class="kw">let </span>cache_control = response
+<a href=#422 id=422 data-nosnippet>422</a>                    .headers()
+<a href=#423 id=423 data-nosnippet>423</a>                    .get(reqwest::header::CACHE_CONTROL)
+<a href=#424 id=424 data-nosnippet>424</a>                    .and_then(|value| value.to_str().ok());
+<a href=#425 id=425 data-nosnippet>425</a>                <span class="kw">let </span>no_store = cache_control_forbids_store(cache_control);
+<a href=#426 id=426 data-nosnippet>426</a>                <span class="kw">let </span>partial = response.status() == StatusCode::PARTIAL_CONTENT;
+<a href=#427 id=427 data-nosnippet>427</a>                <span class="kw">let </span>body = response.bytes().<span class="kw">await</span><span class="question-mark">?</span>;
+<a href=#428 id=428 data-nosnippet>428</a>                <span class="kw">let </span>out = <span class="kw">match </span>range {
+<a href=#429 id=429 data-nosnippet>429</a>                    <span class="prelude-val">Some</span>(range) <span class="kw">if </span>!partial =&gt; range.slice(url, <span class="kw-2">&amp;</span>body).map(&lt;[u8]&gt;::to_vec)<span class="question-mark">?</span>,
+<a href=#430 id=430 data-nosnippet>430</a>                    <span class="prelude-val">Some</span>(<span class="kw">_</span>) | <span class="prelude-val">None </span>=&gt; Vec::from(body.as_ref()),
+<a href=#431 id=431 data-nosnippet>431</a>                };
+<a href=#432 id=432 data-nosnippet>432</a>                <span class="kw">if </span>!policy.is_volatile() &amp;&amp; !no_store {
+<a href=#433 id=433 data-nosnippet>433</a>                    <span class="kw">if let </span><span class="prelude-val">Some</span>(frontend) = <span class="kw-2">&amp;</span><span class="self">self</span>.frontend {
+<a href=#434 id=434 data-nosnippet>434</a>                        frontend.insert(cache_key, <span class="kw-2">&amp;</span>out);
+<a href=#435 id=435 data-nosnippet>435</a>                    }
+<a href=#436 id=436 data-nosnippet>436</a>                }
+<a href=#437 id=437 data-nosnippet>437</a>                <span class="prelude-val">Ok</span>(HttpResponse {
+<a href=#438 id=438 data-nosnippet>438</a>                    body: out,
+<a href=#439 id=439 data-nosnippet>439</a>                    etag,
+<a href=#440 id=440 data-nosnippet>440</a>                    no_store,
+<a href=#441 id=441 data-nosnippet>441</a>                })
+<a href=#442 id=442 data-nosnippet>442</a>            }
+<a href=#443 id=443 data-nosnippet>443</a>            <span class="prelude-val">Err</span>(error) =&gt; {
+<a href=#444 id=444 data-nosnippet>444</a>                <span class="prelude-val">Err</span>(SourceFetchError::http_response(url, status, error)
+<a href=#445 id=445 data-nosnippet>445</a>                    .with_retry_after(retry_after))
+<a href=#446 id=446 data-nosnippet>446</a>            }
+<a href=#447 id=447 data-nosnippet>447</a>        }
+<a href=#448 id=448 data-nosnippet>448</a>    }
+<a href=#449 id=449 data-nosnippet>449</a>}
+<a href=#450 id=450 data-nosnippet>450</a>
+<a href=#451 id=451 data-nosnippet>451</a><span class="attr">#[cfg_attr(not(feature = <span class="string">"thread-safe-futures"</span>), async_trait(<span class="question-mark">?</span>Send))]
+<a href=#452 id=452 data-nosnippet>452</a>#[cfg_attr(feature = <span class="string">"thread-safe-futures"</span>, async_trait)]
+<a href=#453 id=453 data-nosnippet>453</a></span><span class="kw">impl </span>HttpClient <span class="kw">for </span>ReqwestHttpClient {
+<a href=#454 id=454 data-nosnippet>454</a>    <span class="kw">async fn </span>fetch(<span class="kw-2">&amp;</span><span class="self">self</span>, url: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, SourceFetchError&gt; {
+<a href=#455 id=455 data-nosnippet>455</a>        <span class="kw">let </span>req = HttpRequest::new(url, ResourceKind::infer_from_url(url));
+<a href=#456 id=456 data-nosnippet>456</a>        <span class="self">self</span>.execute(<span class="kw-2">&amp;</span>req, NetworkStatus::Online)
+<a href=#457 id=457 data-nosnippet>457</a>            .<span class="kw">await
+<a href=#458 id=458 data-nosnippet>458</a>            </span>.map(|resp| resp.body)
+<a href=#459 id=459 data-nosnippet>459</a>    }
+<a href=#460 id=460 data-nosnippet>460</a>
+<a href=#461 id=461 data-nosnippet>461</a>    <span class="kw">async fn </span>fetch_range(<span class="kw-2">&amp;</span><span class="self">self</span>, url: <span class="kw-2">&amp;</span>str, range: ByteRange) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, SourceFetchError&gt; {
+<a href=#462 id=462 data-nosnippet>462</a>        <span class="kw">let </span>req = HttpRequest::new(url, ResourceKind::infer_from_url(url)).with_range(range);
+<a href=#463 id=463 data-nosnippet>463</a>        <span class="self">self</span>.execute(<span class="kw-2">&amp;</span>req, NetworkStatus::Online)
+<a href=#464 id=464 data-nosnippet>464</a>            .<span class="kw">await
+<a href=#465 id=465 data-nosnippet>465</a>            </span>.map(|resp| resp.body)
+<a href=#466 id=466 data-nosnippet>466</a>    }
+<a href=#467 id=467 data-nosnippet>467</a>
+<a href=#468 id=468 data-nosnippet>468</a>    <span class="kw">async fn </span>fetch_request(<span class="kw-2">&amp;</span><span class="self">self</span>, req: <span class="kw-2">&amp;</span>HttpRequest) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, SourceFetchError&gt; {
+<a href=#469 id=469 data-nosnippet>469</a>        <span class="self">self</span>.execute(req, NetworkStatus::Online)
+<a href=#470 id=470 data-nosnippet>470</a>            .<span class="kw">await
+<a href=#471 id=471 data-nosnippet>471</a>            </span>.map(|resp| resp.body)
+<a href=#472 id=472 data-nosnippet>472</a>    }
+<a href=#473 id=473 data-nosnippet>473</a>
+<a href=#474 id=474 data-nosnippet>474</a>    <span class="kw">async fn </span>fetch_request_with_status(
+<a href=#475 id=475 data-nosnippet>475</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#476 id=476 data-nosnippet>476</a>        req: <span class="kw-2">&amp;</span>HttpRequest,
+<a href=#477 id=477 data-nosnippet>477</a>        status: NetworkStatus,
+<a href=#478 id=478 data-nosnippet>478</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, SourceFetchError&gt; {
+<a href=#479 id=479 data-nosnippet>479</a>        <span class="self">self</span>.execute(req, status).<span class="kw">await</span>.map(|resp| resp.body)
+<a href=#480 id=480 data-nosnippet>480</a>    }
+<a href=#481 id=481 data-nosnippet>481</a>
+<a href=#482 id=482 data-nosnippet>482</a>    <span class="kw">async fn </span>fetch_response_with_status(
+<a href=#483 id=483 data-nosnippet>483</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#484 id=484 data-nosnippet>484</a>        req: <span class="kw-2">&amp;</span>HttpRequest,
+<a href=#485 id=485 data-nosnippet>485</a>        status: NetworkStatus,
+<a href=#486 id=486 data-nosnippet>486</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;HttpResponse, SourceFetchError&gt; {
+<a href=#487 id=487 data-nosnippet>487</a>        <span class="self">self</span>.execute(req, status).<span class="kw">await
+<a href=#488 id=488 data-nosnippet>488</a>    </span>}
+<a href=#489 id=489 data-nosnippet>489</a>
+<a href=#490 id=490 data-nosnippet>490</a>    <span class="kw">async fn </span>forget_response(<span class="kw-2">&amp;</span><span class="self">self</span>, req: <span class="kw-2">&amp;</span>HttpRequest) {
+<a href=#491 id=491 data-nosnippet>491</a>        <span class="self">self</span>.drop_stored(req).<span class="kw">await</span>;
+<a href=#492 id=492 data-nosnippet>492</a>    }
+<a href=#493 id=493 data-nosnippet>493</a>}
+<a href=#494 id=494 data-nosnippet>494</a>
+<a href=#495 id=495 data-nosnippet>495</a><span class="attr">#[cfg(test)]
+<a href=#496 id=496 data-nosnippet>496</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

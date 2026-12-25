@@ -160,150 +160,147 @@
 <a href=#160 id=160 data-nosnippet>160</a>        .load(key, || <span class="kw">async </span>{
 <a href=#161 id=161 data-nosnippet>161</a>            <span class="kw">let </span>bytes = client.fetch(<span class="kw-2">&amp;</span>source_tile, source).<span class="kw">await</span>.map_err(|error| {
 <a href=#162 id=162 data-nosnippet>162</a>                <span class="macro">tracing::warn!</span>(%url, error = %error.describe(), <span class="string">"vector tile unavailable"</span>);
-<a href=#163 id=163 data-nosnippet>163</a>                <span class="kw">if </span>error.is_not_found() {
-<a href=#164 id=164 data-nosnippet>164</a>                    AssetFailure::NotFound
-<a href=#165 id=165 data-nosnippet>165</a>                } <span class="kw">else if </span>error.is_retryable() {
-<a href=#166 id=166 data-nosnippet>166</a>                    AssetFailure::Retryable(error.describe())
-<a href=#167 id=167 data-nosnippet>167</a>                } <span class="kw">else </span>{
-<a href=#168 id=168 data-nosnippet>168</a>                    AssetFailure::Terminal(error.describe())
-<a href=#169 id=169 data-nosnippet>169</a>                }
-<a href=#170 id=170 data-nosnippet>170</a>            })<span class="question-mark">?</span>;
-<a href=#171 id=171 data-nosnippet>171</a>            <span class="kw">let </span>(packed, compressed) = LazyMvtIndex::pack_vec(bytes);
-<a href=#172 id=172 data-nosnippet>172</a>            <span class="kw">let </span>stored_bytes = packed.len();
-<a href=#173 id=173 data-nosnippet>173</a>            <span class="prelude-val">Ok</span>((CachedOverscaledTile { packed, compressed }, stored_bytes))
-<a href=#174 id=174 data-nosnippet>174</a>        })
-<a href=#175 id=175 data-nosnippet>175</a>        .<span class="kw">await
-<a href=#176 id=176 data-nosnippet>176</a>        </span>.map_err(|failure| fetch_failure(failure, <span class="kw-2">&amp;</span>url))<span class="question-mark">?</span>;
-<a href=#177 id=177 data-nosnippet>177</a>    <span class="prelude-val">Ok</span>(RawGroupTile {
-<a href=#178 id=178 data-nosnippet>178</a>        source_tile,
-<a href=#179 id=179 data-nosnippet>179</a>        payload: RawPayload::Cached { cached, url },
-<a href=#180 id=180 data-nosnippet>180</a>    })
-<a href=#181 id=181 data-nosnippet>181</a>}
-<a href=#182 id=182 data-nosnippet>182</a>
-<a href=#183 id=183 data-nosnippet>183</a><span class="kw">fn </span>build_layer_key_map&lt;<span class="lifetime">'a</span>&gt;(
-<a href=#184 id=184 data-nosnippet>184</a>    layers: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[<span class="kw">crate</span>::style::layer::StyleLayer],
-<a href=#185 id=185 data-nosnippet>185</a>    promote_id: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="kw">crate</span>::style::source::PromoteId&gt;,
-<a href=#186 id=186 data-nosnippet>186</a>) -&gt; rustc_hash::FxHashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>str, <span class="prelude-ty">Option</span>&lt;rustc_hash::FxHashSet&lt;String&gt;&gt;&gt; {
-<a href=#187 id=187 data-nosnippet>187</a>    <span class="kw">let </span><span class="kw-2">mut </span>grouped: rustc_hash::FxHashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>str, Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw">crate</span>::style::layer::StyleLayer&gt;&gt; =
-<a href=#188 id=188 data-nosnippet>188</a>        rustc_hash::FxHashMap::default();
-<a href=#189 id=189 data-nosnippet>189</a>    <span class="kw">for </span>layer <span class="kw">in </span>layers {
-<a href=#190 id=190 data-nosnippet>190</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(source_layer) = layer.source_layer.as_deref() {
-<a href=#191 id=191 data-nosnippet>191</a>            grouped.entry(source_layer).or_default().push(layer);
-<a href=#192 id=192 data-nosnippet>192</a>        }
-<a href=#193 id=193 data-nosnippet>193</a>    }
-<a href=#194 id=194 data-nosnippet>194</a>    grouped
-<a href=#195 id=195 data-nosnippet>195</a>        .into_iter()
-<a href=#196 id=196 data-nosnippet>196</a>        .map(|(source_layer, group)| {
-<a href=#197 id=197 data-nosnippet>197</a>            <span class="kw">let </span>promote_key = promote_id.and_then(|p| p.property_for(<span class="prelude-val">Some</span>(source_layer)));
-<a href=#198 id=198 data-nosnippet>198</a>            <span class="kw">let </span>keys = <span class="kw">crate</span>::style::layer::collect_layer_referenced_keys(<span class="kw-2">&amp;</span>group, promote_key);
-<a href=#199 id=199 data-nosnippet>199</a>            (source_layer, keys)
-<a href=#200 id=200 data-nosnippet>200</a>        })
-<a href=#201 id=201 data-nosnippet>201</a>        .collect()
-<a href=#202 id=202 data-nosnippet>202</a>}
-<a href=#203 id=203 data-nosnippet>203</a>
-<a href=#204 id=204 data-nosnippet>204</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>decode_group_tile&lt;H: HttpClient&gt;(
-<a href=#205 id=205 data-nosnippet>205</a>    client: <span class="kw-2">&amp;</span>SourceClient&lt;H&gt;,
-<a href=#206 id=206 data-nosnippet>206</a>    raw: RawGroupTile,
-<a href=#207 id=207 data-nosnippet>207</a>    coords: WorldTileCoords,
-<a href=#208 id=208 data-nosnippet>208</a>    layers: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::style::layer::StyleLayer],
-<a href=#209 id=209 data-nosnippet>209</a>    promote_id: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="kw">crate</span>::style::source::PromoteId&gt;,
-<a href=#210 id=210 data-nosnippet>210</a>) -&gt; <span class="prelude-ty">Result</span>&lt;GroupTile, SourceFetchError&gt; {
-<a href=#211 id=211 data-nosnippet>211</a>    <span class="kw">let </span>RawGroupTile {
-<a href=#212 id=212 data-nosnippet>212</a>        source_tile,
-<a href=#213 id=213 data-nosnippet>213</a>        payload,
-<a href=#214 id=214 data-nosnippet>214</a>    } = raw;
-<a href=#215 id=215 data-nosnippet>215</a>    <span class="kw">let </span>rescale = (source_tile != coords).then_some((source_tile, coords));
-<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">let </span>key_map = build_layer_key_map(layers, promote_id);
-<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">match </span>payload {
-<a href=#218 id=218 data-nosnippet>218</a>        RawPayload::Owned { bytes, label } =&gt; {
-<a href=#219 id=219 data-nosnippet>219</a>            <span class="kw">let </span>decoded = decode_payload_bytes(<span class="kw-2">&amp;</span>bytes, rescale, layers, <span class="kw-2">&amp;</span>key_map, <span class="kw-2">&amp;</span>label)<span class="question-mark">?</span>;
-<a href=#220 id=220 data-nosnippet>220</a>            <span class="kw">let </span>is_mlt = decoded_is_mlt(<span class="kw-2">&amp;</span>decoded);
-<a href=#221 id=221 data-nosnippet>221</a>            <span class="kw">let </span>(mvt_bytes, mvt_compressed) = LazyMvtIndex::pack_vec(bytes);
-<a href=#222 id=222 data-nosnippet>222</a>            <span class="prelude-val">Ok</span>(GroupTile {
-<a href=#223 id=223 data-nosnippet>223</a>                tile: decoded,
-<a href=#224 id=224 data-nosnippet>224</a>                mvt_bytes,
-<a href=#225 id=225 data-nosnippet>225</a>                mvt_compressed,
-<a href=#226 id=226 data-nosnippet>226</a>                mvt_rescale: rescale.filter(|<span class="kw">_</span>| !is_mlt),
-<a href=#227 id=227 data-nosnippet>227</a>            })
-<a href=#228 id=228 data-nosnippet>228</a>        }
-<a href=#229 id=229 data-nosnippet>229</a>        RawPayload::Cached { cached, url } =&gt; {
-<a href=#230 id=230 data-nosnippet>230</a>            <span class="kw">let </span>decompressed;
-<a href=#231 id=231 data-nosnippet>231</a>            <span class="kw">let </span>bytes: <span class="kw-2">&amp;</span>[u8] = <span class="kw">if </span>cached.compressed {
-<a href=#232 id=232 data-nosnippet>232</a>                <span class="kw">let </span><span class="prelude-val">Some</span>(raw) = LazyMvtIndex::decompress_packed(<span class="kw-2">&amp;</span>cached.packed) <span class="kw">else </span>{
-<a href=#233 id=233 data-nosnippet>233</a>                    client.assets().forget(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"tile:{url}"</span>));
-<a href=#234 id=234 data-nosnippet>234</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(fetch_failure(
-<a href=#235 id=235 data-nosnippet>235</a>                        AssetFailure::Terminal(<span class="macro">format!</span>(<span class="string">"vector tile {url} cannot be decompressed"</span>)),
-<a href=#236 id=236 data-nosnippet>236</a>                        <span class="kw-2">&amp;</span>url,
-<a href=#237 id=237 data-nosnippet>237</a>                    ));
-<a href=#238 id=238 data-nosnippet>238</a>                };
-<a href=#239 id=239 data-nosnippet>239</a>                decompressed = raw;
-<a href=#240 id=240 data-nosnippet>240</a>                <span class="kw-2">&amp;</span>decompressed
-<a href=#241 id=241 data-nosnippet>241</a>            } <span class="kw">else </span>{
-<a href=#242 id=242 data-nosnippet>242</a>                <span class="kw-2">&amp;</span>cached.packed
-<a href=#243 id=243 data-nosnippet>243</a>            };
-<a href=#244 id=244 data-nosnippet>244</a>            <span class="kw">let </span>decoded = decode_payload_bytes(bytes, rescale, layers, <span class="kw-2">&amp;</span>key_map, <span class="kw-2">&amp;</span>url)
-<a href=#245 id=245 data-nosnippet>245</a>                .inspect_err(|<span class="kw">_</span>| {
-<a href=#246 id=246 data-nosnippet>246</a>                    client.assets().forget(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"tile:{url}"</span>));
-<a href=#247 id=247 data-nosnippet>247</a>                })<span class="question-mark">?</span>;
-<a href=#248 id=248 data-nosnippet>248</a>            <span class="kw">let </span>is_mlt = decoded_is_mlt(<span class="kw-2">&amp;</span>decoded);
-<a href=#249 id=249 data-nosnippet>249</a>            <span class="prelude-val">Ok</span>(GroupTile {
-<a href=#250 id=250 data-nosnippet>250</a>                tile: decoded,
-<a href=#251 id=251 data-nosnippet>251</a>                mvt_bytes: Arc::clone(<span class="kw-2">&amp;</span>cached.packed),
-<a href=#252 id=252 data-nosnippet>252</a>                mvt_compressed: cached.compressed,
-<a href=#253 id=253 data-nosnippet>253</a>                mvt_rescale: rescale.filter(|<span class="kw">_</span>| !is_mlt),
-<a href=#254 id=254 data-nosnippet>254</a>            })
-<a href=#255 id=255 data-nosnippet>255</a>        }
-<a href=#256 id=256 data-nosnippet>256</a>    }
-<a href=#257 id=257 data-nosnippet>257</a>}
-<a href=#258 id=258 data-nosnippet>258</a>
-<a href=#259 id=259 data-nosnippet>259</a><span class="kw">fn </span>decoded_is_mlt(tile: <span class="kw-2">&amp;</span>DecodedVectorTile) -&gt; bool {
-<a href=#260 id=260 data-nosnippet>260</a>    <span class="attr">#[cfg(feature = <span class="string">"mlt"</span>)]
-<a href=#261 id=261 data-nosnippet>261</a>    </span>{
-<a href=#262 id=262 data-nosnippet>262</a>        <span class="macro">matches!</span>(tile, DecodedVectorTile::Mlt(<span class="kw">_</span>))
-<a href=#263 id=263 data-nosnippet>263</a>    }
-<a href=#264 id=264 data-nosnippet>264</a>    <span class="attr">#[cfg(not(feature = <span class="string">"mlt"</span>))]
-<a href=#265 id=265 data-nosnippet>265</a>    </span>{
-<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">let _ </span>= tile;
-<a href=#267 id=267 data-nosnippet>267</a>        <span class="bool-val">false
-<a href=#268 id=268 data-nosnippet>268</a>    </span>}
-<a href=#269 id=269 data-nosnippet>269</a>}
-<a href=#270 id=270 data-nosnippet>270</a>
-<a href=#271 id=271 data-nosnippet>271</a><span class="kw">fn </span>decode_payload_bytes(
-<a href=#272 id=272 data-nosnippet>272</a>    bytes: <span class="kw-2">&amp;</span>[u8],
-<a href=#273 id=273 data-nosnippet>273</a>    rescale: <span class="prelude-ty">Option</span>&lt;(WorldTileCoords, WorldTileCoords)&gt;,
-<a href=#274 id=274 data-nosnippet>274</a>    layers: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::style::layer::StyleLayer],
-<a href=#275 id=275 data-nosnippet>275</a>    key_map: <span class="kw-2">&amp;</span>rustc_hash::FxHashMap&lt;<span class="kw-2">&amp;</span>str, <span class="prelude-ty">Option</span>&lt;rustc_hash::FxHashSet&lt;String&gt;&gt;&gt;,
-<a href=#276 id=276 data-nosnippet>276</a>    label: <span class="kw-2">&amp;</span>str,
-<a href=#277 id=277 data-nosnippet>277</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Arc&lt;DecodedVectorTile&gt;, SourceFetchError&gt; {
-<a href=#278 id=278 data-nosnippet>278</a>    <span class="attr">#[cfg(feature = <span class="string">"mlt"</span>)]
-<a href=#279 id=279 data-nosnippet>279</a>    </span><span class="kw">if </span>rescale.is_none() &amp;&amp; !looks_like_mvt(bytes) &amp;&amp; <span class="kw">crate</span>::vector::mlt::is_valid_mlt(bytes) {
-<a href=#280 id=280 data-nosnippet>280</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(Arc::new(DecodedVectorTile::Mlt(Arc::from(bytes))));
-<a href=#281 id=281 data-nosnippet>281</a>    }
-<a href=#282 id=282 data-nosnippet>282</a>    <span class="kw">let </span><span class="kw-2">mut </span>tile = decode_tile_for_layers_with_keys_rescaled(bytes, rescale, |name| {
-<a href=#283 id=283 data-nosnippet>283</a>        key_map.get(name).map(|opt| opt.as_ref())
-<a href=#284 id=284 data-nosnippet>284</a>    })
-<a href=#285 id=285 data-nosnippet>285</a>    .map_err(|error| {
-<a href=#286 id=286 data-nosnippet>286</a>        fetch_failure(
-<a href=#287 id=287 data-nosnippet>287</a>            AssetFailure::Terminal(<span class="macro">format!</span>(<span class="string">"vector tile {label} cannot be decoded: {error}"</span>)),
-<a href=#288 id=288 data-nosnippet>288</a>            label,
-<a href=#289 id=289 data-nosnippet>289</a>        )
-<a href=#290 id=290 data-nosnippet>290</a>    })<span class="question-mark">?</span>;
-<a href=#291 id=291 data-nosnippet>291</a>    tile.layers.retain(|mvt| {
-<a href=#292 id=292 data-nosnippet>292</a>        layers
-<a href=#293 id=293 data-nosnippet>293</a>            .iter()
-<a href=#294 id=294 data-nosnippet>294</a>            .any(|sl| sl.source_layer.as_deref() == <span class="prelude-val">Some</span>(mvt.name.as_str()))
-<a href=#295 id=295 data-nosnippet>295</a>    });
-<a href=#296 id=296 data-nosnippet>296</a>    <span class="prelude-val">Ok</span>(Arc::new(DecodedVectorTile::Mvt(tile)))
-<a href=#297 id=297 data-nosnippet>297</a>}
-<a href=#298 id=298 data-nosnippet>298</a>
-<a href=#299 id=299 data-nosnippet>299</a><span class="doccomment">/// The fetch error a failure to load `what` through the asset cache stands for.
-<a href=#300 id=300 data-nosnippet>300</a></span><span class="kw">fn </span>fetch_failure(failure: AssetFailure, what: <span class="kw-2">&amp;</span>str) -&gt; SourceFetchError {
-<a href=#301 id=301 data-nosnippet>301</a>    <span class="kw">match </span>failure {
-<a href=#302 id=302 data-nosnippet>302</a>        AssetFailure::NotFound =&gt; SourceFetchError::not_found(what),
-<a href=#303 id=303 data-nosnippet>303</a>        AssetFailure::Retryable(reason) =&gt; {
-<a href=#304 id=304 data-nosnippet>304</a>            SourceFetchError::temporary(std::io::Error::other(reason))
-<a href=#305 id=305 data-nosnippet>305</a>        }
-<a href=#306 id=306 data-nosnippet>306</a>        AssetFailure::Terminal(reason) =&gt; SourceFetchError(Box::new(std::io::Error::other(reason))),
-<a href=#307 id=307 data-nosnippet>307</a>    }
-<a href=#308 id=308 data-nosnippet>308</a>}
+<a href=#163 id=163 data-nosnippet>163</a>                AssetFailure::classify(<span class="kw-2">&amp;</span>error)
+<a href=#164 id=164 data-nosnippet>164</a>            })<span class="question-mark">?</span>;
+<a href=#165 id=165 data-nosnippet>165</a>            <span class="kw">let </span>(packed, compressed) = LazyMvtIndex::pack_vec(bytes);
+<a href=#166 id=166 data-nosnippet>166</a>            <span class="kw">let </span>stored_bytes = packed.len();
+<a href=#167 id=167 data-nosnippet>167</a>            <span class="prelude-val">Ok</span>((CachedOverscaledTile { packed, compressed }, stored_bytes))
+<a href=#168 id=168 data-nosnippet>168</a>        })
+<a href=#169 id=169 data-nosnippet>169</a>        .<span class="kw">await
+<a href=#170 id=170 data-nosnippet>170</a>        </span>.map_err(|failure| fetch_failure(failure, <span class="kw-2">&amp;</span>url))<span class="question-mark">?</span>;
+<a href=#171 id=171 data-nosnippet>171</a>    <span class="prelude-val">Ok</span>(RawGroupTile {
+<a href=#172 id=172 data-nosnippet>172</a>        source_tile,
+<a href=#173 id=173 data-nosnippet>173</a>        payload: RawPayload::Cached { cached, url },
+<a href=#174 id=174 data-nosnippet>174</a>    })
+<a href=#175 id=175 data-nosnippet>175</a>}
+<a href=#176 id=176 data-nosnippet>176</a>
+<a href=#177 id=177 data-nosnippet>177</a><span class="kw">fn </span>build_layer_key_map&lt;<span class="lifetime">'a</span>&gt;(
+<a href=#178 id=178 data-nosnippet>178</a>    layers: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[<span class="kw">crate</span>::style::layer::StyleLayer],
+<a href=#179 id=179 data-nosnippet>179</a>    promote_id: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="kw">crate</span>::style::source::PromoteId&gt;,
+<a href=#180 id=180 data-nosnippet>180</a>) -&gt; rustc_hash::FxHashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>str, <span class="prelude-ty">Option</span>&lt;rustc_hash::FxHashSet&lt;String&gt;&gt;&gt; {
+<a href=#181 id=181 data-nosnippet>181</a>    <span class="kw">let </span><span class="kw-2">mut </span>grouped: rustc_hash::FxHashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>str, Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw">crate</span>::style::layer::StyleLayer&gt;&gt; =
+<a href=#182 id=182 data-nosnippet>182</a>        rustc_hash::FxHashMap::default();
+<a href=#183 id=183 data-nosnippet>183</a>    <span class="kw">for </span>layer <span class="kw">in </span>layers {
+<a href=#184 id=184 data-nosnippet>184</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(source_layer) = layer.source_layer.as_deref() {
+<a href=#185 id=185 data-nosnippet>185</a>            grouped.entry(source_layer).or_default().push(layer);
+<a href=#186 id=186 data-nosnippet>186</a>        }
+<a href=#187 id=187 data-nosnippet>187</a>    }
+<a href=#188 id=188 data-nosnippet>188</a>    grouped
+<a href=#189 id=189 data-nosnippet>189</a>        .into_iter()
+<a href=#190 id=190 data-nosnippet>190</a>        .map(|(source_layer, group)| {
+<a href=#191 id=191 data-nosnippet>191</a>            <span class="kw">let </span>promote_key = promote_id.and_then(|p| p.property_for(<span class="prelude-val">Some</span>(source_layer)));
+<a href=#192 id=192 data-nosnippet>192</a>            <span class="kw">let </span>keys = <span class="kw">crate</span>::style::layer::collect_layer_referenced_keys(<span class="kw-2">&amp;</span>group, promote_key);
+<a href=#193 id=193 data-nosnippet>193</a>            (source_layer, keys)
+<a href=#194 id=194 data-nosnippet>194</a>        })
+<a href=#195 id=195 data-nosnippet>195</a>        .collect()
+<a href=#196 id=196 data-nosnippet>196</a>}
+<a href=#197 id=197 data-nosnippet>197</a>
+<a href=#198 id=198 data-nosnippet>198</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>decode_group_tile&lt;H: HttpClient&gt;(
+<a href=#199 id=199 data-nosnippet>199</a>    client: <span class="kw-2">&amp;</span>SourceClient&lt;H&gt;,
+<a href=#200 id=200 data-nosnippet>200</a>    raw: RawGroupTile,
+<a href=#201 id=201 data-nosnippet>201</a>    coords: WorldTileCoords,
+<a href=#202 id=202 data-nosnippet>202</a>    layers: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::style::layer::StyleLayer],
+<a href=#203 id=203 data-nosnippet>203</a>    promote_id: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="kw">crate</span>::style::source::PromoteId&gt;,
+<a href=#204 id=204 data-nosnippet>204</a>) -&gt; <span class="prelude-ty">Result</span>&lt;GroupTile, SourceFetchError&gt; {
+<a href=#205 id=205 data-nosnippet>205</a>    <span class="kw">let </span>RawGroupTile {
+<a href=#206 id=206 data-nosnippet>206</a>        source_tile,
+<a href=#207 id=207 data-nosnippet>207</a>        payload,
+<a href=#208 id=208 data-nosnippet>208</a>    } = raw;
+<a href=#209 id=209 data-nosnippet>209</a>    <span class="kw">let </span>rescale = (source_tile != coords).then_some((source_tile, coords));
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="kw">let </span>key_map = build_layer_key_map(layers, promote_id);
+<a href=#211 id=211 data-nosnippet>211</a>    <span class="kw">match </span>payload {
+<a href=#212 id=212 data-nosnippet>212</a>        RawPayload::Owned { bytes, label } =&gt; {
+<a href=#213 id=213 data-nosnippet>213</a>            <span class="kw">let </span>decoded = decode_payload_bytes(<span class="kw-2">&amp;</span>bytes, rescale, layers, <span class="kw-2">&amp;</span>key_map, <span class="kw-2">&amp;</span>label)<span class="question-mark">?</span>;
+<a href=#214 id=214 data-nosnippet>214</a>            <span class="kw">let </span>is_mlt = decoded_is_mlt(<span class="kw-2">&amp;</span>decoded);
+<a href=#215 id=215 data-nosnippet>215</a>            <span class="kw">let </span>(mvt_bytes, mvt_compressed) = LazyMvtIndex::pack_vec(bytes);
+<a href=#216 id=216 data-nosnippet>216</a>            <span class="prelude-val">Ok</span>(GroupTile {
+<a href=#217 id=217 data-nosnippet>217</a>                tile: decoded,
+<a href=#218 id=218 data-nosnippet>218</a>                mvt_bytes,
+<a href=#219 id=219 data-nosnippet>219</a>                mvt_compressed,
+<a href=#220 id=220 data-nosnippet>220</a>                mvt_rescale: rescale.filter(|<span class="kw">_</span>| !is_mlt),
+<a href=#221 id=221 data-nosnippet>221</a>            })
+<a href=#222 id=222 data-nosnippet>222</a>        }
+<a href=#223 id=223 data-nosnippet>223</a>        RawPayload::Cached { cached, url } =&gt; {
+<a href=#224 id=224 data-nosnippet>224</a>            <span class="kw">let </span>decompressed;
+<a href=#225 id=225 data-nosnippet>225</a>            <span class="kw">let </span>bytes: <span class="kw-2">&amp;</span>[u8] = <span class="kw">if </span>cached.compressed {
+<a href=#226 id=226 data-nosnippet>226</a>                <span class="kw">let </span><span class="prelude-val">Some</span>(raw) = LazyMvtIndex::decompress_packed(<span class="kw-2">&amp;</span>cached.packed) <span class="kw">else </span>{
+<a href=#227 id=227 data-nosnippet>227</a>                    client.assets().forget(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"tile:{url}"</span>));
+<a href=#228 id=228 data-nosnippet>228</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(fetch_failure(
+<a href=#229 id=229 data-nosnippet>229</a>                        AssetFailure::Terminal(<span class="macro">format!</span>(<span class="string">"vector tile {url} cannot be decompressed"</span>)),
+<a href=#230 id=230 data-nosnippet>230</a>                        <span class="kw-2">&amp;</span>url,
+<a href=#231 id=231 data-nosnippet>231</a>                    ));
+<a href=#232 id=232 data-nosnippet>232</a>                };
+<a href=#233 id=233 data-nosnippet>233</a>                decompressed = raw;
+<a href=#234 id=234 data-nosnippet>234</a>                <span class="kw-2">&amp;</span>decompressed
+<a href=#235 id=235 data-nosnippet>235</a>            } <span class="kw">else </span>{
+<a href=#236 id=236 data-nosnippet>236</a>                <span class="kw-2">&amp;</span>cached.packed
+<a href=#237 id=237 data-nosnippet>237</a>            };
+<a href=#238 id=238 data-nosnippet>238</a>            <span class="kw">let </span>decoded = decode_payload_bytes(bytes, rescale, layers, <span class="kw-2">&amp;</span>key_map, <span class="kw-2">&amp;</span>url)
+<a href=#239 id=239 data-nosnippet>239</a>                .inspect_err(|<span class="kw">_</span>| {
+<a href=#240 id=240 data-nosnippet>240</a>                    client.assets().forget(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"tile:{url}"</span>));
+<a href=#241 id=241 data-nosnippet>241</a>                })<span class="question-mark">?</span>;
+<a href=#242 id=242 data-nosnippet>242</a>            <span class="kw">let </span>is_mlt = decoded_is_mlt(<span class="kw-2">&amp;</span>decoded);
+<a href=#243 id=243 data-nosnippet>243</a>            <span class="prelude-val">Ok</span>(GroupTile {
+<a href=#244 id=244 data-nosnippet>244</a>                tile: decoded,
+<a href=#245 id=245 data-nosnippet>245</a>                mvt_bytes: Arc::clone(<span class="kw-2">&amp;</span>cached.packed),
+<a href=#246 id=246 data-nosnippet>246</a>                mvt_compressed: cached.compressed,
+<a href=#247 id=247 data-nosnippet>247</a>                mvt_rescale: rescale.filter(|<span class="kw">_</span>| !is_mlt),
+<a href=#248 id=248 data-nosnippet>248</a>            })
+<a href=#249 id=249 data-nosnippet>249</a>        }
+<a href=#250 id=250 data-nosnippet>250</a>    }
+<a href=#251 id=251 data-nosnippet>251</a>}
+<a href=#252 id=252 data-nosnippet>252</a>
+<a href=#253 id=253 data-nosnippet>253</a><span class="kw">fn </span>decoded_is_mlt(tile: <span class="kw-2">&amp;</span>DecodedVectorTile) -&gt; bool {
+<a href=#254 id=254 data-nosnippet>254</a>    <span class="attr">#[cfg(feature = <span class="string">"mlt"</span>)]
+<a href=#255 id=255 data-nosnippet>255</a>    </span>{
+<a href=#256 id=256 data-nosnippet>256</a>        <span class="macro">matches!</span>(tile, DecodedVectorTile::Mlt(<span class="kw">_</span>))
+<a href=#257 id=257 data-nosnippet>257</a>    }
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="attr">#[cfg(not(feature = <span class="string">"mlt"</span>))]
+<a href=#259 id=259 data-nosnippet>259</a>    </span>{
+<a href=#260 id=260 data-nosnippet>260</a>        <span class="kw">let _ </span>= tile;
+<a href=#261 id=261 data-nosnippet>261</a>        <span class="bool-val">false
+<a href=#262 id=262 data-nosnippet>262</a>    </span>}
+<a href=#263 id=263 data-nosnippet>263</a>}
+<a href=#264 id=264 data-nosnippet>264</a>
+<a href=#265 id=265 data-nosnippet>265</a><span class="kw">fn </span>decode_payload_bytes(
+<a href=#266 id=266 data-nosnippet>266</a>    bytes: <span class="kw-2">&amp;</span>[u8],
+<a href=#267 id=267 data-nosnippet>267</a>    rescale: <span class="prelude-ty">Option</span>&lt;(WorldTileCoords, WorldTileCoords)&gt;,
+<a href=#268 id=268 data-nosnippet>268</a>    layers: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::style::layer::StyleLayer],
+<a href=#269 id=269 data-nosnippet>269</a>    key_map: <span class="kw-2">&amp;</span>rustc_hash::FxHashMap&lt;<span class="kw-2">&amp;</span>str, <span class="prelude-ty">Option</span>&lt;rustc_hash::FxHashSet&lt;String&gt;&gt;&gt;,
+<a href=#270 id=270 data-nosnippet>270</a>    label: <span class="kw-2">&amp;</span>str,
+<a href=#271 id=271 data-nosnippet>271</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Arc&lt;DecodedVectorTile&gt;, SourceFetchError&gt; {
+<a href=#272 id=272 data-nosnippet>272</a>    <span class="attr">#[cfg(feature = <span class="string">"mlt"</span>)]
+<a href=#273 id=273 data-nosnippet>273</a>    </span><span class="kw">if </span>rescale.is_none() &amp;&amp; !looks_like_mvt(bytes) &amp;&amp; <span class="kw">crate</span>::vector::mlt::is_valid_mlt(bytes) {
+<a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(Arc::new(DecodedVectorTile::Mlt(Arc::from(bytes))));
+<a href=#275 id=275 data-nosnippet>275</a>    }
+<a href=#276 id=276 data-nosnippet>276</a>    <span class="kw">let </span><span class="kw-2">mut </span>tile = decode_tile_for_layers_with_keys_rescaled(bytes, rescale, |name| {
+<a href=#277 id=277 data-nosnippet>277</a>        key_map.get(name).map(|opt| opt.as_ref())
+<a href=#278 id=278 data-nosnippet>278</a>    })
+<a href=#279 id=279 data-nosnippet>279</a>    .map_err(|error| {
+<a href=#280 id=280 data-nosnippet>280</a>        fetch_failure(
+<a href=#281 id=281 data-nosnippet>281</a>            AssetFailure::Terminal(<span class="macro">format!</span>(<span class="string">"vector tile {label} cannot be decoded: {error}"</span>)),
+<a href=#282 id=282 data-nosnippet>282</a>            label,
+<a href=#283 id=283 data-nosnippet>283</a>        )
+<a href=#284 id=284 data-nosnippet>284</a>    })<span class="question-mark">?</span>;
+<a href=#285 id=285 data-nosnippet>285</a>    tile.layers.retain(|mvt| {
+<a href=#286 id=286 data-nosnippet>286</a>        layers
+<a href=#287 id=287 data-nosnippet>287</a>            .iter()
+<a href=#288 id=288 data-nosnippet>288</a>            .any(|sl| sl.source_layer.as_deref() == <span class="prelude-val">Some</span>(mvt.name.as_str()))
+<a href=#289 id=289 data-nosnippet>289</a>    });
+<a href=#290 id=290 data-nosnippet>290</a>    <span class="prelude-val">Ok</span>(Arc::new(DecodedVectorTile::Mvt(tile)))
+<a href=#291 id=291 data-nosnippet>291</a>}
+<a href=#292 id=292 data-nosnippet>292</a>
+<a href=#293 id=293 data-nosnippet>293</a><span class="doccomment">/// The fetch error a failure to load `what` through the asset cache stands for.
+<a href=#294 id=294 data-nosnippet>294</a></span><span class="kw">fn </span>fetch_failure(failure: AssetFailure, what: <span class="kw-2">&amp;</span>str) -&gt; SourceFetchError {
+<a href=#295 id=295 data-nosnippet>295</a>    <span class="kw">match </span>failure {
+<a href=#296 id=296 data-nosnippet>296</a>        AssetFailure::NotFound =&gt; SourceFetchError::not_found(what),
+<a href=#297 id=297 data-nosnippet>297</a>        AssetFailure::Retryable {
+<a href=#298 id=298 data-nosnippet>298</a>            reason,
+<a href=#299 id=299 data-nosnippet>299</a>            retry_after,
+<a href=#300 id=300 data-nosnippet>300</a>        } =&gt; {
+<a href=#301 id=301 data-nosnippet>301</a>            SourceFetchError::temporary(std::io::Error::other(reason)).with_retry_after(retry_after)
+<a href=#302 id=302 data-nosnippet>302</a>        }
+<a href=#303 id=303 data-nosnippet>303</a>        AssetFailure::Terminal(reason) =&gt; SourceFetchError(Box::new(std::io::Error::other(reason))),
+<a href=#304 id=304 data-nosnippet>304</a>    }
+<a href=#305 id=305 data-nosnippet>305</a>}
 </code></pre></div></section></main></body></html>

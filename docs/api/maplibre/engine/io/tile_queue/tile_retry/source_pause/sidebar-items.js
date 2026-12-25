@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["FAILED_PAUSE","LONGEST_FAILED_PAUSE","RETRY_PAUSES"],"enum":["Wait"],"fn":["next_pause"],"struct":["Pause","SourceFailure","SourcePauses"]};

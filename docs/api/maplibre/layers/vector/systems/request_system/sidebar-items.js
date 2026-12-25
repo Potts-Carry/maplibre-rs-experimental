@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["is_current","json_filter_uses_zoom","overscaled_zoom_is_current","refresh_only","release_unwanted_tiles","style_relayout_needed_on_zoom_down"],"mod":["dispatch","fallback","group_tile","limiter","memo","velocity","worker"],"struct":["RequestSystem"]};
+window.SIDEBAR_ITEMS = {"fn":["is_current","json_filter_uses_zoom","overscaled_zoom_is_current","release_unwanted_tiles","style_relayout_needed_on_zoom_down"],"mod":["dispatch","fallback","group_tile","limiter","memo","velocity","worker"],"struct":["RequestSystem"]};

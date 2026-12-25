@@ -14,7 +14,7 @@
 <a href=#14 id=14 data-nosnippet>14</a>            HttpClient, SourceClient,
 <a href=#15 id=15 data-nosnippet>15</a>        },
 <a href=#16 id=16 data-nosnippet>16</a>        source_type::SourceType,
-<a href=#17 id=17 data-nosnippet>17</a>        tile_retry::{RequestDisposition, RequestKind, TileRequestOutcome},
+<a href=#17 id=17 data-nosnippet>17</a>        tile_retry::{Failures, RequestDisposition, RequestKind, SourceEnding},
 <a href=#18 id=18 data-nosnippet>18</a>        tile_sources::{source_layer_groups, SourceLayerGroup, TileKind},
 <a href=#19 id=19 data-nosnippet>19</a>    },
 <a href=#20 id=20 data-nosnippet>20</a>    raster::{
@@ -42,7 +42,7 @@
 <a href=#42 id=42 data-nosnippet>42</a>        <span class="kw">let </span>context = AttemptContext::new(context, attempt);
 <a href=#43 id=43 data-nosnippet>43</a>        <span class="kw">let </span>client = kernel.source_client();
 <a href=#44 id=44 data-nosnippet>44</a>        <span class="kw">let </span>claim = SharedTileClaim::default();
-<a href=#45 id=45 data-nosnippet>45</a>        <span class="kw">let </span>fetches = source_layer_groups(<span class="kw-2">&amp;</span>style, TileKind::Raster)
+<a href=#45 id=45 data-nosnippet>45</a>        <span class="kw">let </span>groups: Vec&lt;<span class="kw">_</span>&gt; = source_layer_groups(<span class="kw-2">&amp;</span>style, TileKind::Raster)
 <a href=#46 id=46 data-nosnippet>46</a>            .into_iter()
 <a href=#47 id=47 data-nosnippet>47</a>            .filter(|group| {
 <a href=#48 id=48 data-nosnippet>48</a>                !<span class="kw">crate</span>::raster::media_source::is_media_source(<span class="kw-2">&amp;</span>style, group.source_name.as_deref())
@@ -53,32 +53,32 @@
 <a href=#53 id=53 data-nosnippet>53</a>                            .is_some_and(|name| only.iter().any(|allowed| allowed == name))
 <a href=#54 id=54 data-nosnippet>54</a>                    })
 <a href=#55 id=55 data-nosnippet>55</a>            })
-<a href=#56 id=56 data-nosnippet>56</a>            .map(|group| {
-<a href=#57 id=57 data-nosnippet>57</a>                <span class="kw">let </span>dem_unpack = group
-<a href=#58 id=58 data-nosnippet>58</a>                    .source_name
-<a href=#59 id=59 data-nosnippet>59</a>                    .as_deref()
-<a href=#60 id=60 data-nosnippet>60</a>                    .and_then(|name| style.sources.get(name))
-<a href=#61 id=61 data-nosnippet>61</a>                    .and_then(|src| <span class="kw">match </span>src {
-<a href=#62 id=62 data-nosnippet>62</a>                        <span class="kw">crate</span>::style::source::Source::RasterDem(dem) =&gt; <span class="prelude-val">Some</span>(dem.unpack_vector()),
-<a href=#63 id=63 data-nosnippet>63</a>                        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#64 id=64 data-nosnippet>64</a>                    });
-<a href=#65 id=65 data-nosnippet>65</a>                fetch_source::&lt;T, <span class="kw">_</span>, <span class="kw">_</span>&gt;(<span class="kw-2">&amp;</span>client, group, dem_unpack, coords, <span class="kw-2">&amp;</span>claim, context.clone())
-<a href=#66 id=66 data-nosnippet>66</a>            });
-<a href=#67 id=67 data-nosnippet>67</a>        <span class="kw">let </span>outcomes = <span class="kw">crate</span>::util::async_join::try_join_all_concurrent(fetches.collect()).<span class="kw">await</span><span class="question-mark">?</span>;
-<a href=#68 id=68 data-nosnippet>68</a>        <span class="kw">let </span><span class="kw-2">mut </span>disposition = RequestDisposition::Complete;
-<a href=#69 id=69 data-nosnippet>69</a>        <span class="kw">let </span><span class="kw-2">mut </span>shared_slot = SharedTileSlot::default();
-<a href=#70 id=70 data-nosnippet>70</a>        <span class="kw">for </span>(of_source, slot) <span class="kw">in </span>outcomes {
-<a href=#71 id=71 data-nosnippet>71</a>            disposition = disposition.max(of_source);
-<a href=#72 id=72 data-nosnippet>72</a>            shared_slot.merge(slot);
-<a href=#73 id=73 data-nosnippet>73</a>        }
-<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">let </span>outcome = IntoMessage::into(TileRequestOutcome {
-<a href=#75 id=75 data-nosnippet>75</a>            coords,
-<a href=#76 id=76 data-nosnippet>76</a>            kind: RequestKind::Raster,
-<a href=#77 id=77 data-nosnippet>77</a>            attempt: <span class="prelude-val">Some</span>(attempt),
-<a href=#78 id=78 data-nosnippet>78</a>            disposition,
-<a href=#79 id=79 data-nosnippet>79</a>        });
+<a href=#56 id=56 data-nosnippet>56</a>            .collect();
+<a href=#57 id=57 data-nosnippet>57</a>        <span class="kw">let </span>names: Vec&lt;<span class="kw">_</span>&gt; = groups
+<a href=#58 id=58 data-nosnippet>58</a>            .iter()
+<a href=#59 id=59 data-nosnippet>59</a>            .map(|group| group.source_name.clone())
+<a href=#60 id=60 data-nosnippet>60</a>            .collect();
+<a href=#61 id=61 data-nosnippet>61</a>        <span class="kw">let </span>fetches = groups.into_iter().map(|group| {
+<a href=#62 id=62 data-nosnippet>62</a>            <span class="kw">let </span>dem_unpack = group
+<a href=#63 id=63 data-nosnippet>63</a>                .source_name
+<a href=#64 id=64 data-nosnippet>64</a>                .as_deref()
+<a href=#65 id=65 data-nosnippet>65</a>                .and_then(|name| style.sources.get(name))
+<a href=#66 id=66 data-nosnippet>66</a>                .and_then(|src| <span class="kw">match </span>src {
+<a href=#67 id=67 data-nosnippet>67</a>                    <span class="kw">crate</span>::style::source::Source::RasterDem(dem) =&gt; <span class="prelude-val">Some</span>(dem.unpack_vector()),
+<a href=#68 id=68 data-nosnippet>68</a>                    <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#69 id=69 data-nosnippet>69</a>                });
+<a href=#70 id=70 data-nosnippet>70</a>            fetch_source::&lt;T, <span class="kw">_</span>, <span class="kw">_</span>&gt;(<span class="kw-2">&amp;</span>client, group, dem_unpack, coords, <span class="kw-2">&amp;</span>claim, context.clone())
+<a href=#71 id=71 data-nosnippet>71</a>        });
+<a href=#72 id=72 data-nosnippet>72</a>        <span class="kw">let </span>outcomes = <span class="kw">crate</span>::util::async_join::try_join_all_concurrent(fetches.collect()).<span class="kw">await</span><span class="question-mark">?</span>;
+<a href=#73 id=73 data-nosnippet>73</a>        <span class="kw">let </span><span class="kw-2">mut </span>failures = Failures::default();
+<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">let </span><span class="kw-2">mut </span>shared_slot = SharedTileSlot::default();
+<a href=#75 id=75 data-nosnippet>75</a>        <span class="kw">for </span>(name, (ending, slot)) <span class="kw">in </span>names.iter().zip(outcomes) {
+<a href=#76 id=76 data-nosnippet>76</a>            failures.note(name.as_deref(), ending);
+<a href=#77 id=77 data-nosnippet>77</a>            shared_slot.merge(slot);
+<a href=#78 id=78 data-nosnippet>78</a>        }
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="kw">let </span>report = failures.into_report(coords, RequestKind::Raster, <span class="prelude-val">Some</span>(attempt));
 <a href=#80 id=80 data-nosnippet>80</a>        context
-<a href=#81 id=81 data-nosnippet>81</a>            .send_back(outcome.with_shared_slot(shared_slot))
+<a href=#81 id=81 data-nosnippet>81</a>            .send_back(IntoMessage::into(report).with_shared_slot(shared_slot))
 <a href=#82 id=82 data-nosnippet>82</a>            .map_err(ProcedureError::Send)
 <a href=#83 id=83 data-nosnippet>83</a>    })
 <a href=#84 id=84 data-nosnippet>84</a>}
@@ -93,15 +93,15 @@
 <a href=#93 id=93 data-nosnippet>93</a>    coords: WorldTileCoords,
 <a href=#94 id=94 data-nosnippet>94</a>    claim: <span class="kw-2">&amp;</span>SharedTileClaim,
 <a href=#95 id=95 data-nosnippet>95</a>    context: C,
-<a href=#96 id=96 data-nosnippet>96</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(RequestDisposition, SharedTileSlot), ProcedureError&gt; {
+<a href=#96 id=96 data-nosnippet>96</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(SourceEnding, SharedTileSlot), ProcedureError&gt; {
 <a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">if let </span>SourceType::Image(image) = <span class="kw-2">&amp;</span>group.source {
-<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">let </span>disposition = send_image_tile::&lt;T, <span class="kw">_</span>, <span class="kw">_</span>&gt;(
+<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">let </span>ending = send_image_tile::&lt;T, <span class="kw">_</span>, <span class="kw">_</span>&gt;(
 <a href=#99 id=99 data-nosnippet>99</a>            (client, <span class="kw-2">&amp;</span>image.source),
 <a href=#100 id=100 data-nosnippet>100</a>            (coords, RasterSourceId::new(group.source_name.clone())),
 <a href=#101 id=101 data-nosnippet>101</a>            context,
 <a href=#102 id=102 data-nosnippet>102</a>        )
 <a href=#103 id=103 data-nosnippet>103</a>        .<span class="kw">await</span><span class="question-mark">?</span>;
-<a href=#104 id=104 data-nosnippet>104</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((disposition, SharedTileSlot::default()));
+<a href=#104 id=104 data-nosnippet>104</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((ending, SharedTileSlot::default()));
 <a href=#105 id=105 data-nosnippet>105</a>    }
 <a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">if </span>group.has_nothing_at(coords)
 <a href=#107 id=107 data-nosnippet>107</a>        || group
@@ -114,305 +114,315 @@
 <a href=#114 id=114 data-nosnippet>114</a>                RasterSourceId::new(group.source_name.clone()),
 <a href=#115 id=115 data-nosnippet>115</a>            ))
 <a href=#116 id=116 data-nosnippet>116</a>            .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((RequestDisposition::Complete, SharedTileSlot::default()));
-<a href=#118 id=118 data-nosnippet>118</a>    }
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(unpack) = dem_unpack {
-<a href=#120 id=120 data-nosnippet>120</a>        <span class="kw">if </span>group.source.format(<span class="kw-2">&amp;</span>coords).is_some() {
-<a href=#121 id=121 data-nosnippet>121</a>            <span class="kw">return </span>fetch_dem_source::&lt;T, <span class="kw">_</span>, <span class="kw">_</span>&gt;(client, group, unpack, coords, claim, context)
-<a href=#122 id=122 data-nosnippet>122</a>                .<span class="kw">await</span>;
-<a href=#123 id=123 data-nosnippet>123</a>        }
-<a href=#124 id=124 data-nosnippet>124</a>    }
-<a href=#125 id=125 data-nosnippet>125</a>    <span class="kw">if </span>group.source.format(<span class="kw-2">&amp;</span>coords).is_some() {
-<a href=#126 id=126 data-nosnippet>126</a>        <span class="kw">use </span><span class="kw">crate</span>::io::source_client::tile_cache::CachedTileFailure;
-<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">let </span>loaded = <span class="kw">super</span>::tile_cache::load_raster_tile(
-<a href=#128 id=128 data-nosnippet>128</a>            client.assets(),
-<a href=#129 id=129 data-nosnippet>129</a>            client,
-<a href=#130 id=130 data-nosnippet>130</a>            <span class="kw-2">&amp;</span>group.source,
-<a href=#131 id=131 data-nosnippet>131</a>            <span class="kw-2">&amp;</span>coords,
-<a href=#132 id=132 data-nosnippet>132</a>            claim,
-<a href=#133 id=133 data-nosnippet>133</a>        )
-<a href=#134 id=134 data-nosnippet>134</a>        .<span class="kw">await</span>;
-<a href=#135 id=135 data-nosnippet>135</a>        <span class="kw">let </span>disposition = loaded
-<a href=#136 id=136 data-nosnippet>136</a>            .as_ref()
-<a href=#137 id=137 data-nosnippet>137</a>            .map_or_else(RequestDisposition::from, |<span class="kw">_</span>| RequestDisposition::Complete);
-<a href=#138 id=138 data-nosnippet>138</a>        <span class="kw">match </span>loaded {
-<a href=#139 id=139 data-nosnippet>139</a>            <span class="prelude-val">Ok</span>((rgba, slot)) =&gt; {
-<a href=#140 id=140 data-nosnippet>140</a>                <span class="kw">let </span>source = RasterSourceId::new(group.source_name.clone());
-<a href=#141 id=141 data-nosnippet>141</a>                <span class="kw">let </span>owned_rgba =
-<a href=#142 id=142 data-nosnippet>142</a>                    std::sync::Arc::try_unwrap(rgba).unwrap_or_else(|arc| (<span class="kw-2">*</span>arc).clone());
-<a href=#143 id=143 data-nosnippet>143</a>                <span class="kw">let </span>delivered = run_cpu_bound_replying(context.clone(), <span class="kw">move </span>|context| {
-<a href=#144 id=144 data-nosnippet>144</a>                    ProcessRasterContext::&lt;T, <span class="kw">_</span>&gt;::new(context)
-<a href=#145 id=145 data-nosnippet>145</a>                        .finish_decoded(<span class="kw-2">&amp;</span>coords, source, owned_rgba)
-<a href=#146 id=146 data-nosnippet>146</a>                })
-<a href=#147 id=147 data-nosnippet>147</a>                .<span class="kw">await</span>;
-<a href=#148 id=148 data-nosnippet>148</a>                <span class="kw">match </span>delivered {
-<a href=#149 id=149 data-nosnippet>149</a>                    <span class="prelude-val">Ok</span>(<span class="prelude-val">Err</span>(ProcessRasterError::Send(source))) =&gt; {
-<a href=#150 id=150 data-nosnippet>150</a>                        <span class="kw">return </span><span class="prelude-val">Err</span>(ProcedureError::Send(source))
-<a href=#151 id=151 data-nosnippet>151</a>                    }
-<a href=#152 id=152 data-nosnippet>152</a>                    <span class="prelude-val">Ok</span>(<span class="kw">_</span>) =&gt; {}
-<a href=#153 id=153 data-nosnippet>153</a>                    <span class="prelude-val">Err</span>(error) =&gt; {
-<a href=#154 id=154 data-nosnippet>154</a>                        <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, %error, <span class="string">"raster tile not delivered"</span>);
-<a href=#155 id=155 data-nosnippet>155</a>                        context
-<a href=#156 id=156 data-nosnippet>156</a>                            .send_back(T::LayerRasterMissing::build_from(
-<a href=#157 id=157 data-nosnippet>157</a>                                coords,
-<a href=#158 id=158 data-nosnippet>158</a>                                RasterSourceId::new(group.source_name.clone()),
-<a href=#159 id=159 data-nosnippet>159</a>                            ))
-<a href=#160 id=160 data-nosnippet>160</a>                            .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#161 id=161 data-nosnippet>161</a>                    }
-<a href=#162 id=162 data-nosnippet>162</a>                }
-<a href=#163 id=163 data-nosnippet>163</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>((RequestDisposition::Complete, slot));
-<a href=#164 id=164 data-nosnippet>164</a>            }
-<a href=#165 id=165 data-nosnippet>165</a>            <span class="prelude-val">Err</span>(CachedTileFailure::Decode(error)) =&gt; {
-<a href=#166 id=166 data-nosnippet>166</a>                <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, %error, <span class="string">"invalid raster tile"</span>);
-<a href=#167 id=167 data-nosnippet>167</a>                context
-<a href=#168 id=168 data-nosnippet>168</a>                    .send_back(T::LayerRasterMissing::build_from(
-<a href=#169 id=169 data-nosnippet>169</a>                        coords,
-<a href=#170 id=170 data-nosnippet>170</a>                        RasterSourceId::new(group.source_name.clone()),
-<a href=#171 id=171 data-nosnippet>171</a>                    ))
-<a href=#172 id=172 data-nosnippet>172</a>                    .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#173 id=173 data-nosnippet>173</a>            }
-<a href=#174 id=174 data-nosnippet>174</a>            <span class="prelude-val">Err</span>(CachedTileFailure::NotFound) =&gt; {
-<a href=#175 id=175 data-nosnippet>175</a>                <span class="macro">tracing::debug!</span>(
-<a href=#176 id=176 data-nosnippet>176</a>                    %coords,
-<a href=#177 id=177 data-nosnippet>177</a>                    source = <span class="question-mark">?</span>group.source_name,
-<a href=#178 id=178 data-nosnippet>178</a>                    <span class="string">"no raster tile at the source; the layer is empty"
-<a href=#179 id=179 data-nosnippet>179</a>                </span>);
-<a href=#180 id=180 data-nosnippet>180</a>                context
-<a href=#181 id=181 data-nosnippet>181</a>                    .send_back(&lt;T <span class="kw">as </span>RasterTransferables&gt;::LayerRasterMissing::build_from(
-<a href=#182 id=182 data-nosnippet>182</a>                        coords,
-<a href=#183 id=183 data-nosnippet>183</a>                        RasterSourceId::new(group.source_name.clone()),
-<a href=#184 id=184 data-nosnippet>184</a>                    ))
-<a href=#185 id=185 data-nosnippet>185</a>                    .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#186 id=186 data-nosnippet>186</a>            }
-<a href=#187 id=187 data-nosnippet>187</a>            <span class="prelude-val">Err</span>(CachedTileFailure::Transport { retryable, message }) =&gt; {
-<a href=#188 id=188 data-nosnippet>188</a>                <span class="kw">if </span>retryable {
-<a href=#189 id=189 data-nosnippet>189</a>                    <span class="macro">tracing::warn!</span>(
-<a href=#190 id=190 data-nosnippet>190</a>                        %coords,
-<a href=#191 id=191 data-nosnippet>191</a>                        source = <span class="question-mark">?</span>group.source_name,
-<a href=#192 id=192 data-nosnippet>192</a>                        error = %message,
-<a href=#193 id=193 data-nosnippet>193</a>                        <span class="string">"raster tile fetch failed"
-<a href=#194 id=194 data-nosnippet>194</a>                    </span>);
-<a href=#195 id=195 data-nosnippet>195</a>                } <span class="kw">else </span>{
-<a href=#196 id=196 data-nosnippet>196</a>                    <span class="macro">tracing::error!</span>(
-<a href=#197 id=197 data-nosnippet>197</a>                        %coords,
-<a href=#198 id=198 data-nosnippet>198</a>                        source = <span class="question-mark">?</span>group.source_name,
-<a href=#199 id=199 data-nosnippet>199</a>                        error = %message,
-<a href=#200 id=200 data-nosnippet>200</a>                        <span class="string">"raster tile fetch failed"
-<a href=#201 id=201 data-nosnippet>201</a>                    </span>);
-<a href=#202 id=202 data-nosnippet>202</a>                }
-<a href=#203 id=203 data-nosnippet>203</a>                context
-<a href=#204 id=204 data-nosnippet>204</a>                    .send_back(&lt;T <span class="kw">as </span>RasterTransferables&gt;::LayerRasterMissing::build_from(
-<a href=#205 id=205 data-nosnippet>205</a>                        coords,
-<a href=#206 id=206 data-nosnippet>206</a>                        RasterSourceId::new(group.source_name.clone()),
-<a href=#207 id=207 data-nosnippet>207</a>                    ))
-<a href=#208 id=208 data-nosnippet>208</a>                    .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#209 id=209 data-nosnippet>209</a>            }
-<a href=#210 id=210 data-nosnippet>210</a>        }
-<a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((disposition, SharedTileSlot::default()));
-<a href=#212 id=212 data-nosnippet>212</a>    }
-<a href=#213 id=213 data-nosnippet>213</a>
-<a href=#214 id=214 data-nosnippet>214</a>    <span class="kw">let </span>data = <span class="kw">match </span>client.fetch(<span class="kw-2">&amp;</span>coords, <span class="kw-2">&amp;</span>group.source).<span class="kw">await </span>{
-<a href=#215 id=215 data-nosnippet>215</a>        <span class="prelude-val">Ok</span>(data) =&gt; data,
-<a href=#216 id=216 data-nosnippet>216</a>        <span class="prelude-val">Err</span>(error) =&gt; {
-<a href=#217 id=217 data-nosnippet>217</a>            <span class="kw">let </span>disposition = RequestDisposition::after(<span class="kw-2">&amp;</span>error);
-<a href=#218 id=218 data-nosnippet>218</a>            <span class="kw">if </span>disposition == RequestDisposition::Complete {
-<a href=#219 id=219 data-nosnippet>219</a>                <span class="macro">tracing::debug!</span>(
-<a href=#220 id=220 data-nosnippet>220</a>                    %coords,
-<a href=#221 id=221 data-nosnippet>221</a>                    source = <span class="question-mark">?</span>group.source_name,
-<a href=#222 id=222 data-nosnippet>222</a>                    <span class="string">"no raster tile at the source; the layer is empty"
-<a href=#223 id=223 data-nosnippet>223</a>                </span>);
-<a href=#224 id=224 data-nosnippet>224</a>            } <span class="kw">else if </span>disposition == RequestDisposition::Retry {
-<a href=#225 id=225 data-nosnippet>225</a>                <span class="macro">tracing::warn!</span>(
-<a href=#226 id=226 data-nosnippet>226</a>                    %coords,
-<a href=#227 id=227 data-nosnippet>227</a>                    source = <span class="question-mark">?</span>group.source_name,
-<a href=#228 id=228 data-nosnippet>228</a>                    error = %error.describe(),
-<a href=#229 id=229 data-nosnippet>229</a>                    <span class="string">"raster tile fetch failed"
-<a href=#230 id=230 data-nosnippet>230</a>                </span>);
-<a href=#231 id=231 data-nosnippet>231</a>            } <span class="kw">else </span>{
-<a href=#232 id=232 data-nosnippet>232</a>                <span class="macro">tracing::error!</span>(
-<a href=#233 id=233 data-nosnippet>233</a>                    %coords,
-<a href=#234 id=234 data-nosnippet>234</a>                    source = <span class="question-mark">?</span>group.source_name,
-<a href=#235 id=235 data-nosnippet>235</a>                    error = %error.describe(),
-<a href=#236 id=236 data-nosnippet>236</a>                    <span class="string">"raster tile fetch failed"
-<a href=#237 id=237 data-nosnippet>237</a>                </span>);
-<a href=#238 id=238 data-nosnippet>238</a>            }
-<a href=#239 id=239 data-nosnippet>239</a>
-<a href=#240 id=240 data-nosnippet>240</a>            context
-<a href=#241 id=241 data-nosnippet>241</a>                .send_back(&lt;T <span class="kw">as </span>RasterTransferables&gt;::LayerRasterMissing::build_from(
-<a href=#242 id=242 data-nosnippet>242</a>                    coords,
-<a href=#243 id=243 data-nosnippet>243</a>                    RasterSourceId::new(group.source_name.clone()),
-<a href=#244 id=244 data-nosnippet>244</a>                ))
-<a href=#245 id=245 data-nosnippet>245</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#246 id=246 data-nosnippet>246</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>((disposition, SharedTileSlot::default()));
-<a href=#247 id=247 data-nosnippet>247</a>        }
-<a href=#248 id=248 data-nosnippet>248</a>    };
-<a href=#249 id=249 data-nosnippet>249</a>    <span class="kw">let </span>request = RasterTileRequest {
-<a href=#250 id=250 data-nosnippet>250</a>        coords,
-<a href=#251 id=251 data-nosnippet>251</a>        source: RasterSourceId::new(group.source_name.clone()),
-<a href=#252 id=252 data-nosnippet>252</a>    };
-<a href=#253 id=253 data-nosnippet>253</a>    <span class="kw">if </span>data.is_empty() {
-<a href=#254 id=254 data-nosnippet>254</a>        context
-<a href=#255 id=255 data-nosnippet>255</a>            .send_back(T::LayerRaster::build_from(
-<a href=#256 id=256 data-nosnippet>256</a>                request.coords,
-<a href=#257 id=257 data-nosnippet>257</a>                request.source,
-<a href=#258 id=258 data-nosnippet>258</a>                image::RgbaImage::new(<span class="number">0</span>, <span class="number">0</span>),
-<a href=#259 id=259 data-nosnippet>259</a>            ))
-<a href=#260 id=260 data-nosnippet>260</a>            .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#261 id=261 data-nosnippet>261</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((RequestDisposition::Complete, SharedTileSlot::default()));
-<a href=#262 id=262 data-nosnippet>262</a>    }
-<a href=#263 id=263 data-nosnippet>263</a>    <span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
-<a href=#264 id=264 data-nosnippet>264</a>    </span><span class="kw">let </span>processed = run_cpu_bound_replying(context.clone(), <span class="kw">move </span>|context| {
-<a href=#265 id=265 data-nosnippet>265</a>        <span class="kw">let </span><span class="kw-2">mut </span>process_context = ProcessRasterContext::&lt;T, <span class="kw">_</span>&gt;::new(context);
-<a href=#266 id=266 data-nosnippet>266</a>        process_raster_tile(<span class="kw-2">&amp;</span>data, request, <span class="kw-2">&amp;mut </span>process_context)
-<a href=#267 id=267 data-nosnippet>267</a>    })
-<a href=#268 id=268 data-nosnippet>268</a>    .<span class="kw">await
-<a href=#269 id=269 data-nosnippet>269</a>    </span>.map_err(ProcessRasterError::CpuWork)
-<a href=#270 id=270 data-nosnippet>270</a>    .and_then(|processed| processed);
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="attr">#[cfg(target_arch = <span class="string">"wasm32"</span>)]
-<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="kw">let </span>(processed, fallback_slot) = {
-<a href=#273 id=273 data-nosnippet>273</a>        <span class="kw">let </span>slot = claim.acquire_once().<span class="kw">await</span>;
-<a href=#274 id=274 data-nosnippet>274</a>        <span class="attr">#[cfg(target_feature = <span class="string">"atomics"</span>)]
-<a href=#275 id=275 data-nosnippet>275</a>        </span><span class="kw">let </span>_heavy = <span class="kw">crate</span>::io::source_client::limiter::acquire_heavy_tile_slot().<span class="kw">await</span>;
-<a href=#276 id=276 data-nosnippet>276</a>        <span class="kw">let </span>res = <span class="kw">match </span><span class="kw">crate</span>::platform::decode_rgba_bytes(<span class="kw-2">&amp;</span>data).<span class="kw">await </span>{
-<a href=#277 id=277 data-nosnippet>277</a>            <span class="prelude-val">Ok</span>(rgba) =&gt; run_cpu_bound_replying(context.clone(), <span class="kw">move </span>|context| {
-<a href=#278 id=278 data-nosnippet>278</a>                ProcessRasterContext::&lt;T, <span class="kw">_</span>&gt;::new(context).finish_decoded(
-<a href=#279 id=279 data-nosnippet>279</a>                    <span class="kw-2">&amp;</span>request.coords,
-<a href=#280 id=280 data-nosnippet>280</a>                    request.source,
-<a href=#281 id=281 data-nosnippet>281</a>                    rgba,
-<a href=#282 id=282 data-nosnippet>282</a>                )
-<a href=#283 id=283 data-nosnippet>283</a>            })
-<a href=#284 id=284 data-nosnippet>284</a>            .<span class="kw">await
-<a href=#285 id=285 data-nosnippet>285</a>            </span>.map_err(ProcessRasterError::CpuWork)
-<a href=#286 id=286 data-nosnippet>286</a>            .and_then(|processed| processed),
-<a href=#287 id=287 data-nosnippet>287</a>            <span class="prelude-val">Err</span>(reason) =&gt; <span class="prelude-val">Err</span>(ProcessRasterError::Decoding {
-<a href=#288 id=288 data-nosnippet>288</a>                source: image::ImageError::Decoding(image::error::DecodingError::new(
-<a href=#289 id=289 data-nosnippet>289</a>                    image::error::ImageFormatHint::Unknown,
-<a href=#290 id=290 data-nosnippet>290</a>                    reason,
-<a href=#291 id=291 data-nosnippet>291</a>                )),
-<a href=#292 id=292 data-nosnippet>292</a>            }),
-<a href=#293 id=293 data-nosnippet>293</a>        };
-<a href=#294 id=294 data-nosnippet>294</a>        (res, slot)
-<a href=#295 id=295 data-nosnippet>295</a>    };
-<a href=#296 id=296 data-nosnippet>296</a>    <span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
-<a href=#297 id=297 data-nosnippet>297</a>    </span><span class="kw">let </span>fallback_slot = SharedTileSlot::default();
-<a href=#298 id=298 data-nosnippet>298</a>    <span class="kw">let </span>disposition = <span class="kw">match </span>processed {
-<a href=#299 id=299 data-nosnippet>299</a>        <span class="prelude-val">Ok</span>(()) =&gt; RequestDisposition::Complete,
-<a href=#300 id=300 data-nosnippet>300</a>        <span class="prelude-val">Err</span>(ProcessRasterError::Send(source)) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(ProcedureError::Send(source)),
-<a href=#301 id=301 data-nosnippet>301</a>        <span class="prelude-val">Err</span>(error @ (ProcessRasterError::Decoding { .. } | ProcessRasterError::CpuWork(<span class="kw">_</span>))) =&gt; {
-<a href=#302 id=302 data-nosnippet>302</a>            <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, %error, <span class="string">"invalid raster tile"</span>);
-<a href=#303 id=303 data-nosnippet>303</a>            context
-<a href=#304 id=304 data-nosnippet>304</a>                .send_back(T::LayerRasterMissing::build_from(
-<a href=#305 id=305 data-nosnippet>305</a>                    coords,
-<a href=#306 id=306 data-nosnippet>306</a>                    RasterSourceId::new(group.source_name.clone()),
-<a href=#307 id=307 data-nosnippet>307</a>                ))
-<a href=#308 id=308 data-nosnippet>308</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#309 id=309 data-nosnippet>309</a>            RequestDisposition::Failed
-<a href=#310 id=310 data-nosnippet>310</a>        }
-<a href=#311 id=311 data-nosnippet>311</a>    };
-<a href=#312 id=312 data-nosnippet>312</a>    <span class="prelude-val">Ok</span>((disposition, fallback_slot))
-<a href=#313 id=313 data-nosnippet>313</a>}
-<a href=#314 id=314 data-nosnippet>314</a>
-<a href=#315 id=315 data-nosnippet>315</a><span class="doccomment">/// Fetches, PNG-decodes, and despikes a `raster-dem` source tile on a worker through the shared
-<a href=#316 id=316 data-nosnippet>316</a>/// [`AssetCache`](crate::io::source_client::AssetCache), sharing the decoded [`DemTile`](crate::terrain::DemTile)
-<a href=#317 id=317 data-nosnippet>317</a>/// with 3D terrain when both reference the same source.
-<a href=#318 id=318 data-nosnippet>318</a></span><span class="kw">async fn </span>fetch_dem_source&lt;T: RasterTransferables, HC: HttpClient, C: Context&gt;(
-<a href=#319 id=319 data-nosnippet>319</a>    client: <span class="kw-2">&amp;</span>SourceClient&lt;HC&gt;,
-<a href=#320 id=320 data-nosnippet>320</a>    group: SourceLayerGroup,
-<a href=#321 id=321 data-nosnippet>321</a>    unpack: [f64; <span class="number">4</span>],
-<a href=#322 id=322 data-nosnippet>322</a>    coords: WorldTileCoords,
-<a href=#323 id=323 data-nosnippet>323</a>    claim: <span class="kw-2">&amp;</span>SharedTileClaim,
-<a href=#324 id=324 data-nosnippet>324</a>    context: C,
-<a href=#325 id=325 data-nosnippet>325</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(RequestDisposition, SharedTileSlot), ProcedureError&gt; {
-<a href=#326 id=326 data-nosnippet>326</a>    <span class="kw">use crate</span>::{
-<a href=#327 id=327 data-nosnippet>327</a>        io::source_client::tile_cache::CachedTileFailure, projection::body::Body,
-<a href=#328 id=328 data-nosnippet>328</a>        raster::transferables::LayerRaster,
-<a href=#329 id=329 data-nosnippet>329</a>    };
-<a href=#330 id=330 data-nosnippet>330</a>    <span class="kw">let </span>source = RasterSourceId::new(group.source_name.clone());
-<a href=#331 id=331 data-nosnippet>331</a>    <span class="kw">let </span>circumference = Body::EARTH.circumference_meters();
-<a href=#332 id=332 data-nosnippet>332</a>    <span class="kw">let </span>loaded = <span class="kw">crate</span>::terrain::dem::cache::load_dem_tile(
-<a href=#333 id=333 data-nosnippet>333</a>        client.assets(),
-<a href=#334 id=334 data-nosnippet>334</a>        client,
-<a href=#335 id=335 data-nosnippet>335</a>        <span class="kw-2">&amp;</span>group.source,
-<a href=#336 id=336 data-nosnippet>336</a>        <span class="kw-2">&amp;</span>coords,
-<a href=#337 id=337 data-nosnippet>337</a>        unpack,
-<a href=#338 id=338 data-nosnippet>338</a>        circumference,
-<a href=#339 id=339 data-nosnippet>339</a>        claim,
-<a href=#340 id=340 data-nosnippet>340</a>    )
-<a href=#341 id=341 data-nosnippet>341</a>    .<span class="kw">await</span>;
-<a href=#342 id=342 data-nosnippet>342</a>    <span class="kw">let </span>disposition = loaded
-<a href=#343 id=343 data-nosnippet>343</a>        .as_ref()
-<a href=#344 id=344 data-nosnippet>344</a>        .map_or_else(RequestDisposition::from, |<span class="kw">_</span>| RequestDisposition::Complete);
-<a href=#345 id=345 data-nosnippet>345</a>    <span class="kw">match </span>loaded {
-<a href=#346 id=346 data-nosnippet>346</a>        <span class="prelude-val">Ok</span>((entry, slot)) =&gt; {
-<a href=#347 id=347 data-nosnippet>347</a>            context
-<a href=#348 id=348 data-nosnippet>348</a>                .send_back(T::LayerRaster::build_from_dem(
-<a href=#349 id=349 data-nosnippet>349</a>                    coords,
-<a href=#350 id=350 data-nosnippet>350</a>                    source,
-<a href=#351 id=351 data-nosnippet>351</a>                    std::sync::Arc::clone(<span class="kw-2">&amp;</span>entry.tile),
-<a href=#352 id=352 data-nosnippet>352</a>                    entry.circumference_meters,
-<a href=#353 id=353 data-nosnippet>353</a>                    std::sync::Arc::clone(<span class="kw-2">&amp;</span>entry.image),
-<a href=#354 id=354 data-nosnippet>354</a>                ))
-<a href=#355 id=355 data-nosnippet>355</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#356 id=356 data-nosnippet>356</a>            <span class="prelude-val">Ok</span>((disposition, slot))
-<a href=#357 id=357 data-nosnippet>357</a>        }
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="prelude-val">Err</span>(CachedTileFailure::Decode(error)) =&gt; {
-<a href=#359 id=359 data-nosnippet>359</a>            <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, %error, <span class="string">"invalid DEM raster tile"</span>);
-<a href=#360 id=360 data-nosnippet>360</a>            context
-<a href=#361 id=361 data-nosnippet>361</a>                .send_back(T::LayerRasterMissing::build_from(coords, source))
-<a href=#362 id=362 data-nosnippet>362</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#363 id=363 data-nosnippet>363</a>            <span class="prelude-val">Ok</span>((disposition, SharedTileSlot::default()))
-<a href=#364 id=364 data-nosnippet>364</a>        }
-<a href=#365 id=365 data-nosnippet>365</a>        <span class="prelude-val">Err</span>(CachedTileFailure::NotFound) =&gt; {
-<a href=#366 id=366 data-nosnippet>366</a>            <span class="macro">tracing::debug!</span>(%coords, source = %group.source_name.as_deref().unwrap_or_default(), <span class="string">"no DEM raster tile at the source"</span>);
-<a href=#367 id=367 data-nosnippet>367</a>            context
-<a href=#368 id=368 data-nosnippet>368</a>                .send_back(T::LayerRasterMissing::build_from(coords, source))
-<a href=#369 id=369 data-nosnippet>369</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#370 id=370 data-nosnippet>370</a>            <span class="prelude-val">Ok</span>((disposition, SharedTileSlot::default()))
-<a href=#371 id=371 data-nosnippet>371</a>        }
-<a href=#372 id=372 data-nosnippet>372</a>        <span class="prelude-val">Err</span>(CachedTileFailure::Transport { retryable, message }) =&gt; {
-<a href=#373 id=373 data-nosnippet>373</a>            <span class="kw">if </span>retryable {
-<a href=#374 id=374 data-nosnippet>374</a>                <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, error = %message, <span class="string">"DEM raster tile fetch failed"</span>);
-<a href=#375 id=375 data-nosnippet>375</a>            } <span class="kw">else </span>{
-<a href=#376 id=376 data-nosnippet>376</a>                <span class="macro">tracing::error!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, error = %message, <span class="string">"DEM raster tile fetch failed"</span>);
-<a href=#377 id=377 data-nosnippet>377</a>            }
-<a href=#378 id=378 data-nosnippet>378</a>            context
-<a href=#379 id=379 data-nosnippet>379</a>                .send_back(T::LayerRasterMissing::build_from(coords, source))
-<a href=#380 id=380 data-nosnippet>380</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#381 id=381 data-nosnippet>381</a>            <span class="prelude-val">Ok</span>((disposition, SharedTileSlot::default()))
-<a href=#382 id=382 data-nosnippet>382</a>        }
-<a href=#383 id=383 data-nosnippet>383</a>    }
-<a href=#384 id=384 data-nosnippet>384</a>}
-<a href=#385 id=385 data-nosnippet>385</a>
-<a href=#386 id=386 data-nosnippet>386</a><span class="doccomment">/// Sends the tile of an image source back, empty where the picture does not reach it, and
-<a href=#387 id=387 data-nosnippet>387</a>/// returns what is left to do for it.
-<a href=#388 id=388 data-nosnippet>388</a></span><span class="kw">async fn </span>send_image_tile&lt;
-<a href=#389 id=389 data-nosnippet>389</a>    T: RasterTransferables,
-<a href=#390 id=390 data-nosnippet>390</a>    HC: <span class="kw">crate</span>::io::source_client::HttpClient,
-<a href=#391 id=391 data-nosnippet>391</a>    C: Context,
-<a href=#392 id=392 data-nosnippet>392</a>&gt;(
-<a href=#393 id=393 data-nosnippet>393</a>    (client, image): (
-<a href=#394 id=394 data-nosnippet>394</a>        <span class="kw-2">&amp;</span><span class="kw">crate</span>::io::source_client::SourceClient&lt;HC&gt;,
-<a href=#395 id=395 data-nosnippet>395</a>        <span class="kw-2">&amp;</span><span class="kw">crate</span>::style::source::ImageSource,
-<a href=#396 id=396 data-nosnippet>396</a>    ),
-<a href=#397 id=397 data-nosnippet>397</a>    (coords, source): (WorldTileCoords, RasterSourceId),
-<a href=#398 id=398 data-nosnippet>398</a>    context: C,
-<a href=#399 id=399 data-nosnippet>399</a>) -&gt; <span class="prelude-ty">Result</span>&lt;RequestDisposition, ProcedureError&gt; {
-<a href=#400 id=400 data-nosnippet>400</a>    <span class="kw">use </span><span class="kw">crate</span>::raster::transferables::LayerRaster;
-<a href=#401 id=401 data-nosnippet>401</a>    <span class="kw">match </span><span class="kw">crate</span>::raster::image_source::load_tile(client, image, coords).<span class="kw">await </span>{
-<a href=#402 id=402 data-nosnippet>402</a>        <span class="prelude-val">Ok</span>(tile) =&gt; {
-<a href=#403 id=403 data-nosnippet>403</a>            <span class="comment">// A tile the picture does not reach has loaded too; it is simply empty.
-<a href=#404 id=404 data-nosnippet>404</a>            </span><span class="kw">let </span>tile = tile.unwrap_or_else(|| image::RgbaImage::new(<span class="number">1</span>, <span class="number">1</span>));
-<a href=#405 id=405 data-nosnippet>405</a>            context
-<a href=#406 id=406 data-nosnippet>406</a>                .send_back(T::LayerRaster::build_from(coords, source, tile))
-<a href=#407 id=407 data-nosnippet>407</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#408 id=408 data-nosnippet>408</a>            <span class="prelude-val">Ok</span>(RequestDisposition::Complete)
-<a href=#409 id=409 data-nosnippet>409</a>        }
-<a href=#410 id=410 data-nosnippet>410</a>        <span class="prelude-val">Err</span>(failure) =&gt; {
-<a href=#411 id=411 data-nosnippet>411</a>            context
-<a href=#412 id=412 data-nosnippet>412</a>                .send_back(T::LayerRasterMissing::build_from(coords, source))
-<a href=#413 id=413 data-nosnippet>413</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
-<a href=#414 id=414 data-nosnippet>414</a>            <span class="prelude-val">Ok</span>(RequestDisposition::from(<span class="kw-2">&amp;</span>failure))
-<a href=#415 id=415 data-nosnippet>415</a>        }
-<a href=#416 id=416 data-nosnippet>416</a>    }
-<a href=#417 id=417 data-nosnippet>417</a>}
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((
+<a href=#118 id=118 data-nosnippet>118</a>            RequestDisposition::Complete.into(),
+<a href=#119 id=119 data-nosnippet>119</a>            SharedTileSlot::default(),
+<a href=#120 id=120 data-nosnippet>120</a>        ));
+<a href=#121 id=121 data-nosnippet>121</a>    }
+<a href=#122 id=122 data-nosnippet>122</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(unpack) = dem_unpack {
+<a href=#123 id=123 data-nosnippet>123</a>        <span class="kw">if </span>group.source.format(<span class="kw-2">&amp;</span>coords).is_some() {
+<a href=#124 id=124 data-nosnippet>124</a>            <span class="kw">return </span>fetch_dem_source::&lt;T, <span class="kw">_</span>, <span class="kw">_</span>&gt;(client, group, unpack, coords, claim, context)
+<a href=#125 id=125 data-nosnippet>125</a>                .<span class="kw">await</span>;
+<a href=#126 id=126 data-nosnippet>126</a>        }
+<a href=#127 id=127 data-nosnippet>127</a>    }
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">if </span>group.source.format(<span class="kw-2">&amp;</span>coords).is_some() {
+<a href=#129 id=129 data-nosnippet>129</a>        <span class="kw">use </span><span class="kw">crate</span>::io::source_client::tile_cache::CachedTileFailure;
+<a href=#130 id=130 data-nosnippet>130</a>        <span class="kw">let </span>loaded = <span class="kw">super</span>::tile_cache::load_raster_tile(
+<a href=#131 id=131 data-nosnippet>131</a>            client.assets(),
+<a href=#132 id=132 data-nosnippet>132</a>            client,
+<a href=#133 id=133 data-nosnippet>133</a>            <span class="kw-2">&amp;</span>group.source,
+<a href=#134 id=134 data-nosnippet>134</a>            <span class="kw-2">&amp;</span>coords,
+<a href=#135 id=135 data-nosnippet>135</a>            claim,
+<a href=#136 id=136 data-nosnippet>136</a>        )
+<a href=#137 id=137 data-nosnippet>137</a>        .<span class="kw">await</span>;
+<a href=#138 id=138 data-nosnippet>138</a>        <span class="kw">let </span>ending = loaded
+<a href=#139 id=139 data-nosnippet>139</a>            .as_ref()
+<a href=#140 id=140 data-nosnippet>140</a>            .map_or_else(SourceEnding::from, |<span class="kw">_</span>| RequestDisposition::Complete.into());
+<a href=#141 id=141 data-nosnippet>141</a>        <span class="kw">match </span>loaded {
+<a href=#142 id=142 data-nosnippet>142</a>            <span class="prelude-val">Ok</span>((rgba, slot)) =&gt; {
+<a href=#143 id=143 data-nosnippet>143</a>                <span class="kw">let </span>source = RasterSourceId::new(group.source_name.clone());
+<a href=#144 id=144 data-nosnippet>144</a>                <span class="kw">let </span>owned_rgba =
+<a href=#145 id=145 data-nosnippet>145</a>                    std::sync::Arc::try_unwrap(rgba).unwrap_or_else(|arc| (<span class="kw-2">*</span>arc).clone());
+<a href=#146 id=146 data-nosnippet>146</a>                <span class="kw">let </span>delivered = run_cpu_bound_replying(context.clone(), <span class="kw">move </span>|context| {
+<a href=#147 id=147 data-nosnippet>147</a>                    ProcessRasterContext::&lt;T, <span class="kw">_</span>&gt;::new(context)
+<a href=#148 id=148 data-nosnippet>148</a>                        .finish_decoded(<span class="kw-2">&amp;</span>coords, source, owned_rgba)
+<a href=#149 id=149 data-nosnippet>149</a>                })
+<a href=#150 id=150 data-nosnippet>150</a>                .<span class="kw">await</span>;
+<a href=#151 id=151 data-nosnippet>151</a>                <span class="kw">match </span>delivered {
+<a href=#152 id=152 data-nosnippet>152</a>                    <span class="prelude-val">Ok</span>(<span class="prelude-val">Err</span>(ProcessRasterError::Send(source))) =&gt; {
+<a href=#153 id=153 data-nosnippet>153</a>                        <span class="kw">return </span><span class="prelude-val">Err</span>(ProcedureError::Send(source))
+<a href=#154 id=154 data-nosnippet>154</a>                    }
+<a href=#155 id=155 data-nosnippet>155</a>                    <span class="prelude-val">Ok</span>(<span class="kw">_</span>) =&gt; {}
+<a href=#156 id=156 data-nosnippet>156</a>                    <span class="prelude-val">Err</span>(error) =&gt; {
+<a href=#157 id=157 data-nosnippet>157</a>                        <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, %error, <span class="string">"raster tile not delivered"</span>);
+<a href=#158 id=158 data-nosnippet>158</a>                        context
+<a href=#159 id=159 data-nosnippet>159</a>                            .send_back(T::LayerRasterMissing::build_from(
+<a href=#160 id=160 data-nosnippet>160</a>                                coords,
+<a href=#161 id=161 data-nosnippet>161</a>                                RasterSourceId::new(group.source_name.clone()),
+<a href=#162 id=162 data-nosnippet>162</a>                            ))
+<a href=#163 id=163 data-nosnippet>163</a>                            .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#164 id=164 data-nosnippet>164</a>                    }
+<a href=#165 id=165 data-nosnippet>165</a>                }
+<a href=#166 id=166 data-nosnippet>166</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>((RequestDisposition::Complete.into(), slot));
+<a href=#167 id=167 data-nosnippet>167</a>            }
+<a href=#168 id=168 data-nosnippet>168</a>            <span class="prelude-val">Err</span>(CachedTileFailure::Decode(error)) =&gt; {
+<a href=#169 id=169 data-nosnippet>169</a>                <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, %error, <span class="string">"invalid raster tile"</span>);
+<a href=#170 id=170 data-nosnippet>170</a>                context
+<a href=#171 id=171 data-nosnippet>171</a>                    .send_back(T::LayerRasterMissing::build_from(
+<a href=#172 id=172 data-nosnippet>172</a>                        coords,
+<a href=#173 id=173 data-nosnippet>173</a>                        RasterSourceId::new(group.source_name.clone()),
+<a href=#174 id=174 data-nosnippet>174</a>                    ))
+<a href=#175 id=175 data-nosnippet>175</a>                    .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#176 id=176 data-nosnippet>176</a>            }
+<a href=#177 id=177 data-nosnippet>177</a>            <span class="prelude-val">Err</span>(CachedTileFailure::NotFound) =&gt; {
+<a href=#178 id=178 data-nosnippet>178</a>                <span class="macro">tracing::debug!</span>(
+<a href=#179 id=179 data-nosnippet>179</a>                    %coords,
+<a href=#180 id=180 data-nosnippet>180</a>                    source = <span class="question-mark">?</span>group.source_name,
+<a href=#181 id=181 data-nosnippet>181</a>                    <span class="string">"no raster tile at the source; the layer is empty"
+<a href=#182 id=182 data-nosnippet>182</a>                </span>);
+<a href=#183 id=183 data-nosnippet>183</a>                context
+<a href=#184 id=184 data-nosnippet>184</a>                    .send_back(&lt;T <span class="kw">as </span>RasterTransferables&gt;::LayerRasterMissing::build_from(
+<a href=#185 id=185 data-nosnippet>185</a>                        coords,
+<a href=#186 id=186 data-nosnippet>186</a>                        RasterSourceId::new(group.source_name.clone()),
+<a href=#187 id=187 data-nosnippet>187</a>                    ))
+<a href=#188 id=188 data-nosnippet>188</a>                    .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#189 id=189 data-nosnippet>189</a>            }
+<a href=#190 id=190 data-nosnippet>190</a>            <span class="prelude-val">Err</span>(CachedTileFailure::Transport {
+<a href=#191 id=191 data-nosnippet>191</a>                retryable, message, ..
+<a href=#192 id=192 data-nosnippet>192</a>            }) =&gt; {
+<a href=#193 id=193 data-nosnippet>193</a>                <span class="kw">if </span>retryable {
+<a href=#194 id=194 data-nosnippet>194</a>                    <span class="macro">tracing::warn!</span>(
+<a href=#195 id=195 data-nosnippet>195</a>                        %coords,
+<a href=#196 id=196 data-nosnippet>196</a>                        source = <span class="question-mark">?</span>group.source_name,
+<a href=#197 id=197 data-nosnippet>197</a>                        error = %message,
+<a href=#198 id=198 data-nosnippet>198</a>                        <span class="string">"raster tile fetch failed"
+<a href=#199 id=199 data-nosnippet>199</a>                    </span>);
+<a href=#200 id=200 data-nosnippet>200</a>                } <span class="kw">else </span>{
+<a href=#201 id=201 data-nosnippet>201</a>                    <span class="macro">tracing::error!</span>(
+<a href=#202 id=202 data-nosnippet>202</a>                        %coords,
+<a href=#203 id=203 data-nosnippet>203</a>                        source = <span class="question-mark">?</span>group.source_name,
+<a href=#204 id=204 data-nosnippet>204</a>                        error = %message,
+<a href=#205 id=205 data-nosnippet>205</a>                        <span class="string">"raster tile fetch failed"
+<a href=#206 id=206 data-nosnippet>206</a>                    </span>);
+<a href=#207 id=207 data-nosnippet>207</a>                }
+<a href=#208 id=208 data-nosnippet>208</a>                context
+<a href=#209 id=209 data-nosnippet>209</a>                    .send_back(&lt;T <span class="kw">as </span>RasterTransferables&gt;::LayerRasterMissing::build_from(
+<a href=#210 id=210 data-nosnippet>210</a>                        coords,
+<a href=#211 id=211 data-nosnippet>211</a>                        RasterSourceId::new(group.source_name.clone()),
+<a href=#212 id=212 data-nosnippet>212</a>                    ))
+<a href=#213 id=213 data-nosnippet>213</a>                    .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#214 id=214 data-nosnippet>214</a>            }
+<a href=#215 id=215 data-nosnippet>215</a>        }
+<a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((ending, SharedTileSlot::default()));
+<a href=#217 id=217 data-nosnippet>217</a>    }
+<a href=#218 id=218 data-nosnippet>218</a>
+<a href=#219 id=219 data-nosnippet>219</a>    <span class="kw">let </span>data = <span class="kw">match </span>client.fetch(<span class="kw-2">&amp;</span>coords, <span class="kw-2">&amp;</span>group.source).<span class="kw">await </span>{
+<a href=#220 id=220 data-nosnippet>220</a>        <span class="prelude-val">Ok</span>(data) =&gt; data,
+<a href=#221 id=221 data-nosnippet>221</a>        <span class="prelude-val">Err</span>(error) =&gt; {
+<a href=#222 id=222 data-nosnippet>222</a>            <span class="kw">let </span>ending = SourceEnding::from(<span class="kw-2">&amp;</span>error);
+<a href=#223 id=223 data-nosnippet>223</a>            <span class="kw">if </span>ending.disposition == RequestDisposition::Complete {
+<a href=#224 id=224 data-nosnippet>224</a>                <span class="macro">tracing::debug!</span>(
+<a href=#225 id=225 data-nosnippet>225</a>                    %coords,
+<a href=#226 id=226 data-nosnippet>226</a>                    source = <span class="question-mark">?</span>group.source_name,
+<a href=#227 id=227 data-nosnippet>227</a>                    <span class="string">"no raster tile at the source; the layer is empty"
+<a href=#228 id=228 data-nosnippet>228</a>                </span>);
+<a href=#229 id=229 data-nosnippet>229</a>            } <span class="kw">else if </span>ending.disposition == RequestDisposition::Retry {
+<a href=#230 id=230 data-nosnippet>230</a>                <span class="macro">tracing::warn!</span>(
+<a href=#231 id=231 data-nosnippet>231</a>                    %coords,
+<a href=#232 id=232 data-nosnippet>232</a>                    source = <span class="question-mark">?</span>group.source_name,
+<a href=#233 id=233 data-nosnippet>233</a>                    error = %error.describe(),
+<a href=#234 id=234 data-nosnippet>234</a>                    <span class="string">"raster tile fetch failed"
+<a href=#235 id=235 data-nosnippet>235</a>                </span>);
+<a href=#236 id=236 data-nosnippet>236</a>            } <span class="kw">else </span>{
+<a href=#237 id=237 data-nosnippet>237</a>                <span class="macro">tracing::error!</span>(
+<a href=#238 id=238 data-nosnippet>238</a>                    %coords,
+<a href=#239 id=239 data-nosnippet>239</a>                    source = <span class="question-mark">?</span>group.source_name,
+<a href=#240 id=240 data-nosnippet>240</a>                    error = %error.describe(),
+<a href=#241 id=241 data-nosnippet>241</a>                    <span class="string">"raster tile fetch failed"
+<a href=#242 id=242 data-nosnippet>242</a>                </span>);
+<a href=#243 id=243 data-nosnippet>243</a>            }
+<a href=#244 id=244 data-nosnippet>244</a>
+<a href=#245 id=245 data-nosnippet>245</a>            context
+<a href=#246 id=246 data-nosnippet>246</a>                .send_back(&lt;T <span class="kw">as </span>RasterTransferables&gt;::LayerRasterMissing::build_from(
+<a href=#247 id=247 data-nosnippet>247</a>                    coords,
+<a href=#248 id=248 data-nosnippet>248</a>                    RasterSourceId::new(group.source_name.clone()),
+<a href=#249 id=249 data-nosnippet>249</a>                ))
+<a href=#250 id=250 data-nosnippet>250</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#251 id=251 data-nosnippet>251</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>((ending, SharedTileSlot::default()));
+<a href=#252 id=252 data-nosnippet>252</a>        }
+<a href=#253 id=253 data-nosnippet>253</a>    };
+<a href=#254 id=254 data-nosnippet>254</a>    <span class="kw">let </span>request = RasterTileRequest {
+<a href=#255 id=255 data-nosnippet>255</a>        coords,
+<a href=#256 id=256 data-nosnippet>256</a>        source: RasterSourceId::new(group.source_name.clone()),
+<a href=#257 id=257 data-nosnippet>257</a>    };
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="kw">if </span>data.is_empty() {
+<a href=#259 id=259 data-nosnippet>259</a>        context
+<a href=#260 id=260 data-nosnippet>260</a>            .send_back(T::LayerRaster::build_from(
+<a href=#261 id=261 data-nosnippet>261</a>                request.coords,
+<a href=#262 id=262 data-nosnippet>262</a>                request.source,
+<a href=#263 id=263 data-nosnippet>263</a>                image::RgbaImage::new(<span class="number">0</span>, <span class="number">0</span>),
+<a href=#264 id=264 data-nosnippet>264</a>            ))
+<a href=#265 id=265 data-nosnippet>265</a>            .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((
+<a href=#267 id=267 data-nosnippet>267</a>            RequestDisposition::Complete.into(),
+<a href=#268 id=268 data-nosnippet>268</a>            SharedTileSlot::default(),
+<a href=#269 id=269 data-nosnippet>269</a>        ));
+<a href=#270 id=270 data-nosnippet>270</a>    }
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="kw">let </span>processed = run_cpu_bound_replying(context.clone(), <span class="kw">move </span>|context| {
+<a href=#273 id=273 data-nosnippet>273</a>        <span class="kw">let </span><span class="kw-2">mut </span>process_context = ProcessRasterContext::&lt;T, <span class="kw">_</span>&gt;::new(context);
+<a href=#274 id=274 data-nosnippet>274</a>        process_raster_tile(<span class="kw-2">&amp;</span>data, request, <span class="kw-2">&amp;mut </span>process_context)
+<a href=#275 id=275 data-nosnippet>275</a>    })
+<a href=#276 id=276 data-nosnippet>276</a>    .<span class="kw">await
+<a href=#277 id=277 data-nosnippet>277</a>    </span>.map_err(ProcessRasterError::CpuWork)
+<a href=#278 id=278 data-nosnippet>278</a>    .and_then(|processed| processed);
+<a href=#279 id=279 data-nosnippet>279</a>    <span class="attr">#[cfg(target_arch = <span class="string">"wasm32"</span>)]
+<a href=#280 id=280 data-nosnippet>280</a>    </span><span class="kw">let </span>(processed, fallback_slot) = {
+<a href=#281 id=281 data-nosnippet>281</a>        <span class="kw">let </span>slot = claim.acquire_once().<span class="kw">await</span>;
+<a href=#282 id=282 data-nosnippet>282</a>        <span class="attr">#[cfg(target_feature = <span class="string">"atomics"</span>)]
+<a href=#283 id=283 data-nosnippet>283</a>        </span><span class="kw">let </span>_heavy = <span class="kw">crate</span>::io::source_client::limiter::acquire_heavy_tile_slot().<span class="kw">await</span>;
+<a href=#284 id=284 data-nosnippet>284</a>        <span class="kw">let </span>res = <span class="kw">match </span><span class="kw">crate</span>::platform::decode_rgba_bytes(<span class="kw-2">&amp;</span>data).<span class="kw">await </span>{
+<a href=#285 id=285 data-nosnippet>285</a>            <span class="prelude-val">Ok</span>(rgba) =&gt; run_cpu_bound_replying(context.clone(), <span class="kw">move </span>|context| {
+<a href=#286 id=286 data-nosnippet>286</a>                ProcessRasterContext::&lt;T, <span class="kw">_</span>&gt;::new(context).finish_decoded(
+<a href=#287 id=287 data-nosnippet>287</a>                    <span class="kw-2">&amp;</span>request.coords,
+<a href=#288 id=288 data-nosnippet>288</a>                    request.source,
+<a href=#289 id=289 data-nosnippet>289</a>                    rgba,
+<a href=#290 id=290 data-nosnippet>290</a>                )
+<a href=#291 id=291 data-nosnippet>291</a>            })
+<a href=#292 id=292 data-nosnippet>292</a>            .<span class="kw">await
+<a href=#293 id=293 data-nosnippet>293</a>            </span>.map_err(ProcessRasterError::CpuWork)
+<a href=#294 id=294 data-nosnippet>294</a>            .and_then(|processed| processed),
+<a href=#295 id=295 data-nosnippet>295</a>            <span class="prelude-val">Err</span>(reason) =&gt; <span class="prelude-val">Err</span>(ProcessRasterError::Decoding {
+<a href=#296 id=296 data-nosnippet>296</a>                source: image::ImageError::Decoding(image::error::DecodingError::new(
+<a href=#297 id=297 data-nosnippet>297</a>                    image::error::ImageFormatHint::Unknown,
+<a href=#298 id=298 data-nosnippet>298</a>                    reason,
+<a href=#299 id=299 data-nosnippet>299</a>                )),
+<a href=#300 id=300 data-nosnippet>300</a>            }),
+<a href=#301 id=301 data-nosnippet>301</a>        };
+<a href=#302 id=302 data-nosnippet>302</a>        (res, slot)
+<a href=#303 id=303 data-nosnippet>303</a>    };
+<a href=#304 id=304 data-nosnippet>304</a>    <span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#305 id=305 data-nosnippet>305</a>    </span><span class="kw">let </span>fallback_slot = SharedTileSlot::default();
+<a href=#306 id=306 data-nosnippet>306</a>    <span class="kw">let </span>ending = <span class="kw">match </span>processed {
+<a href=#307 id=307 data-nosnippet>307</a>        <span class="prelude-val">Ok</span>(()) =&gt; RequestDisposition::Complete.into(),
+<a href=#308 id=308 data-nosnippet>308</a>        <span class="prelude-val">Err</span>(ProcessRasterError::Send(source)) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(ProcedureError::Send(source)),
+<a href=#309 id=309 data-nosnippet>309</a>        <span class="prelude-val">Err</span>(error @ (ProcessRasterError::Decoding { .. } | ProcessRasterError::CpuWork(<span class="kw">_</span>))) =&gt; {
+<a href=#310 id=310 data-nosnippet>310</a>            <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, %error, <span class="string">"invalid raster tile"</span>);
+<a href=#311 id=311 data-nosnippet>311</a>            context
+<a href=#312 id=312 data-nosnippet>312</a>                .send_back(T::LayerRasterMissing::build_from(
+<a href=#313 id=313 data-nosnippet>313</a>                    coords,
+<a href=#314 id=314 data-nosnippet>314</a>                    RasterSourceId::new(group.source_name.clone()),
+<a href=#315 id=315 data-nosnippet>315</a>                ))
+<a href=#316 id=316 data-nosnippet>316</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#317 id=317 data-nosnippet>317</a>            RequestDisposition::Failed.into()
+<a href=#318 id=318 data-nosnippet>318</a>        }
+<a href=#319 id=319 data-nosnippet>319</a>    };
+<a href=#320 id=320 data-nosnippet>320</a>    <span class="prelude-val">Ok</span>((ending, fallback_slot))
+<a href=#321 id=321 data-nosnippet>321</a>}
+<a href=#322 id=322 data-nosnippet>322</a>
+<a href=#323 id=323 data-nosnippet>323</a><span class="doccomment">/// Fetches, PNG-decodes, and despikes a `raster-dem` source tile on a worker through the shared
+<a href=#324 id=324 data-nosnippet>324</a>/// [`AssetCache`](crate::io::source_client::AssetCache), sharing the decoded [`DemTile`](crate::terrain::DemTile)
+<a href=#325 id=325 data-nosnippet>325</a>/// with 3D terrain when both reference the same source.
+<a href=#326 id=326 data-nosnippet>326</a></span><span class="kw">async fn </span>fetch_dem_source&lt;T: RasterTransferables, HC: HttpClient, C: Context&gt;(
+<a href=#327 id=327 data-nosnippet>327</a>    client: <span class="kw-2">&amp;</span>SourceClient&lt;HC&gt;,
+<a href=#328 id=328 data-nosnippet>328</a>    group: SourceLayerGroup,
+<a href=#329 id=329 data-nosnippet>329</a>    unpack: [f64; <span class="number">4</span>],
+<a href=#330 id=330 data-nosnippet>330</a>    coords: WorldTileCoords,
+<a href=#331 id=331 data-nosnippet>331</a>    claim: <span class="kw-2">&amp;</span>SharedTileClaim,
+<a href=#332 id=332 data-nosnippet>332</a>    context: C,
+<a href=#333 id=333 data-nosnippet>333</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(SourceEnding, SharedTileSlot), ProcedureError&gt; {
+<a href=#334 id=334 data-nosnippet>334</a>    <span class="kw">use crate</span>::{
+<a href=#335 id=335 data-nosnippet>335</a>        io::source_client::tile_cache::CachedTileFailure, projection::body::Body,
+<a href=#336 id=336 data-nosnippet>336</a>        raster::transferables::LayerRaster,
+<a href=#337 id=337 data-nosnippet>337</a>    };
+<a href=#338 id=338 data-nosnippet>338</a>    <span class="kw">let </span>source = RasterSourceId::new(group.source_name.clone());
+<a href=#339 id=339 data-nosnippet>339</a>    <span class="kw">let </span>circumference = Body::EARTH.circumference_meters();
+<a href=#340 id=340 data-nosnippet>340</a>    <span class="kw">let </span>loaded = <span class="kw">crate</span>::terrain::dem::cache::load_dem_tile(
+<a href=#341 id=341 data-nosnippet>341</a>        client.assets(),
+<a href=#342 id=342 data-nosnippet>342</a>        client,
+<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw-2">&amp;</span>group.source,
+<a href=#344 id=344 data-nosnippet>344</a>        <span class="kw-2">&amp;</span>coords,
+<a href=#345 id=345 data-nosnippet>345</a>        unpack,
+<a href=#346 id=346 data-nosnippet>346</a>        circumference,
+<a href=#347 id=347 data-nosnippet>347</a>        claim,
+<a href=#348 id=348 data-nosnippet>348</a>    )
+<a href=#349 id=349 data-nosnippet>349</a>    .<span class="kw">await</span>;
+<a href=#350 id=350 data-nosnippet>350</a>    <span class="kw">let </span>ending = loaded
+<a href=#351 id=351 data-nosnippet>351</a>        .as_ref()
+<a href=#352 id=352 data-nosnippet>352</a>        .map_or_else(SourceEnding::from, |<span class="kw">_</span>| RequestDisposition::Complete.into());
+<a href=#353 id=353 data-nosnippet>353</a>    <span class="kw">match </span>loaded {
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="prelude-val">Ok</span>((entry, slot)) =&gt; {
+<a href=#355 id=355 data-nosnippet>355</a>            context
+<a href=#356 id=356 data-nosnippet>356</a>                .send_back(T::LayerRaster::build_from_dem(
+<a href=#357 id=357 data-nosnippet>357</a>                    coords,
+<a href=#358 id=358 data-nosnippet>358</a>                    source,
+<a href=#359 id=359 data-nosnippet>359</a>                    std::sync::Arc::clone(<span class="kw-2">&amp;</span>entry.tile),
+<a href=#360 id=360 data-nosnippet>360</a>                    entry.circumference_meters,
+<a href=#361 id=361 data-nosnippet>361</a>                    std::sync::Arc::clone(<span class="kw-2">&amp;</span>entry.image),
+<a href=#362 id=362 data-nosnippet>362</a>                ))
+<a href=#363 id=363 data-nosnippet>363</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#364 id=364 data-nosnippet>364</a>            <span class="prelude-val">Ok</span>((ending, slot))
+<a href=#365 id=365 data-nosnippet>365</a>        }
+<a href=#366 id=366 data-nosnippet>366</a>        <span class="prelude-val">Err</span>(CachedTileFailure::Decode(error)) =&gt; {
+<a href=#367 id=367 data-nosnippet>367</a>            <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, %error, <span class="string">"invalid DEM raster tile"</span>);
+<a href=#368 id=368 data-nosnippet>368</a>            context
+<a href=#369 id=369 data-nosnippet>369</a>                .send_back(T::LayerRasterMissing::build_from(coords, source))
+<a href=#370 id=370 data-nosnippet>370</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#371 id=371 data-nosnippet>371</a>            <span class="prelude-val">Ok</span>((ending, SharedTileSlot::default()))
+<a href=#372 id=372 data-nosnippet>372</a>        }
+<a href=#373 id=373 data-nosnippet>373</a>        <span class="prelude-val">Err</span>(CachedTileFailure::NotFound) =&gt; {
+<a href=#374 id=374 data-nosnippet>374</a>            <span class="macro">tracing::debug!</span>(%coords, source = %group.source_name.as_deref().unwrap_or_default(), <span class="string">"no DEM raster tile at the source"</span>);
+<a href=#375 id=375 data-nosnippet>375</a>            context
+<a href=#376 id=376 data-nosnippet>376</a>                .send_back(T::LayerRasterMissing::build_from(coords, source))
+<a href=#377 id=377 data-nosnippet>377</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#378 id=378 data-nosnippet>378</a>            <span class="prelude-val">Ok</span>((ending, SharedTileSlot::default()))
+<a href=#379 id=379 data-nosnippet>379</a>        }
+<a href=#380 id=380 data-nosnippet>380</a>        <span class="prelude-val">Err</span>(CachedTileFailure::Transport {
+<a href=#381 id=381 data-nosnippet>381</a>            retryable, message, ..
+<a href=#382 id=382 data-nosnippet>382</a>        }) =&gt; {
+<a href=#383 id=383 data-nosnippet>383</a>            <span class="kw">if </span>retryable {
+<a href=#384 id=384 data-nosnippet>384</a>                <span class="macro">tracing::warn!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, error = %message, <span class="string">"DEM raster tile fetch failed"</span>);
+<a href=#385 id=385 data-nosnippet>385</a>            } <span class="kw">else </span>{
+<a href=#386 id=386 data-nosnippet>386</a>                <span class="macro">tracing::error!</span>(%coords, source = <span class="question-mark">?</span>group.source_name, error = %message, <span class="string">"DEM raster tile fetch failed"</span>);
+<a href=#387 id=387 data-nosnippet>387</a>            }
+<a href=#388 id=388 data-nosnippet>388</a>            context
+<a href=#389 id=389 data-nosnippet>389</a>                .send_back(T::LayerRasterMissing::build_from(coords, source))
+<a href=#390 id=390 data-nosnippet>390</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#391 id=391 data-nosnippet>391</a>            <span class="prelude-val">Ok</span>((ending, SharedTileSlot::default()))
+<a href=#392 id=392 data-nosnippet>392</a>        }
+<a href=#393 id=393 data-nosnippet>393</a>    }
+<a href=#394 id=394 data-nosnippet>394</a>}
+<a href=#395 id=395 data-nosnippet>395</a>
+<a href=#396 id=396 data-nosnippet>396</a><span class="doccomment">/// Sends the tile of an image source back, empty where the picture does not reach it, and
+<a href=#397 id=397 data-nosnippet>397</a>/// returns what is left to do for it.
+<a href=#398 id=398 data-nosnippet>398</a></span><span class="kw">async fn </span>send_image_tile&lt;
+<a href=#399 id=399 data-nosnippet>399</a>    T: RasterTransferables,
+<a href=#400 id=400 data-nosnippet>400</a>    HC: <span class="kw">crate</span>::io::source_client::HttpClient,
+<a href=#401 id=401 data-nosnippet>401</a>    C: Context,
+<a href=#402 id=402 data-nosnippet>402</a>&gt;(
+<a href=#403 id=403 data-nosnippet>403</a>    (client, image): (
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="kw-2">&amp;</span><span class="kw">crate</span>::io::source_client::SourceClient&lt;HC&gt;,
+<a href=#405 id=405 data-nosnippet>405</a>        <span class="kw-2">&amp;</span><span class="kw">crate</span>::style::source::ImageSource,
+<a href=#406 id=406 data-nosnippet>406</a>    ),
+<a href=#407 id=407 data-nosnippet>407</a>    (coords, source): (WorldTileCoords, RasterSourceId),
+<a href=#408 id=408 data-nosnippet>408</a>    context: C,
+<a href=#409 id=409 data-nosnippet>409</a>) -&gt; <span class="prelude-ty">Result</span>&lt;SourceEnding, ProcedureError&gt; {
+<a href=#410 id=410 data-nosnippet>410</a>    <span class="kw">use </span><span class="kw">crate</span>::raster::transferables::LayerRaster;
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">match </span><span class="kw">crate</span>::raster::image_source::load_tile(client, image, coords).<span class="kw">await </span>{
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="prelude-val">Ok</span>(tile) =&gt; {
+<a href=#413 id=413 data-nosnippet>413</a>            <span class="comment">// A tile the picture does not reach has loaded too; it is simply empty.
+<a href=#414 id=414 data-nosnippet>414</a>            </span><span class="kw">let </span>tile = tile.unwrap_or_else(|| image::RgbaImage::new(<span class="number">1</span>, <span class="number">1</span>));
+<a href=#415 id=415 data-nosnippet>415</a>            context
+<a href=#416 id=416 data-nosnippet>416</a>                .send_back(T::LayerRaster::build_from(coords, source, tile))
+<a href=#417 id=417 data-nosnippet>417</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#418 id=418 data-nosnippet>418</a>            <span class="prelude-val">Ok</span>(RequestDisposition::Complete.into())
+<a href=#419 id=419 data-nosnippet>419</a>        }
+<a href=#420 id=420 data-nosnippet>420</a>        <span class="prelude-val">Err</span>(failure) =&gt; {
+<a href=#421 id=421 data-nosnippet>421</a>            context
+<a href=#422 id=422 data-nosnippet>422</a>                .send_back(T::LayerRasterMissing::build_from(coords, source))
+<a href=#423 id=423 data-nosnippet>423</a>                .map_err(ProcedureError::Send)<span class="question-mark">?</span>;
+<a href=#424 id=424 data-nosnippet>424</a>            <span class="prelude-val">Ok</span>(SourceEnding::from(<span class="kw-2">&amp;</span>failure))
+<a href=#425 id=425 data-nosnippet>425</a>        }
+<a href=#426 id=426 data-nosnippet>426</a>    }
+<a href=#427 id=427 data-nosnippet>427</a>}
 </code></pre></div></section></main></body></html>
