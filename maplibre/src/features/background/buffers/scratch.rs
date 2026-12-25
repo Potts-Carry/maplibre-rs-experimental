@@ -359,7 +359,7 @@ impl BackgroundGpuBuffers {
         self.scratch.clear_globe_tiles()
     }
 
-    /// Moves staged CPU instance/opaque sets into published [`BackgroundBuffers`] state.
+    /// Moves staged CPU instance/opaque sets into published [`BackgroundBuffers`](super::BackgroundBuffers) state.
     pub(crate) fn apply_published_state(
         &mut self,
         instances: &mut rustc_hash::FxHashMap<crate::style::StyleLayerId, u32>,

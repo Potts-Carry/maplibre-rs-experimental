@@ -51,7 +51,8 @@ pub(crate) fn select_targets_as(
     )
 }
 
-/// [`select_targets_as`] with an explicit descendant depth cap (e.g. `3` under steep pitch).
+/// Pairs every view tile with the source tiles that hold its data, checking raster missing state,
+/// with an explicit descendant depth cap (e.g. `3` under steep pitch).
 pub(crate) fn select_targets_as_with_depth(
     coords: impl Iterator<Item = WorldTileCoords>,
     style: &Style,

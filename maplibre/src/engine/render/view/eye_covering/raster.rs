@@ -75,6 +75,23 @@ pub fn raster_source_regions(
     Ok(regions)
 }
 
+/// The finest zoom with resident tiles among the raster sources `style` uses, or `0`.
+#[cfg(feature = "raster")]
+fn finest_resident_raster_zoom(style: &Style, world: &World) -> u8 {
+    use crate::{raster::resource::RasterResources, render::eventually::Eventually};
+
+    let Some(Eventually::Initialized(resources)) =
+        world.resources.get::<Eventually<RasterResources>>()
+    else {
+        return 0;
+    };
+    raster_source_layer_indices(style)
+        .iter()
+        .filter_map(|(name, _)| resources.finest_resident_zoom(&RasterSourceId::new(name.clone())))
+        .max()
+        .unwrap_or(0)
+}
+
 pub(crate) fn promote_terrain_to_resident_detail(
     request: &mut CoveringRequest,
     style: &Style,
@@ -87,27 +104,13 @@ pub(crate) fn promote_terrain_to_resident_detail(
     {
         return;
     }
-    let mut finest = world
+    let finest = world
         .resources
         .get::<crate::terrain::coverage::TerrainCoverageIndex>()
         .and_then(|idx| idx.finest_zoom())
         .unwrap_or(0);
     #[cfg(feature = "raster")]
-    if let Some(resources) = world
-        .resources
-        .get::<crate::render::eventually::Eventually<crate::raster::resource::RasterResources>>()
-        .and_then(|res| match res {
-            crate::render::eventually::Eventually::Initialized(res) => Some(res),
-            crate::render::eventually::Eventually::Uninitialized => None,
-        })
-    {
-        for (source_name, _) in raster_source_layer_indices(style).iter() {
-            let source = RasterSourceId::new(source_name.clone());
-            if let Some(z) = resources.finest_resident_zoom(&source) {
-                finest = finest.max(z);
-            }
-        }
-    }
+    let finest = finest.max(finest_resident_raster_zoom(style, world));
     #[cfg(not(feature = "raster"))]
     let _ = style;
     let level = request
