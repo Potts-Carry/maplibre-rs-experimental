@@ -24,9 +24,62 @@ pub(super) fn source_shapes<T: HasTile>(
 }
 
 /// Candidate source tile selection holding a single tile without heap allocation.
-pub(super) enum CoverTiles {
+pub(crate) enum CoverTiles {
     Single(WorldTileCoords),
     Many(Vec<WorldTileCoords>),
+}
+
+impl CoverTiles {
+    pub(crate) fn into_vec(self) -> Vec<WorldTileCoords> {
+        match self {
+            Self::Single(tile) => vec![tile],
+            Self::Many(tiles) => tiles,
+        }
+    }
+}
+
+/// The loaded tiles that are drawn for `coords`: itself, or finer ones that cover it, or the
+/// nearest coarser one behind whatever finer ones there are at most `max_child_depth` levels
+/// down.
+///
+/// What is uploaded and requested for a tile follows this too, so that whatever is drawn in its
+/// place is as new as the tile would be.
+pub(crate) fn cover<T: HasTile>(
+    container: &T,
+    coords: WorldTileCoords,
+    world: &World,
+    max_child_depth: usize,
+) -> Option<CoverTiles> {
+    if container.has_tile(coords, world) {
+        return Some(CoverTiles::Single(coords));
+    }
+    let complete_depth = COMPLETE_CHILDREN_SEARCH_DEPTH.min(max_child_depth);
+    if let Some(children) = container.get_complete_children(coords, world, complete_depth) {
+        return (!children.is_empty()).then_some(CoverTiles::Many(children));
+    }
+    let parent = container.get_available_parent(coords, world);
+    // Before one with only a part of its data, finer tiles are worth as much as before none.
+    let partial_depth = if parent.is_some_and(|parent| container.has_tile(parent, world)) {
+        complete_depth
+    } else {
+        CHILDREN_SEARCH_DEPTH.min(max_child_depth)
+    };
+    let partial = container
+        .get_available_children(coords, world, partial_depth)
+        .filter(|tiles| !tiles.is_empty());
+    match (parent, partial) {
+        (Some(parent), Some(children)) => {
+            // Coarser backdrop first; TileMaskItem sorts coarse-to-fine so finer child
+            // quadrants overwrite the parent's stencil without double-blending.
+            let mut tiles = Vec::with_capacity(1 + children.len());
+            tiles.push(parent);
+            tiles.extend(children);
+            Some(CoverTiles::Many(tiles))
+        }
+        (Some(parent), None) => Some(CoverTiles::Single(parent)),
+        (None, Some(children)) => Some(CoverTiles::Many(children)),
+        (None, None) => None,
+    }
 }
 
 pub(super) fn source_shapes_bounded<T: HasTile>(
@@ -40,40 +93,7 @@ pub(super) fn source_shapes_bounded<T: HasTile>(
     let max_child_depth = max_zoom.map_or(usize::MAX, |max_z| {
         usize::from(max_z.saturating_sub(u8::from(coords.z)))
     });
-    let cover = if container.has_tile(coords, world) {
-        Some(CoverTiles::Single(coords))
-    } else if let Some(children) = container.get_complete_children(
-        coords,
-        world,
-        COMPLETE_CHILDREN_SEARCH_DEPTH.min(max_child_depth),
-    ) {
-        (!children.is_empty()).then_some(CoverTiles::Many(children))
-    } else {
-        let parent = container.get_available_parent(coords, world);
-        let partial_depth = if parent.is_some() {
-            COMPLETE_CHILDREN_SEARCH_DEPTH
-        } else {
-            CHILDREN_SEARCH_DEPTH
-        }
-        .min(max_child_depth);
-        let partial = container
-            .get_available_children(coords, world, partial_depth)
-            .filter(|tiles| !tiles.is_empty());
-        match (parent, partial) {
-            (Some(parent), Some(children)) => {
-                // Coarser backdrop first; TileMaskItem sorts coarse-to-fine so finer child
-                // quadrants overwrite the parent's stencil without double-blending.
-                let mut tiles = Vec::with_capacity(1 + children.len());
-                tiles.push(parent);
-                tiles.extend(children);
-                Some(CoverTiles::Many(tiles))
-            }
-            (Some(parent), None) => Some(CoverTiles::Single(parent)),
-            (None, Some(children)) => Some(CoverTiles::Many(children)),
-            (None, None) => None,
-        }
-    };
-    match cover {
+    match cover(container, coords, world, max_child_depth) {
         Some(tiles) => selected_shapes(coords, tiles, zoom, used_parents),
         None => SourceShapes::None,
     }
