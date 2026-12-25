@@ -255,11 +255,13 @@ fn reload_clears_stale_image_layers_and_scopes_refresh_to_image_source() {
     assert!(tile_retry::source_pending_refresh(
         &world,
         jfk_tile,
+        RequestKind::Raster,
         Some("procedure_plate")
     ));
     assert!(!tile_retry::source_pending_refresh(
         &world,
         jfk_tile,
+        RequestKind::Raster,
         Some("satellite")
     ));
 }

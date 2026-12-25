@@ -346,7 +346,11 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 issued_any = true;
 
                 let only_sources = if evicted_gpu {
-                    drop(tile_retry::take_refresh_sources(world, coords));
+                    drop(tile_retry::take_refresh_sources(
+                        world,
+                        coords,
+                        RequestKind::Vector,
+                    ));
                     None
                 } else {
                     refresh_only(world, style, coords, laid_out_for)
@@ -387,7 +391,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                     && !crate::sdf::provided::awaiting(world)
                     && crate::io::tile_backpressure::tiles_in_flight(world) == 0
                     && !tile_retry::needs_frame(world)
-                    && tile_retry::next_retry_delay(world).is_none();
+                    && !tile_retry::awaits_retry(world);
                 self.memo = Some(RequestMemo {
                     key,
                     computed: memo_computed,
@@ -433,7 +437,7 @@ fn refresh_only(
     coords: crate::coords::WorldTileCoords,
     (overscaled_zoom, pixel_ratio): (Option<u8>, f32),
 ) -> Option<Vec<String>> {
-    let sources = tile_retry::take_refresh_sources(world, coords)?;
+    let sources = tile_retry::take_refresh_sources(world, coords, RequestKind::Vector)?;
     let tile = world.tiles.query::<&VectorLayerBucketComponent>(coords)?;
     let complete = tile.done
         && !tile.failed

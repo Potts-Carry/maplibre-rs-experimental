@@ -184,4 +184,8 @@ impl<HC: HttpClient> HttpClient for PmtilesClient<HC> {
         }
         self.inner.fetch_response_with_status(req, status).await
     }
+
+    async fn forget_response(&self, req: &HttpRequest) {
+        self.inner.forget_response(req).await;
+    }
 }

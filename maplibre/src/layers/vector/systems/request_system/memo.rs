@@ -133,7 +133,7 @@ pub(super) fn check_settled_unchanged(
                 && !crate::sdf::provided::awaiting(world)
                 && crate::io::tile_backpressure::tiles_in_flight(world) == 0
                 && !crate::io::tile_retry::needs_frame(world)
-                && crate::io::tile_retry::next_retry_delay(world).is_none()
+                && !crate::io::tile_retry::awaits_retry(world)
         })
     });
     (settled, drapes.is_empty())

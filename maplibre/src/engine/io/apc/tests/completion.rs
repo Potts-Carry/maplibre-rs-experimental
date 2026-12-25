@@ -66,7 +66,7 @@ async fn corrupt_vector_source_finishes_after_reporting_missing_layers() {
     );
     assert_eq!(
         outcome.disposition,
-        crate::io::tile_retry::RequestDisposition::Complete
+        crate::io::tile_retry::RequestDisposition::Failed
     );
     assert!(messages[0].has_tag(DefaultLayerMissing::message_tag()));
     assert!(messages[1].has_tag(DefaultTileTessellated::message_tag()));

@@ -183,6 +183,11 @@ path = "tests/headless/headless_symbol_render.rs"
 required-features = ["headless"]
 
 [[test]]
+name = "failed_tiles"
+path = "tests/headless/failed_tiles.rs"
+required-features = ["headless", "thread-safe-futures"]
+
+[[test]]
 name = "globe_polar_atmosphere"
 path = "tests/headless/globe_polar_atmosphere.rs"
 required-features = ["headless"]

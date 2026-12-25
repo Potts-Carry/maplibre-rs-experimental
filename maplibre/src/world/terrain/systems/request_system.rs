@@ -331,17 +331,13 @@ pub fn fetch_dem_apc<K: OffscreenKernel, T: DemTransferables, C: Context + Clone
         let Some(dem) = dem_source(&style) else {
             return Ok(());
         };
-        let (context, shared_slot, retry) =
+        let (context, shared_slot, disposition) =
             load_and_send_dem::<K, T, C>(kernel, context, dem, coords).await?;
         let outcome = IntoMessage::into(TileRequestOutcome {
             coords,
             kind: RequestKind::Dem,
             attempt: Some(attempt),
-            disposition: if retry {
-                RequestDisposition::Retry
-            } else {
-                RequestDisposition::Complete
-            },
+            disposition,
         });
         context
             .send_back(outcome.with_shared_slot(shared_slot))
@@ -354,13 +350,12 @@ async fn load_and_send_dem<K: OffscreenKernel, T: DemTransferables, C: Context>(
     context: AttemptContext<C>,
     dem: crate::terrain::source::DemSource,
     coords: WorldTileCoords,
-) -> Result<(AttemptContext<C>, SharedTileSlot, bool), ProcedureError> {
+) -> Result<(AttemptContext<C>, SharedTileSlot, RequestDisposition), ProcedureError> {
     use crate::{io::source_client::tile_cache::CachedTileFailure, projection::body::Body};
     let client = kernel.source_client();
     let circumference = Body::EARTH.circumference_meters();
     let claim = SharedTileClaim::default();
-    let mut retry = false;
-    let (loaded, shared_slot) = match crate::terrain::dem::cache::load_dem_tile(
+    let answer = crate::terrain::dem::cache::load_dem_tile(
         client.assets(),
         &client,
         &dem.source,
@@ -369,8 +364,11 @@ async fn load_and_send_dem<K: OffscreenKernel, T: DemTransferables, C: Context>(
         circumference,
         &claim,
     )
-    .await
-    {
+    .await;
+    let disposition = answer
+        .as_ref()
+        .map_or_else(RequestDisposition::from, |_| RequestDisposition::Complete);
+    let (loaded, shared_slot) = match answer {
         Ok((entry, slot)) => (Some(entry), slot),
         Err(CachedTileFailure::NotFound) => {
             tracing::debug!(%coords, source = %dem.name, "no DEM tile at the source; flat");
@@ -381,7 +379,6 @@ async fn load_and_send_dem<K: OffscreenKernel, T: DemTransferables, C: Context>(
             (None, SharedTileSlot::default())
         }
         Err(CachedTileFailure::Transport { retryable, message }) => {
-            retry = retryable;
             if retryable {
                 tracing::warn!(%coords, source = %dem.name, error = %message, "DEM tile fetch failed");
             } else {
@@ -403,7 +400,7 @@ async fn load_and_send_dem<K: OffscreenKernel, T: DemTransferables, C: Context>(
             .send_back(T::LayerDemMissing::build_from(coords))
             .map_err(ProcedureError::Send),
     }?;
-    Ok((context, shared_slot, retry))
+    Ok((context, shared_slot, disposition))
 }
 
 #[cfg(test)]

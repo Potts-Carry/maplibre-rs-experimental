@@ -140,6 +140,57 @@ async fn a_retry_of_a_source_that_failed_is_not_narrowed_to_a_geojson_change_mad
     );
 }
 
+#[tokio::test]
+async fn new_geojson_data_every_second_does_not_ask_for_a_base_map_that_is_refused_by_now() {
+    let mut test = Fixture::new(Kind::Vector, false).await;
+    test.context.style = style(&test.source.url, "refused");
+    test.source.set(Response::Bytes(super::tile()));
+    let mut frames = Frames::new(&mut test);
+    test.frame(0);
+    test.receive().await;
+    frames.render(&mut test);
+    // The style changes, so the tile is made again, and by now the base map refuses it.
+    test.source.set(Response::Status(403));
+    crate::io::tile_retry::refresh(
+        &mut test.context.world,
+        crate::io::tile_retry::RequestKind::Vector,
+    );
+    let mut asked_at = Vec::new();
+    for second in 0..800 {
+        if second == 300 {
+            test.source.set(Response::Bytes(super::tile()));
+        }
+        let covered = second % 2 == 0;
+        if second > 0 {
+            let data = if covered { WORLD_POLYGON } else { NOTHING };
+            test.context
+                .set_geojson_data("shapes", inline(data))
+                .expect("set data");
+        }
+        let before = test.source.requests_for("/refused/");
+        test.frame(1 + second * 1000);
+        test.receive().await;
+        if test.source.requests_for("/refused/") > before {
+            asked_at.push(second);
+        }
+        let expected = if covered {
+            [0, 255, 0, 255]
+        } else {
+            [255, 0, 0, 255]
+        };
+        assert_center(
+            &frames.render(&mut test),
+            expected,
+            "the new data is drawn at once, over the base map that the tile keeps",
+        );
+    }
+    assert_eq!(
+        asked_at,
+        [0, 30, 90, 210, 450],
+        "the base map waits out its own pauses, which grow, until it comes"
+    );
+}
+
 /// A polygon over the north-west quarter of its tile.
 fn north_west_quarter() -> Vec<u8> {
     use geozero::mvt::{tile, Message, Tile};

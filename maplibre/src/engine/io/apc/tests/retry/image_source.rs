@@ -217,3 +217,64 @@ async fn only_the_tiles_a_picture_reaches_are_made_and_new_corners_drop_the_rest
     test.receive().await;
     assert_eq!(tiles_with_results(&test), [(1, 0), (1, 1)]);
 }
+
+#[tokio::test]
+async fn a_picture_that_changes_every_second_does_not_ask_for_a_refused_tile_beside_it() {
+    let mut test = Fixture::new(Kind::Raster, false).await;
+    let url = test.source.url.clone();
+    let corners = [
+        [-180.0, 85.0511],
+        [180.0, 85.0511],
+        [180.0, -85.0511],
+        [-180.0, -85.0511],
+    ];
+    test.context.style = serde_json::from_value(serde_json::json!({"version": 8,
+        "sources": {
+            "base": {"type": "raster", "tiles": [format!("{url}/refused/{{z}}/{{x}}/{{y}}")], "maxzoom": 0},
+            "live": {"type": "image", "url": format!("{url}/healthy/0.png"), "coordinates": corners}},
+        "layers": [
+            {"id": "base", "source": "base", "type": "raster"},
+            {"id": "live", "source": "live", "type": "raster"}]}))
+    .expect("style");
+    test.source.set(Response::Status(403));
+    let mut asked_at = Vec::new();
+    for second in (0..300).chain((300..800).step_by(10)) {
+        if second == 300 {
+            test.source.set(Response::Bytes(plain([0, 255, 0, 255])));
+        }
+        if second > 0 {
+            let next = format!("{url}/healthy/{second}.png");
+            test.context
+                .mutate_style(|style| style.update_image_source("live", next, None))
+                .expect("new picture");
+        }
+        let before = test.source.requests_for("/refused/");
+        test.frame(1 + second * 1000);
+        test.receive().await;
+        if test.source.requests_for("/refused/") > before {
+            asked_at.push(second);
+        }
+        assert!(
+            test.source.requested(&format!("/healthy/{second}.png")),
+            "each new picture is fetched at once"
+        );
+    }
+    assert_eq!(
+        asked_at,
+        [0, 30, 90, 210, 450],
+        "the refused tile waits out its own pauses, which grow, until it comes"
+    );
+    let base = crate::raster::RasterSourceId::new(Some("base".to_owned()));
+    let layers = test
+        .context
+        .world
+        .tiles
+        .query::<&RasterLayersDataComponent>(Default::default())
+        .expect("tile");
+    assert!(
+        layers.layers.iter().any(|layer| matches!(
+            layer, RasterLayerData::Available(data) if data.source == base
+        )),
+        "the tile that came again is kept"
+    );
+}
