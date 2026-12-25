@@ -269,6 +269,7 @@ const wasmPack = () => {
         'test/webgl-fallback.test.mjs',
         'test/mt-lazy-pool.test.mjs',
         'test/style-input.test.mjs',
+        'test/pmtiles-broker.test.mjs',
     ]);
     if (memoryTests.status !== 0) {
         throw new Error('Wasm instance initialization tests failed');

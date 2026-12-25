@@ -9,6 +9,8 @@ use tokio::{
 
 use super::*;
 
+mod silent_server;
+
 #[derive(Debug, thiserror::Error)]
 #[error("middleware transport wrapper: {0}")]
 struct TransportWrapper(#[source] std::io::Error);
@@ -62,7 +64,7 @@ fn non_network_middleware_errors_stay_non_retryable() {
 
 #[tokio::test]
 async fn cached_client_connect_or_dns_reqwest_error_in_middleware_is_retryable() {
-    let raw_client = Client::builder()
+    let raw_client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_millis(200))
         .build()
         .expect("reqwest client");
