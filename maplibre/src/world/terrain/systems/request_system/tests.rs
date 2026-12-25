@@ -1,5 +1,7 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
+mod turns;
+
 use super::{dem_ancestor_coords, missing_dem_fallback};
 use crate::{
     coords::{WorldTileCoords, ZoomLevel},
