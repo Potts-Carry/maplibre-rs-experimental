@@ -213,7 +213,7 @@
 <a href=#213 id=213 data-nosnippet>213</a><span class="doccomment">/// World-owned mutex wrapper around [`RenderBundleCache`] for the main render pass.
 <a href=#214 id=214 data-nosnippet>214</a>///
 <a href=#215 id=215 data-nosnippet>215</a>/// Storing the cache in [`World::resources`](crate::tcs::world::World::resources) keeps
-<a href=#216 id=216 data-nosnippet>216</a>/// [`MainPassNode`](crate::render::main_pass::MainPassNode) stateless and `Send + Sync` on
+<a href=#216 id=216 data-nosnippet>216</a>/// `MainPassNode` stateless and `Send + Sync` on
 <a href=#217 id=217 data-nosnippet>217</a>/// `wasm32`, where [`wgpu::RenderBundle`] wraps `!Send` WebGPU handles.
 <a href=#218 id=218 data-nosnippet>218</a></span><span class="attr">#[derive(Default)]
 <a href=#219 id=219 data-nosnippet>219</a></span><span class="kw">pub struct </span>MainPassBundleCache(<span class="kw">pub </span>std::sync::Mutex&lt;RenderBundleCache&gt;);

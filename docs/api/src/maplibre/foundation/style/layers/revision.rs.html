@@ -269,7 +269,7 @@
 <a href=#269 id=269 data-nosnippet>269</a>        facts
 <a href=#270 id=270 data-nosnippet>270</a>    }
 <a href=#271 id=271 data-nosnippet>271</a>
-<a href=#272 id=272 data-nosnippet>272</a>    <span class="doccomment">/// Cached `id -&gt; layer_index` map for [`Self::layers`], rebuilt only when [`Self::revision`]
+<a href=#272 id=272 data-nosnippet>272</a>    <span class="doccomment">/// Cached `id -&gt; layer_index` map for the style's layers, rebuilt only when [`Self::revision`]
 <a href=#273 id=273 data-nosnippet>273</a>    /// changes.
 <a href=#274 id=274 data-nosnippet>274</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>cached_layer_index_by_id(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Arc&lt;FxHashMap&lt;String, usize&gt;&gt; {
 <a href=#275 id=275 data-nosnippet>275</a>        <span class="kw">let </span><span class="kw-2">mut </span>guard = lock_unpoisoned(<span class="kw-2">&amp;</span><span class="self">self</span>.revision_state.snapshots);
