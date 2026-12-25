@@ -65,7 +65,11 @@ pub(crate) async fn load_geojson_index<HC: HttpClient>(
                 GeoJsonData::Inline(document) => GeoJsonIndex::from_value(document, source),
                 GeoJsonData::Url(url) => {
                     let text = client.fetch_asset(url, "GeoJSON document").await?;
-                    GeoJsonIndex::from_text(&text, source)
+                    let index = GeoJsonIndex::from_text(&text, source);
+                    if index.is_err() {
+                        client.forget_asset(url).await;
+                    }
+                    index
                 }
             }
             .map_err(|error| {

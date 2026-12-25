@@ -165,6 +165,17 @@ pub(super) fn is_url_pinned(conn: &Connection, url: &str) -> Result<bool, Offlin
     Ok(exists.is_some())
 }
 
+pub(super) fn delete_unpinned(conn: &Connection, url: &str) -> Result<(), OfflineStoreError> {
+    conn.execute(
+        "DELETE FROM resources
+         WHERE url = ?1
+           AND NOT EXISTS (SELECT 1 FROM region_resources rr WHERE rr.url = resources.url)",
+        params![url],
+    )
+    .map_err(sql_err)?;
+    Ok(())
+}
+
 pub(super) fn gc_orphaned_non_ambient(conn: &Connection) -> Result<(), OfflineStoreError> {
     conn.execute(
         "DELETE FROM resources

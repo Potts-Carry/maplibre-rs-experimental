@@ -129,6 +129,10 @@ pub trait OfflineStore: Send + Sync + 'static {
         data: &[u8],
     ) -> Result<(), OfflineStoreError>;
 
+    /// Drops the ambient resource stored for `url`, if there is one. A resource that a region
+    /// holds stays: the region is downloaded, invalidated and deleted as a whole.
+    async fn remove_ambient_resource(&self, url: &str) -> Result<(), OfflineStoreError>;
+
     /// Deletes region `id` and reclaims any non-ambient resources not referenced by other regions.
     async fn delete_region(&self, id: OfflineRegionId) -> Result<(), OfflineStoreError>;
 

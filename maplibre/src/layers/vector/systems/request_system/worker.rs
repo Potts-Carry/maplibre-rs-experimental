@@ -69,14 +69,14 @@ async fn run_vector_apc<K: OffscreenKernel, T: VectorTransferables, C: Context +
     let group_list = collect_worker_groups(&style, coords, overscaled_zoom, only_sources.as_ref());
     let mut groups = group_list.into_iter().peekable();
     let mut failed = false;
-    let mut retry = false;
+    let mut disposition = RequestDisposition::Complete;
     let mut images =
         provided::TileImages::new(coords, Some(attempt), pixel_ratio, only_source_names);
     #[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
     let mut shared_permit: Option<super::limiter::SharedTilePermit> = None;
     let mut state = GroupRunState {
         failed: &mut failed,
-        retry: &mut retry,
+        disposition: &mut disposition,
         images: &mut images,
         #[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
         shared_permit: &mut shared_permit,
@@ -106,7 +106,7 @@ async fn run_vector_apc<K: OffscreenKernel, T: VectorTransferables, C: Context +
         &context,
         coords,
         Some(attempt),
-        (failed, retry),
+        (failed, disposition),
         #[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
         shared_permit,
     )?;
@@ -140,10 +140,21 @@ fn collect_worker_groups(
 
 struct GroupRunState<'a> {
     failed: &'a mut bool,
-    retry: &'a mut bool,
+    disposition: &'a mut RequestDisposition,
     images: &'a mut provided::TileImages,
     #[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
     shared_permit: &'a mut Option<super::limiter::SharedTilePermit>,
+}
+
+impl GroupRunState<'_> {
+    /// Notes that a source of the tile brought nothing to draw.
+    fn note_failure(&mut self, disposition: RequestDisposition, target: &GroupRunTarget<'_>) {
+        *self.failed = true;
+        // Data the style itself holds stays as it is until the style changes.
+        if !target.group.source.is_inline() {
+            *self.disposition = disposition.max(*self.disposition);
+        }
+    }
 }
 
 struct GroupRunTarget<'a> {
@@ -154,6 +165,14 @@ struct GroupRunTarget<'a> {
     overscaled_zoom: u8,
     pixel_ratio: f32,
     last_source: bool,
+}
+
+impl GroupRunTarget<'_> {
+    /// Drops the stored body the tile was made from, which could not be decoded.
+    async fn forget_body<H: HttpClient>(&self, client: &SourceClient<H>) {
+        let fetched = self.group.source_tile(self.coords);
+        client.forget_tile(&fetched, &self.group.source).await;
+    }
 }
 
 async fn run_single_group<T: VectorTransferables, C: Context + Clone + Send, H: HttpClient>(
@@ -195,11 +214,14 @@ async fn run_single_group<T: VectorTransferables, C: Context + Clone + Send, H: 
         Err(ProcessVectorError::SendError(source)) => return Err(ProcedureError::Send(source)),
         Err(error @ ProcessVectorError::SymbolAssets(_)) => {
             tracing::warn!(coords = %target.coords, source = ?target.group.source_name, error = %error, "symbol assets unavailable");
-            *state.retry = true;
+            *state.disposition = RequestDisposition::Retry;
         }
         Err(error @ (ProcessVectorError::Decoding { .. } | ProcessVectorError::CpuWork(_))) => {
             tracing::warn!(coords = %target.coords, source = ?target.group.source_name, %error, "invalid vector tile");
-            *state.failed = true;
+            if matches!(error, ProcessVectorError::Decoding { .. }) {
+                target.forget_body(client).await;
+            }
+            state.note_failure(RequestDisposition::Failed, &target);
             source_failed::<T, _>(target.coords, &target.group.layers, &context)
                 .map_err(ProcedureError::Send)?;
         }
@@ -234,8 +256,7 @@ async fn fetch_and_decode_group_tile<
         }
         Err(error) => {
             tracing::warn!(coords = %target.coords, source = ?target.group.source_name, error = %error.describe(), "vector tile unavailable");
-            *state.failed = true;
-            *state.retry |= error.is_retryable();
+            state.note_failure(RequestDisposition::after(&error), target);
             source_failed::<T, _>(target.coords, &target.group.layers, &context)
                 .map_err(ProcedureError::Send)?;
             return Ok(None);
@@ -251,23 +272,24 @@ async fn fetch_and_decode_group_tile<
         .source_name
         .as_deref()
         .and_then(|name| target.style.source_promote_id(name));
-    match decode_group_tile(
+    let disposition = match decode_group_tile(
         client,
         raw_tile,
         target.coords,
         &target.group.layers,
         promote_id,
     ) {
-        Ok(tile) => Ok(Some((tile, heavy_slot))),
+        Ok(tile) => return Ok(Some((tile, heavy_slot))),
         Err(error) => {
             tracing::warn!(coords = %target.coords, source = ?target.group.source_name, error = %error.describe(), "vector tile unavailable");
-            *state.failed = true;
-            *state.retry |= error.is_retryable();
-            source_failed::<T, _>(target.coords, &target.group.layers, &context)
-                .map_err(ProcedureError::Send)?;
-            Ok(None)
+            RequestDisposition::after(&error)
         }
-    }
+    };
+    target.forget_body(client).await;
+    state.note_failure(disposition, target);
+    source_failed::<T, _>(target.coords, &target.group.layers, &context)
+        .map_err(ProcedureError::Send)?;
+    Ok(None)
 }
 
 /// How one source of a tile is processed.
@@ -348,7 +370,7 @@ fn finish<T: VectorTransferables, C: Context>(
     context: &C,
     coords: WorldTileCoords,
     attempt: Option<u64>,
-    (failed, retry): (bool, bool),
+    (failed, disposition): (bool, RequestDisposition),
     #[cfg(all(target_arch = "wasm32", target_feature = "atomics"))] permit: Option<
         super::limiter::SharedTilePermit,
     >,
@@ -357,7 +379,7 @@ fn finish<T: VectorTransferables, C: Context>(
     // but it built no symbols.
     let completion = if failed {
         T::TileTessellated::build_failed(coords, false)
-    } else if retry {
+    } else if disposition == RequestDisposition::Retry {
         T::TileTessellated::build_symbols_unavailable(coords)
     } else {
         T::TileTessellated::build_from(coords)
@@ -369,11 +391,7 @@ fn finish<T: VectorTransferables, C: Context>(
         coords,
         kind: RequestKind::Vector,
         attempt,
-        disposition: if retry {
-            RequestDisposition::Retry
-        } else {
-            RequestDisposition::Complete
-        },
+        disposition,
     });
     #[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
     let outcome = match permit {
