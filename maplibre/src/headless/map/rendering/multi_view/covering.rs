@@ -10,7 +10,7 @@ use crate::{
     io::tile_sources::RasterSourceId,
     map::{
         runtime::retention_system::{drawn_tiles, finish_tiles_in_use, tiles_in_use_from_loose},
-        terrain_drape::targets::target_specs,
+        terrain_drape::targets::planned_drape_tiles,
     },
     projection::ProjectionType,
     render::{
@@ -241,18 +241,13 @@ fn collect_slot_dem_and_drapes(
         }
     }
     if !procedural_relief {
-        if let Ok(specs) = target_specs(style, slot_view, world) {
-            let mut slot_drapes = FxHashSet::default();
-            let mut slot_drape_list = Vec::with_capacity(specs.len());
-            for spec in &specs {
-                slot_drapes.insert(spec.coords);
-                acc.floor.retained_drapes.insert(spec.coords);
-                drape_wanted_vec.insert(spec.coords);
-                slot_wanted_dem.insert(spec.coords);
-                slot_drape_list.push(spec.coords);
-            }
-            if !slot_drape_list.is_empty() {
-                acc.drape_slots.push(slot_drape_list);
+        if let Ok(drapes) = planned_drape_tiles(style, slot_view, world) {
+            let slot_drapes: FxHashSet<_> = drapes.iter().copied().collect();
+            acc.floor.retained_drapes.extend(&slot_drapes);
+            drape_wanted_vec.extend(&slot_drapes);
+            slot_wanted_dem.extend(&slot_drapes);
+            if !drapes.is_empty() {
+                acc.drape_slots.push(drapes);
             }
             if let Some(state) = registry.get_mut(&entry.slot) {
                 state.last_retained_drapes = slot_drapes;
