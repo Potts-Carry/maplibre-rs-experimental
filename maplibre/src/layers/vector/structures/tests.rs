@@ -216,6 +216,7 @@ fn incremental_structure_cache_marks_only_affected_tiles_dirty() {
     );
 }
 
+mod dense;
 mod metadata;
 mod pacing;
 mod tfr;

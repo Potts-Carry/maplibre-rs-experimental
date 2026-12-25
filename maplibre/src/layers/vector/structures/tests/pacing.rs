@@ -47,7 +47,7 @@ fn bucket(coords: WorldTileCoords, vertex_count: usize, height: f32) -> Availabl
     }
 }
 
-fn setup_world() -> (World, Style, [WorldTileCoords; 3]) {
+pub(super) fn setup_world() -> (World, Style, [WorldTileCoords; 3]) {
     let style: Style = serde_json::from_value(serde_json::json!({
         "version": 8,
         "sources": {
