@@ -35,6 +35,7 @@ async fn the_pure_globe_ignores_a_flat_projection_of_infinities() {
     let mut inputs = [f32::INFINITY; 16].to_vec();
     inputs.extend(globe);
     let values = run_probe(
+        PROBE,
         ShaderProjectionData {
             transition: 1.0,
             ..ShaderProjectionData::default()
@@ -58,13 +59,13 @@ async fn the_pure_globe_ignores_a_flat_projection_of_infinities() {
     );
 }
 
-/// [`PROBE`] after the projection functions it calls.
-fn probe_pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
+/// `probe` after the projection functions it calls.
+fn probe_pipeline(device: &wgpu::Device, probe: &str) -> wgpu::ComputePipeline {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("pure globe probe"),
         source: wgpu::ShaderSource::Wgsl(
             format!(
-                "{}\n{PROBE}",
+                "{}\n{probe}",
                 include_str!("../../../gpu/shaders/projection.vertex.wgsl")
             )
             .into(),
@@ -80,9 +81,13 @@ fn probe_pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
     })
 }
 
-/// Runs [`PROBE`] once with `projection` and `inputs`, the flat matrix then the globe position,
-/// and returns its four outputs.
-async fn run_probe(projection: ShaderProjectionData, inputs: &[f32]) -> Vec<f32> {
+/// Runs `probe` once with `projection` and the 20 floats of `inputs`, and returns its four
+/// outputs.
+pub(super) async fn run_probe(
+    probe: &str,
+    projection: ShaderProjectionData,
+    inputs: &[f32],
+) -> Vec<f32> {
     let adapter = wgpu::Instance::default()
         .request_adapter(&Default::default())
         .await
@@ -92,7 +97,7 @@ async fn run_probe(projection: ShaderProjectionData, inputs: &[f32]) -> Vec<f32>
         .await
         .expect("GPU device");
     let queue = crate::render::upload_queue::UploadQueue::new(queue);
-    let pipeline = probe_pipeline(&device);
+    let pipeline = probe_pipeline(&device, probe);
     let buffer = |contents: &[u8], usage| {
         queue.create_buffer_init(
             &device,
