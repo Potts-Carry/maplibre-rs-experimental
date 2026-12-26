@@ -397,9 +397,7 @@ fn globe_view_region(
         max_meters: elevation_for_tile_culling(&camera, view_state.center_elevation()),
     };
     let elevation = tile_elevation(style, world, fallback, request.headroom_meters);
-    // Both free-globe poses and host-supplied external views stand where the eye is placed,
-    // often near the ground and looking toward the horizon or distant mountains.
-    let pose = view_state.pose_view().is_some() || view_state.has_external_view();
+    let pose = eye_detail::is_placed(view_state);
     let make_lod = || match options.variable_zoom {
         true => LodContext::new(&camera, request.requested_zoom),
         false => LodContext::uniform(request.requested_zoom),
@@ -415,15 +413,7 @@ fn globe_view_region(
         )
     } else if pose && (request.surface || raster_terrain) {
         let level_offset = request.requested_zoom - view_state.zoom().value();
-        let focal = view_state.external_lod_focal_pixels().unwrap_or_else(|| {
-            0.5 * view_state.height() / (0.5 * camera.field_of_view_degrees()).to_radians().tan()
-        });
-        let lod = LodContext::screen_resolution_focal(
-            &camera,
-            focal,
-            level_offset,
-            nadir_ground_elevation(style, world, &camera),
-        );
+        let lod = eye_detail::over_globe(&camera, style, view_state, world, level_offset);
         (lod, FarPlane::HighestGround)
     } else if request.headroom_meters > 0.0 {
         let headroom = request.headroom_meters.round() as u32;
@@ -471,6 +461,7 @@ fn union_regions(
 
 mod anchor;
 mod elevation;
+pub(crate) mod eye_detail;
 mod mercator;
 pub(crate) mod mercator_tiles;
 #[cfg(test)]
@@ -481,6 +472,6 @@ pub(crate) use anchor::{
     GlobeCoveringAnchor,
 };
 pub(crate) use elevation::style_elevated_headroom_meters;
-use elevation::{nadir_ground_elevation, tile_elevation};
+use elevation::tile_elevation;
 pub use elevation::{ElevationBoundsView, TerrainElevationBridge, TerrainElevationSource};
 use mercator::mercator_view_region;

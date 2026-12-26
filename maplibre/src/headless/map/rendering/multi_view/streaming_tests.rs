@@ -49,9 +49,19 @@ pub(super) struct LateTiles {
     unanswered_detail: usize,
     /// The imagery tiles left unanswered, as `(x, y, z)`.
     unanswered: Arc<Mutex<HashSet<(u64, u64, u64)>>>,
+    /// Whether the imagery has 1024 pixels along a tile's edge instead of 16, enough for drapes
+    /// of every size.
+    detailed_imagery: bool,
 }
 
 impl LateTiles {
+    pub(super) fn with_detailed_imagery() -> Self {
+        Self {
+            detailed_imagery: true,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn advance(&self) {
         self.frames.fetch_add(1, Ordering::SeqCst);
         self.advanced.notify_waiters();
@@ -91,6 +101,11 @@ impl HttpClient for LateTiles {
                 std::future::pending::<()>().await;
             }
         }
+        let edge_px: u32 = if self.detailed_imagery && url.contains("ortho.example") {
+            1024
+        } else {
+            16
+        };
         let rgba = if url.contains("dem.example") {
             // Terrarium: about 250 m, the Ebro valley floor.
             [128, 250, 0, 255]
@@ -98,10 +113,15 @@ impl HttpClient for LateTiles {
             // Told apart by tile and by level, so imagery drawn at another detail shows.
             [(z * 37) as u8, (x * 53) as u8, (y * 91) as u8, 255]
         };
-        let pixels: Vec<u8> = rgba.iter().copied().cycle().take(16 * 16 * 4).collect();
+        let pixels: Vec<u8> = rgba
+            .iter()
+            .copied()
+            .cycle()
+            .take((edge_px * edge_px * 4) as usize)
+            .collect();
         let mut bytes = Vec::new();
         image::codecs::png::PngEncoder::new(&mut bytes)
-            .write_image(&pixels, 16, 16, image::ExtendedColorType::Rgba8)
+            .write_image(&pixels, edge_px, edge_px, image::ExtendedColorType::Rgba8)
             .expect("PNG");
         Ok(bytes)
     }

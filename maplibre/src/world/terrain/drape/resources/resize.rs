@@ -63,25 +63,23 @@ impl TerrainResources {
             .discard_spares(|drape| drape.extent_px() > largest);
     }
 
-    /// Edge in pixels a drape of `tier` is drawn at.
-    pub(crate) fn tier_edge_px(&self, tier: DrapeTier) -> u32 {
-        super::drapes::tier_drape_size_for(
-            self.drape_size,
-            tier.rank,
-            (tier.prefetch, tier.tight_memory, tier.steep_pitch),
-        )
+    /// Edge in pixels the drape of a tile is drawn at. Where the pixels the tile covers are
+    /// known, they decide, and short memory or a tile ahead of the view only makes it smaller.
+    pub(crate) fn tier_edge_px(&self, coords: WorldTileCoords, tier: DrapeTier) -> u32 {
+        super::on_screen::tier_edge(self.on_screen_edge_px(coords), self.drape_size, tier)
     }
 
     /// Whether a drape of `edge_px` serves `tier`: no coarser than the tier asks for, which a
-    /// drape prepared ahead of the view may be, and no finer than the map's drape size.
-    pub(super) fn edge_fits(&self, edge_px: u32, tier: DrapeTier) -> bool {
-        edge_px <= self.drape_size && (tier.prefetch || edge_px >= self.tier_edge_px(tier))
+    /// drape prepared ahead of the view may be, and no finer than the tile keeps.
+    pub(super) fn edge_fits(&self, coords: WorldTileCoords, edge_px: u32, tier: DrapeTier) -> bool {
+        edge_px <= self.most_edge_px(coords)
+            && (tier.prefetch || edge_px >= self.tier_edge_px(coords, tier))
     }
 
     /// Whether the tile's drape serves `tier`.
     pub(crate) fn drape_fits(&self, coords: WorldTileCoords, tier: DrapeTier) -> bool {
         self.drape_edge_px(coords)
-            .is_some_and(|edge_px| self.edge_fits(edge_px, tier))
+            .is_some_and(|edge_px| self.edge_fits(coords, edge_px, tier))
     }
 
     /// Gives a held tile a texture of the resolution `tier` asks for, to be drawn into in this
@@ -95,7 +93,7 @@ impl TerrainResources {
         keep_spare: bool,
     ) {
         let (largest, format) = (self.drape_size, self.color_format);
-        let edge_px = self.tier_edge_px(tier);
+        let edge_px = self.tier_edge_px(coords, tier);
         self.drapes.replace_texture(
             (self.drape_view, coords),
             fingerprint,

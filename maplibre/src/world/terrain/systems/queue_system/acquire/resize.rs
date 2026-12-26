@@ -51,22 +51,27 @@ impl Resizes {
     /// first, among those prepared `ahead` of the view or those it shows, and counts them.
     pub(super) fn choose(
         &mut self,
-        (states, prefetch): (&[DrapeState], &[bool]),
+        (specs, states, prefetch): (&[TargetSpec], &[DrapeState], &[bool]),
         ahead: bool,
         budget: usize,
         redraw: &mut [bool],
         terrain: &TerrainResources,
     ) -> usize {
         let mut chosen = 0;
-        for (rank, ((state, &is_prefetch), slot)) in
-            states.iter().zip(prefetch).zip(redraw).enumerate()
+        for (rank, (((spec, state), &is_prefetch), slot)) in specs
+            .iter()
+            .zip(states)
+            .zip(prefetch)
+            .zip(redraw)
+            .enumerate()
         {
             if chosen >= budget {
                 break;
             }
             if *state == DrapeState::Resize
                 && is_prefetch == ahead
-                && self.take_allowance(terrain.tier_edge_px(self.tier(rank, is_prefetch)))
+                && self
+                    .take_allowance(terrain.tier_edge_px(spec.coords, self.tier(rank, is_prefetch)))
             {
                 *slot = true;
                 chosen += 1;
@@ -105,7 +110,9 @@ impl Resizes {
             if !resized {
                 continue;
             }
-            if *state == DrapeState::Changed && !self.take_allowance(terrain.tier_edge_px(tier)) {
+            if *state == DrapeState::Changed
+                && !self.take_allowance(terrain.tier_edge_px(spec.coords, tier))
+            {
                 waiting = true;
                 continue;
             }

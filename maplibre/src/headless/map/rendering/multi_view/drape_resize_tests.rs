@@ -37,7 +37,7 @@ type Ground = Vec<(WorldTileCoords, [[f32; 4]; 4], bool)>;
 
 impl Rig {
     async fn new() -> Self {
-        let tiles = LateTiles::default();
+        let tiles = LateTiles::with_detailed_imagery();
         let (mut map, left) = flying_map(&tiles, None).await;
         let config = ViewSlotConfig {
             size: PhysicalSize::new(320, 240).expect("size"),

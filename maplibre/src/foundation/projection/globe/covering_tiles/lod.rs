@@ -204,6 +204,11 @@ impl LodContext {
         ZoomLevel::new(desired as u8)
     }
 
+    /// The screen pixels the edge of `tile` spans at its nearest point.
+    pub(crate) fn pixels_across(&self, tile: TileCoords) -> f64 {
+        crate::coords::TILE_SIZE * 2_f64.powf(self.desired_zoom(tile) - f64::from(u8::from(tile.z)))
+    }
+
     /// The fractional level `tile` should be drawn at, before rounding.
     fn desired_zoom(&self, tile: TileCoords) -> f64 {
         if !self.planar {

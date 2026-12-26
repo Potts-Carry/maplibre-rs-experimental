@@ -25,6 +25,7 @@ mod polar;
 mod prepare_uniforms;
 mod queue;
 mod readiness;
+mod sizes;
 mod spec_cache;
 pub(crate) mod targets;
 #[cfg(test)]
