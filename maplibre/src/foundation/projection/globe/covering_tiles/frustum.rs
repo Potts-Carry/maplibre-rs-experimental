@@ -1,6 +1,7 @@
 use cgmath::{InnerSpace, Vector3, Vector4};
 
 use super::{super::camera::GlobeCameraState, Intersection};
+use crate::projection::sphere::UnitPlane;
 
 const CLIP_CORNERS: [[f64; 4]; 8] = [
     [-1.0, 1.0, -1.0, 1.0],
@@ -36,6 +37,41 @@ pub(crate) enum FarPlane {
     /// `highest_ground_meters`, e.g. tall extruded volumes) can rise into view,
     /// keeping upward-pitched and over-the-horizon 3D frustums non-degenerate.
     ElevatedMeters(u32),
+}
+
+/// The planes that bound the visible part of the globe, see [`GlobeFrustum::cap_planes`].
+pub(crate) type CapPlanes = [UnitPlane; 7];
+
+/// Classifies the shell of `cap` between two radii against `planes`, with the distance to the
+/// nearest change of that class.
+pub(crate) fn intersects_cap(
+    planes: &CapPlanes,
+    cap: &super::super::covering::TileSphericalCap,
+    min_radius: f64,
+    max_radius: f64,
+) -> (Intersection, f64) {
+    let mut any_partial = false;
+    let mut full_margin = f64::INFINITY;
+    let mut partial_margin = f64::INFINITY;
+    for plane in planes {
+        let (class, max_val, min_val) =
+            cap.shell_intersects_plane_with_margin(plane, min_radius, max_radius);
+        match class {
+            Intersection::None => return (Intersection::None, (-max_val).max(0.0)),
+            Intersection::Partial => {
+                any_partial = true;
+                partial_margin = partial_margin.min(max_val.min(-min_val).max(0.0));
+            }
+            Intersection::Full => {
+                full_margin = full_margin.min(min_val.max(0.0));
+            }
+        }
+    }
+    if any_partial {
+        (Intersection::Partial, partial_margin)
+    } else {
+        (Intersection::Full, full_margin)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -99,39 +135,10 @@ impl GlobeFrustum {
         Self { points, planes }
     }
 
-    pub(crate) fn intersects_cap_with_margin(
-        &self,
-        cap: &super::super::covering::TileSphericalCap,
-        clipping_plane: Vector4<f64>,
-        min_radius: f64,
-        max_radius: f64,
-    ) -> (Intersection, f64) {
-        let mut any_partial = false;
-        let mut full_margin = f64::INFINITY;
-        let mut partial_margin = f64::INFINITY;
-        for plane in self
-            .planes
-            .into_iter()
-            .chain(std::iter::once(clipping_plane))
-        {
-            let (class, max_val, min_val) =
-                cap.shell_intersects_plane_with_margin(plane, min_radius, max_radius);
-            match class {
-                Intersection::None => return (Intersection::None, (-max_val).max(0.0)),
-                Intersection::Partial => {
-                    any_partial = true;
-                    partial_margin = partial_margin.min(max_val.min(-min_val).max(0.0));
-                }
-                Intersection::Full => {
-                    full_margin = full_margin.min(min_val.max(0.0));
-                }
-            }
-        }
-        if any_partial {
-            (Intersection::Partial, partial_margin)
-        } else {
-            (Intersection::Full, full_margin)
-        }
+    /// The planes of the frustum and the horizon's `clipping_plane`, for [`intersects_cap`].
+    pub(crate) fn cap_planes(&self, clipping_plane: Vector4<f64>) -> CapPlanes {
+        let [a, b, c, d, e, f] = self.planes;
+        [a, b, c, d, e, f, clipping_plane].map(UnitPlane::new)
     }
 
     pub(crate) fn intersects_volume_with_margin(

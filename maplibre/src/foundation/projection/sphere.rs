@@ -109,6 +109,35 @@ pub struct TileSphericalCap {
     pub sin_alpha: f64,
 }
 
+/// A half-space `normal.dot(p) + offset >= 0.0` whose normal has unit length, so that many tiles
+/// can be tested against it without normalizing it again.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct UnitPlane {
+    normal: Vector3<f64>,
+    offset: f64,
+    /// Whether the plane has no direction and holds everything or nothing.
+    degenerate: bool,
+}
+
+impl UnitPlane {
+    pub(crate) fn new(plane: Vector4<f64>) -> Self {
+        let normal = plane.truncate();
+        let len = normal.magnitude();
+        if len <= f64::EPSILON {
+            return Self {
+                normal,
+                offset: plane.w,
+                degenerate: true,
+            };
+        }
+        Self {
+            normal: normal / len,
+            offset: plane.w / len,
+            degenerate: false,
+        }
+    }
+}
+
 impl TileSphericalCap {
     /// Classifies the radial cap shell `[min_radius, max_radius] * Cap` against the half-space
     /// `plane.truncate().dot(p) + plane.w >= 0.0`.
@@ -119,7 +148,7 @@ impl TileSphericalCap {
         min_radius: f64,
         max_radius: f64,
     ) -> Intersection {
-        self.shell_intersects_plane_with_margin(plane, min_radius, max_radius)
+        self.shell_intersects_plane_with_margin(&UnitPlane::new(plane), min_radius, max_radius)
             .0
     }
 
@@ -127,25 +156,21 @@ impl TileSphericalCap {
     /// normalized plane distance units.
     pub(crate) fn shell_intersects_plane_with_margin(
         &self,
-        plane: Vector4<f64>,
+        plane: &UnitPlane,
         min_radius: f64,
         max_radius: f64,
     ) -> (Intersection, f64, f64) {
-        let normal = plane.truncate();
-        let len = normal.magnitude();
-        if len <= f64::EPSILON {
-            return if plane.w >= 0.0 {
+        if plane.degenerate {
+            return if plane.offset >= 0.0 {
                 (Intersection::Full, 0.0, f64::INFINITY)
             } else {
                 (Intersection::None, f64::NEG_INFINITY, 0.0)
             };
         }
-        let n = normal / len;
-        let d = plane.w / len;
         let (unit_max, unit_min) = if self.cos_alpha <= -1.0 {
             (1.0, -1.0)
         } else {
-            let u = n.dot(self.center).clamp(-1.0, 1.0);
+            let u = plane.normal.dot(self.center).clamp(-1.0, 1.0);
             let s = (1.0 - u * u).max(0.0).sqrt();
             let hi = if u >= self.cos_alpha {
                 1.0
@@ -163,7 +188,7 @@ impl TileSphericalCap {
             max_radius * unit_max
         } else {
             min_radius * unit_max
-        } + d;
+        } + plane.offset;
         if max_val < 0.0 {
             return (Intersection::None, max_val, f64::NEG_INFINITY);
         }
@@ -171,7 +196,7 @@ impl TileSphericalCap {
             min_radius * unit_min
         } else {
             max_radius * unit_min
-        } + d;
+        } + plane.offset;
         if min_val >= 0.0 {
             (Intersection::Full, max_val, min_val)
         } else {

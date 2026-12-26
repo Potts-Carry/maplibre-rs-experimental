@@ -310,3 +310,14 @@ fn high_zoom_tile_bounding_volumes_remain_non_degenerate_including_polar_rows() 
         }
     }
 }
+
+#[test]
+fn a_tile_edges_latitude_is_the_one_its_angle_gives() {
+    for row in 0..=512 {
+        let y = f64::from(row) / 512.0;
+        let (_, latitude) = crate::projection::sphere::mercator_to_angular_radians(0.5, y);
+        let (sin, cos) = super::cap::mercator_latitude_sin_cos(y);
+        assert_close(sin, latitude.sin());
+        assert_close(cos, latitude.cos());
+    }
+}
