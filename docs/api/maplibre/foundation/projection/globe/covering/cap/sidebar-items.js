@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["bounds_error","closest_mercator_data_point_on_tile","closest_meridian","closest_unit_sphere_point_in_lat_band","closest_unit_sphere_point_on_tile","polar_axis_intersection","three_plane_intersection"]};
+window.SIDEBAR_ITEMS = {"fn":["bounds_error","closest_mercator_data_point_on_tile","closest_meridian","closest_unit_sphere_point_in_lat_band","closest_unit_sphere_point_on_tile","mercator_latitude_sin_cos","polar_axis_intersection","three_plane_intersection"]};

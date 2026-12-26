@@ -2,7 +2,7 @@
 <a href=#2 id=2 data-nosnippet>2</a>
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>cgmath::{InnerSpace, Vector3, Vector4};
 <a href=#4 id=4 data-nosnippet>4</a>
-<a href=#5 id=5 data-nosnippet>5</a><span class="kw">use super</span>::{<span class="kw">super</span>::mercator_to_angular_radians, GlobeTileBoundsError};
+<a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span><span class="kw">super</span>::GlobeTileBoundsError;
 <a href=#6 id=6 data-nosnippet>6</a><span class="kw">use </span><span class="kw">crate</span>::coords::TileCoords;
 <a href=#7 id=7 data-nosnippet>7</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span><span class="kw">crate</span>::projection::sphere::Intersection;
 <a href=#8 id=8 data-nosnippet>8</a>
@@ -40,105 +40,110 @@
 <a href=#40 id=40 data-nosnippet>40</a>    <span class="kw">let </span>(sin_north, cos_north) = <span class="kw">if </span>include_poles &amp;&amp; tile.y == <span class="number">0 </span>{
 <a href=#41 id=41 data-nosnippet>41</a>        (<span class="number">1.0</span>, <span class="number">0.0</span>)
 <a href=#42 id=42 data-nosnippet>42</a>    } <span class="kw">else </span>{
-<a href=#43 id=43 data-nosnippet>43</a>        mercator_to_angular_radians(<span class="number">0.5</span>, f64::from(tile.y) / scale)
-<a href=#44 id=44 data-nosnippet>44</a>            .<span class="number">1
-<a href=#45 id=45 data-nosnippet>45</a>            </span>.sin_cos()
-<a href=#46 id=46 data-nosnippet>46</a>    };
-<a href=#47 id=47 data-nosnippet>47</a>    <span class="kw">let </span>(sin_south, cos_south) = <span class="kw">if </span>include_poles &amp;&amp; tile.y == tile_count - <span class="number">1 </span>{
-<a href=#48 id=48 data-nosnippet>48</a>        (-<span class="number">1.0</span>, <span class="number">0.0</span>)
-<a href=#49 id=49 data-nosnippet>49</a>    } <span class="kw">else </span>{
-<a href=#50 id=50 data-nosnippet>50</a>        mercator_to_angular_radians(<span class="number">0.5</span>, f64::from(tile.y + <span class="number">1</span>) / scale)
-<a href=#51 id=51 data-nosnippet>51</a>            .<span class="number">1
-<a href=#52 id=52 data-nosnippet>52</a>            </span>.sin_cos()
-<a href=#53 id=53 data-nosnippet>53</a>    };
-<a href=#54 id=54 data-nosnippet>54</a>    <span class="kw">let </span>r_xz = eye_hat.x.hypot(eye_hat.z);
-<a href=#55 id=55 data-nosnippet>55</a>    <span class="kw">let </span>(hx, hz, a) = closest_meridian(eye_hat, tile.x, zoom, scale, r_xz);
-<a href=#56 id=56 data-nosnippet>56</a>    <span class="kw">let </span>m = a.hypot(eye_hat.y);
-<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">let </span>(sin_lat, cos_lat) =
-<a href=#58 id=58 data-nosnippet>58</a>        <span class="kw">if </span>a &gt;= <span class="number">0.0 </span>&amp;&amp; m &gt; f64::EPSILON &amp;&amp; eye_hat.y &gt;= m * sin_south &amp;&amp; eye_hat.y &lt;= m * sin_north
-<a href=#59 id=59 data-nosnippet>59</a>        {
-<a href=#60 id=60 data-nosnippet>60</a>            (eye_hat.y / m, a / m)
-<a href=#61 id=61 data-nosnippet>61</a>        } <span class="kw">else if </span>a * cos_north + eye_hat.y * sin_north &gt;= a * cos_south + eye_hat.y * sin_south {
-<a href=#62 id=62 data-nosnippet>62</a>            (sin_north, cos_north)
-<a href=#63 id=63 data-nosnippet>63</a>        } <span class="kw">else </span>{
-<a href=#64 id=64 data-nosnippet>64</a>            (sin_south, cos_south)
-<a href=#65 id=65 data-nosnippet>65</a>        };
-<a href=#66 id=66 data-nosnippet>66</a>    <span class="kw">let </span>q_hat = Vector3::new(hx * cos_lat, sin_lat, hz * cos_lat);
-<a href=#67 id=67 data-nosnippet>67</a>    <span class="kw">let </span>chord_lat = (r_xz - cos_lat).hypot(eye_hat.y - sin_lat);
-<a href=#68 id=68 data-nosnippet>68</a>    <span class="kw">let </span>chord_lon = (<span class="number">2.0 </span>* cos_lat * (r_xz - a)).max(<span class="number">0.0</span>).sqrt();
-<a href=#69 id=69 data-nosnippet>69</a>    (q_hat, chord_lon.max(chord_lat))
-<a href=#70 id=70 data-nosnippet>70</a>}
-<a href=#71 id=71 data-nosnippet>71</a>
-<a href=#72 id=72 data-nosnippet>72</a><span class="kw">fn </span>closest_meridian(
-<a href=#73 id=73 data-nosnippet>73</a>    eye_hat: Vector3&lt;f64&gt;,
-<a href=#74 id=74 data-nosnippet>74</a>    tile_x: u32,
-<a href=#75 id=75 data-nosnippet>75</a>    zoom: u8,
-<a href=#76 id=76 data-nosnippet>76</a>    scale: f64,
-<a href=#77 id=77 data-nosnippet>77</a>    r_xz: f64,
-<a href=#78 id=78 data-nosnippet>78</a>) -&gt; (f64, f64, f64) {
-<a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">if </span>zoom == <span class="number">0 </span>{
-<a href=#80 id=80 data-nosnippet>80</a>        <span class="kw">return if </span>r_xz &lt;= f64::EPSILON {
-<a href=#81 id=81 data-nosnippet>81</a>            (<span class="number">0.0</span>, <span class="number">1.0</span>, <span class="number">0.0</span>)
-<a href=#82 id=82 data-nosnippet>82</a>        } <span class="kw">else </span>{
-<a href=#83 id=83 data-nosnippet>83</a>            (eye_hat.x / r_xz, eye_hat.z / r_xz, r_xz)
-<a href=#84 id=84 data-nosnippet>84</a>        };
-<a href=#85 id=85 data-nosnippet>85</a>    }
-<a href=#86 id=86 data-nosnippet>86</a>    <span class="kw">let </span>lon_min = (f64::from(tile_x) / scale) * std::f64::consts::TAU + std::f64::consts::PI;
-<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">let </span>lon_max = (f64::from(tile_x + <span class="number">1</span>) / scale) * std::f64::consts::TAU + std::f64::consts::PI;
-<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">let </span>lon_mid = <span class="number">0.5 </span>* (lon_min + lon_max);
-<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">let </span>half_dlon = std::f64::consts::PI / scale;
-<a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">if </span>r_xz &lt;= f64::EPSILON {
-<a href=#91 id=91 data-nosnippet>91</a>        <span class="kw">let </span>(s, c) = lon_mid.sin_cos();
-<a href=#92 id=92 data-nosnippet>92</a>        (s, c, <span class="number">0.0</span>)
-<a href=#93 id=93 data-nosnippet>93</a>    } <span class="kw">else </span>{
-<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">let </span>(sin_mid, cos_mid) = lon_mid.sin_cos();
-<a href=#95 id=95 data-nosnippet>95</a>        <span class="kw">if </span>eye_hat.x * sin_mid + eye_hat.z * cos_mid &gt;= r_xz * half_dlon.cos() {
-<a href=#96 id=96 data-nosnippet>96</a>            (eye_hat.x / r_xz, eye_hat.z / r_xz, r_xz)
-<a href=#97 id=97 data-nosnippet>97</a>        } <span class="kw">else </span>{
-<a href=#98 id=98 data-nosnippet>98</a>            <span class="kw">let </span>(sin_min, cos_min) = lon_min.sin_cos();
-<a href=#99 id=99 data-nosnippet>99</a>            <span class="kw">let </span>(sin_max, cos_max) = lon_max.sin_cos();
-<a href=#100 id=100 data-nosnippet>100</a>            <span class="kw">let </span>g_min = eye_hat.x * sin_min + eye_hat.z * cos_min;
-<a href=#101 id=101 data-nosnippet>101</a>            <span class="kw">let </span>g_max = eye_hat.x * sin_max + eye_hat.z * cos_max;
-<a href=#102 id=102 data-nosnippet>102</a>            <span class="kw">if </span>g_min &gt;= g_max {
-<a href=#103 id=103 data-nosnippet>103</a>                (sin_min, cos_min, g_min)
-<a href=#104 id=104 data-nosnippet>104</a>            } <span class="kw">else </span>{
-<a href=#105 id=105 data-nosnippet>105</a>                (sin_max, cos_max, g_max)
-<a href=#106 id=106 data-nosnippet>106</a>            }
-<a href=#107 id=107 data-nosnippet>107</a>        }
-<a href=#108 id=108 data-nosnippet>108</a>    }
-<a href=#109 id=109 data-nosnippet>109</a>}
-<a href=#110 id=110 data-nosnippet>110</a>
-<a href=#111 id=111 data-nosnippet>111</a><span class="doccomment">/// Intersects the globe's polar axis (`x = 0, z = 0`, the exact intersection line of any two
-<a href=#112 id=112 data-nosnippet>112</a>/// distinct meridian planes) with `plane` without high-zoom `west.cross(east)` cancellation.
-<a href=#113 id=113 data-nosnippet>113</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>polar_axis_intersection(plane: Vector4&lt;f64&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;Vector3&lt;f64&gt;&gt; {
-<a href=#114 id=114 data-nosnippet>114</a>    (plane.y.abs() &gt; f64::EPSILON).then(|| Vector3::new(<span class="number">0.0</span>, -plane.w / plane.y, <span class="number">0.0</span>))
-<a href=#115 id=115 data-nosnippet>115</a>}
-<a href=#116 id=116 data-nosnippet>116</a>
-<a href=#117 id=117 data-nosnippet>117</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>three_plane_intersection(
-<a href=#118 id=118 data-nosnippet>118</a>    first: Vector4&lt;f64&gt;,
-<a href=#119 id=119 data-nosnippet>119</a>    second: Vector4&lt;f64&gt;,
-<a href=#120 id=120 data-nosnippet>120</a>    third: Vector4&lt;f64&gt;,
-<a href=#121 id=121 data-nosnippet>121</a>) -&gt; <span class="prelude-ty">Option</span>&lt;Vector3&lt;f64&gt;&gt; {
-<a href=#122 id=122 data-nosnippet>122</a>    <span class="kw">let </span>first_normal = first.truncate();
-<a href=#123 id=123 data-nosnippet>123</a>    <span class="kw">let </span>second_normal = second.truncate();
-<a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">let </span>third_normal = third.truncate();
-<a href=#125 id=125 data-nosnippet>125</a>    <span class="kw">let </span>determinant = first_normal.dot(second_normal.cross(third_normal));
-<a href=#126 id=126 data-nosnippet>126</a>    <span class="kw">if </span>determinant.abs() &lt;= f64::EPSILON {
-<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#128 id=128 data-nosnippet>128</a>    }
-<a href=#129 id=129 data-nosnippet>129</a>    <span class="prelude-val">Some</span>(
-<a href=#130 id=130 data-nosnippet>130</a>        (second_normal.cross(third_normal) * -first.w
-<a href=#131 id=131 data-nosnippet>131</a>            + third_normal.cross(first_normal) * -second.w
-<a href=#132 id=132 data-nosnippet>132</a>            + first_normal.cross(second_normal) * -third.w)
-<a href=#133 id=133 data-nosnippet>133</a>            / determinant,
-<a href=#134 id=134 data-nosnippet>134</a>    )
-<a href=#135 id=135 data-nosnippet>135</a>}
-<a href=#136 id=136 data-nosnippet>136</a>
-<a href=#137 id=137 data-nosnippet>137</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>bounds_error(tile: TileCoords) -&gt; GlobeTileBoundsError {
-<a href=#138 id=138 data-nosnippet>138</a>    GlobeTileBoundsError::DegeneratePlanes {
-<a href=#139 id=139 data-nosnippet>139</a>        z: u8::from(tile.z),
-<a href=#140 id=140 data-nosnippet>140</a>        x: tile.x,
-<a href=#141 id=141 data-nosnippet>141</a>        y: tile.y,
-<a href=#142 id=142 data-nosnippet>142</a>    }
-<a href=#143 id=143 data-nosnippet>143</a>}
+<a href=#43 id=43 data-nosnippet>43</a>        mercator_latitude_sin_cos(f64::from(tile.y) / scale)
+<a href=#44 id=44 data-nosnippet>44</a>    };
+<a href=#45 id=45 data-nosnippet>45</a>    <span class="kw">let </span>(sin_south, cos_south) = <span class="kw">if </span>include_poles &amp;&amp; tile.y == tile_count - <span class="number">1 </span>{
+<a href=#46 id=46 data-nosnippet>46</a>        (-<span class="number">1.0</span>, <span class="number">0.0</span>)
+<a href=#47 id=47 data-nosnippet>47</a>    } <span class="kw">else </span>{
+<a href=#48 id=48 data-nosnippet>48</a>        mercator_latitude_sin_cos(f64::from(tile.y + <span class="number">1</span>) / scale)
+<a href=#49 id=49 data-nosnippet>49</a>    };
+<a href=#50 id=50 data-nosnippet>50</a>    <span class="kw">let </span>r_xz = eye_hat.x.hypot(eye_hat.z);
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">let </span>(hx, hz, a) = closest_meridian(eye_hat, tile.x, zoom, scale, r_xz);
+<a href=#52 id=52 data-nosnippet>52</a>    <span class="kw">let </span>m = a.hypot(eye_hat.y);
+<a href=#53 id=53 data-nosnippet>53</a>    <span class="kw">let </span>(sin_lat, cos_lat) =
+<a href=#54 id=54 data-nosnippet>54</a>        <span class="kw">if </span>a &gt;= <span class="number">0.0 </span>&amp;&amp; m &gt; f64::EPSILON &amp;&amp; eye_hat.y &gt;= m * sin_south &amp;&amp; eye_hat.y &lt;= m * sin_north
+<a href=#55 id=55 data-nosnippet>55</a>        {
+<a href=#56 id=56 data-nosnippet>56</a>            (eye_hat.y / m, a / m)
+<a href=#57 id=57 data-nosnippet>57</a>        } <span class="kw">else if </span>a * cos_north + eye_hat.y * sin_north &gt;= a * cos_south + eye_hat.y * sin_south {
+<a href=#58 id=58 data-nosnippet>58</a>            (sin_north, cos_north)
+<a href=#59 id=59 data-nosnippet>59</a>        } <span class="kw">else </span>{
+<a href=#60 id=60 data-nosnippet>60</a>            (sin_south, cos_south)
+<a href=#61 id=61 data-nosnippet>61</a>        };
+<a href=#62 id=62 data-nosnippet>62</a>    <span class="kw">let </span>q_hat = Vector3::new(hx * cos_lat, sin_lat, hz * cos_lat);
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">let </span>chord_lat = (r_xz - cos_lat).hypot(eye_hat.y - sin_lat);
+<a href=#64 id=64 data-nosnippet>64</a>    <span class="kw">let </span>chord_lon = (<span class="number">2.0 </span>* cos_lat * (r_xz - a)).max(<span class="number">0.0</span>).sqrt();
+<a href=#65 id=65 data-nosnippet>65</a>    (q_hat, chord_lon.max(chord_lat))
+<a href=#66 id=66 data-nosnippet>66</a>}
+<a href=#67 id=67 data-nosnippet>67</a>
+<a href=#68 id=68 data-nosnippet>68</a><span class="doccomment">/// The sine and cosine of the latitude at normalized Web Mercator `y`, straight from the
+<a href=#69 id=69 data-nosnippet>69</a>/// projection's exponential instead of through the angle.
+<a href=#70 id=70 data-nosnippet>70</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>mercator_latitude_sin_cos(y: f64) -&gt; (f64, f64) {
+<a href=#71 id=71 data-nosnippet>71</a>    <span class="kw">let </span>tangent = (std::f64::consts::PI - y * std::f64::consts::TAU).exp();
+<a href=#72 id=72 data-nosnippet>72</a>    <span class="kw">let </span>squared = tangent * tangent;
+<a href=#73 id=73 data-nosnippet>73</a>    <span class="kw">let </span>sum = squared + <span class="number">1.0</span>;
+<a href=#74 id=74 data-nosnippet>74</a>    ((squared - <span class="number">1.0</span>) / sum, <span class="number">2.0 </span>* tangent / sum)
+<a href=#75 id=75 data-nosnippet>75</a>}
+<a href=#76 id=76 data-nosnippet>76</a>
+<a href=#77 id=77 data-nosnippet>77</a><span class="kw">fn </span>closest_meridian(
+<a href=#78 id=78 data-nosnippet>78</a>    eye_hat: Vector3&lt;f64&gt;,
+<a href=#79 id=79 data-nosnippet>79</a>    tile_x: u32,
+<a href=#80 id=80 data-nosnippet>80</a>    zoom: u8,
+<a href=#81 id=81 data-nosnippet>81</a>    scale: f64,
+<a href=#82 id=82 data-nosnippet>82</a>    r_xz: f64,
+<a href=#83 id=83 data-nosnippet>83</a>) -&gt; (f64, f64, f64) {
+<a href=#84 id=84 data-nosnippet>84</a>    <span class="kw">if </span>zoom == <span class="number">0 </span>{
+<a href=#85 id=85 data-nosnippet>85</a>        <span class="kw">return if </span>r_xz &lt;= f64::EPSILON {
+<a href=#86 id=86 data-nosnippet>86</a>            (<span class="number">0.0</span>, <span class="number">1.0</span>, <span class="number">0.0</span>)
+<a href=#87 id=87 data-nosnippet>87</a>        } <span class="kw">else </span>{
+<a href=#88 id=88 data-nosnippet>88</a>            (eye_hat.x / r_xz, eye_hat.z / r_xz, r_xz)
+<a href=#89 id=89 data-nosnippet>89</a>        };
+<a href=#90 id=90 data-nosnippet>90</a>    }
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">let </span>lon_min = (f64::from(tile_x) / scale) * std::f64::consts::TAU + std::f64::consts::PI;
+<a href=#92 id=92 data-nosnippet>92</a>    <span class="kw">let </span>lon_max = (f64::from(tile_x + <span class="number">1</span>) / scale) * std::f64::consts::TAU + std::f64::consts::PI;
+<a href=#93 id=93 data-nosnippet>93</a>    <span class="kw">let </span>lon_mid = <span class="number">0.5 </span>* (lon_min + lon_max);
+<a href=#94 id=94 data-nosnippet>94</a>    <span class="kw">let </span>half_dlon = std::f64::consts::PI / scale;
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">if </span>r_xz &lt;= f64::EPSILON {
+<a href=#96 id=96 data-nosnippet>96</a>        <span class="kw">let </span>(s, c) = lon_mid.sin_cos();
+<a href=#97 id=97 data-nosnippet>97</a>        (s, c, <span class="number">0.0</span>)
+<a href=#98 id=98 data-nosnippet>98</a>    } <span class="kw">else </span>{
+<a href=#99 id=99 data-nosnippet>99</a>        <span class="kw">let </span>(sin_mid, cos_mid) = lon_mid.sin_cos();
+<a href=#100 id=100 data-nosnippet>100</a>        <span class="kw">if </span>eye_hat.x * sin_mid + eye_hat.z * cos_mid &gt;= r_xz * half_dlon.cos() {
+<a href=#101 id=101 data-nosnippet>101</a>            (eye_hat.x / r_xz, eye_hat.z / r_xz, r_xz)
+<a href=#102 id=102 data-nosnippet>102</a>        } <span class="kw">else </span>{
+<a href=#103 id=103 data-nosnippet>103</a>            <span class="kw">let </span>(sin_min, cos_min) = lon_min.sin_cos();
+<a href=#104 id=104 data-nosnippet>104</a>            <span class="kw">let </span>(sin_max, cos_max) = lon_max.sin_cos();
+<a href=#105 id=105 data-nosnippet>105</a>            <span class="kw">let </span>g_min = eye_hat.x * sin_min + eye_hat.z * cos_min;
+<a href=#106 id=106 data-nosnippet>106</a>            <span class="kw">let </span>g_max = eye_hat.x * sin_max + eye_hat.z * cos_max;
+<a href=#107 id=107 data-nosnippet>107</a>            <span class="kw">if </span>g_min &gt;= g_max {
+<a href=#108 id=108 data-nosnippet>108</a>                (sin_min, cos_min, g_min)
+<a href=#109 id=109 data-nosnippet>109</a>            } <span class="kw">else </span>{
+<a href=#110 id=110 data-nosnippet>110</a>                (sin_max, cos_max, g_max)
+<a href=#111 id=111 data-nosnippet>111</a>            }
+<a href=#112 id=112 data-nosnippet>112</a>        }
+<a href=#113 id=113 data-nosnippet>113</a>    }
+<a href=#114 id=114 data-nosnippet>114</a>}
+<a href=#115 id=115 data-nosnippet>115</a>
+<a href=#116 id=116 data-nosnippet>116</a><span class="doccomment">/// Intersects the globe's polar axis (`x = 0, z = 0`, the exact intersection line of any two
+<a href=#117 id=117 data-nosnippet>117</a>/// distinct meridian planes) with `plane` without high-zoom `west.cross(east)` cancellation.
+<a href=#118 id=118 data-nosnippet>118</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>polar_axis_intersection(plane: Vector4&lt;f64&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;Vector3&lt;f64&gt;&gt; {
+<a href=#119 id=119 data-nosnippet>119</a>    (plane.y.abs() &gt; f64::EPSILON).then(|| Vector3::new(<span class="number">0.0</span>, -plane.w / plane.y, <span class="number">0.0</span>))
+<a href=#120 id=120 data-nosnippet>120</a>}
+<a href=#121 id=121 data-nosnippet>121</a>
+<a href=#122 id=122 data-nosnippet>122</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>three_plane_intersection(
+<a href=#123 id=123 data-nosnippet>123</a>    first: Vector4&lt;f64&gt;,
+<a href=#124 id=124 data-nosnippet>124</a>    second: Vector4&lt;f64&gt;,
+<a href=#125 id=125 data-nosnippet>125</a>    third: Vector4&lt;f64&gt;,
+<a href=#126 id=126 data-nosnippet>126</a>) -&gt; <span class="prelude-ty">Option</span>&lt;Vector3&lt;f64&gt;&gt; {
+<a href=#127 id=127 data-nosnippet>127</a>    <span class="kw">let </span>first_normal = first.truncate();
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">let </span>second_normal = second.truncate();
+<a href=#129 id=129 data-nosnippet>129</a>    <span class="kw">let </span>third_normal = third.truncate();
+<a href=#130 id=130 data-nosnippet>130</a>    <span class="kw">let </span>determinant = first_normal.dot(second_normal.cross(third_normal));
+<a href=#131 id=131 data-nosnippet>131</a>    <span class="kw">if </span>determinant.abs() &lt;= f64::EPSILON {
+<a href=#132 id=132 data-nosnippet>132</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#133 id=133 data-nosnippet>133</a>    }
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="prelude-val">Some</span>(
+<a href=#135 id=135 data-nosnippet>135</a>        (second_normal.cross(third_normal) * -first.w
+<a href=#136 id=136 data-nosnippet>136</a>            + third_normal.cross(first_normal) * -second.w
+<a href=#137 id=137 data-nosnippet>137</a>            + first_normal.cross(second_normal) * -third.w)
+<a href=#138 id=138 data-nosnippet>138</a>            / determinant,
+<a href=#139 id=139 data-nosnippet>139</a>    )
+<a href=#140 id=140 data-nosnippet>140</a>}
+<a href=#141 id=141 data-nosnippet>141</a>
+<a href=#142 id=142 data-nosnippet>142</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>bounds_error(tile: TileCoords) -&gt; GlobeTileBoundsError {
+<a href=#143 id=143 data-nosnippet>143</a>    GlobeTileBoundsError::DegeneratePlanes {
+<a href=#144 id=144 data-nosnippet>144</a>        z: u8::from(tile.z),
+<a href=#145 id=145 data-nosnippet>145</a>        x: tile.x,
+<a href=#146 id=146 data-nosnippet>146</a>        y: tile.y,
+<a href=#147 id=147 data-nosnippet>147</a>    }
+<a href=#148 id=148 data-nosnippet>148</a>}
 </code></pre></div></section></main></body></html>

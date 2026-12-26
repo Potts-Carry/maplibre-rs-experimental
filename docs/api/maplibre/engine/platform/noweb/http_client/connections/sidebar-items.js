@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["USER_AGENT"],"fn":["client"],"static":["SHARED"],"struct":["Connections","Patience"]};
