@@ -63,46 +63,44 @@
 <a href=#63 id=63 data-nosnippet>63</a>            .discard_spares(|drape| drape.extent_px() &gt; largest);
 <a href=#64 id=64 data-nosnippet>64</a>    }
 <a href=#65 id=65 data-nosnippet>65</a>
-<a href=#66 id=66 data-nosnippet>66</a>    <span class="doccomment">/// Edge in pixels a drape of `tier` is drawn at.
-<a href=#67 id=67 data-nosnippet>67</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>tier_edge_px(<span class="kw-2">&amp;</span><span class="self">self</span>, tier: DrapeTier) -&gt; u32 {
-<a href=#68 id=68 data-nosnippet>68</a>        <span class="kw">super</span>::drapes::tier_drape_size_for(
-<a href=#69 id=69 data-nosnippet>69</a>            <span class="self">self</span>.drape_size,
-<a href=#70 id=70 data-nosnippet>70</a>            tier.rank,
-<a href=#71 id=71 data-nosnippet>71</a>            (tier.prefetch, tier.tight_memory, tier.steep_pitch),
-<a href=#72 id=72 data-nosnippet>72</a>        )
-<a href=#73 id=73 data-nosnippet>73</a>    }
-<a href=#74 id=74 data-nosnippet>74</a>
-<a href=#75 id=75 data-nosnippet>75</a>    <span class="doccomment">/// Whether a drape of `edge_px` serves `tier`: no coarser than the tier asks for, which a
-<a href=#76 id=76 data-nosnippet>76</a>    /// drape prepared ahead of the view may be, and no finer than the map's drape size.
-<a href=#77 id=77 data-nosnippet>77</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>edge_fits(<span class="kw-2">&amp;</span><span class="self">self</span>, edge_px: u32, tier: DrapeTier) -&gt; bool {
-<a href=#78 id=78 data-nosnippet>78</a>        edge_px &lt;= <span class="self">self</span>.drape_size &amp;&amp; (tier.prefetch || edge_px &gt;= <span class="self">self</span>.tier_edge_px(tier))
-<a href=#79 id=79 data-nosnippet>79</a>    }
-<a href=#80 id=80 data-nosnippet>80</a>
-<a href=#81 id=81 data-nosnippet>81</a>    <span class="doccomment">/// Whether the tile's drape serves `tier`.
-<a href=#82 id=82 data-nosnippet>82</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>drape_fits(<span class="kw-2">&amp;</span><span class="self">self</span>, coords: WorldTileCoords, tier: DrapeTier) -&gt; bool {
-<a href=#83 id=83 data-nosnippet>83</a>        <span class="self">self</span>.drape_edge_px(coords)
-<a href=#84 id=84 data-nosnippet>84</a>            .is_some_and(|edge_px| <span class="self">self</span>.edge_fits(edge_px, tier))
-<a href=#85 id=85 data-nosnippet>85</a>    }
-<a href=#86 id=86 data-nosnippet>86</a>
-<a href=#87 id=87 data-nosnippet>87</a>    <span class="doccomment">/// Gives a held tile a texture of the resolution `tier` asks for, to be drawn into in this
-<a href=#88 id=88 data-nosnippet>88</a>    /// frame. The old texture is kept as a spare one only while `keep_spare` holds.
-<a href=#89 id=89 data-nosnippet>89</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>resize_drape(
-<a href=#90 id=90 data-nosnippet>90</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#91 id=91 data-nosnippet>91</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
-<a href=#92 id=92 data-nosnippet>92</a>        coords: WorldTileCoords,
-<a href=#93 id=93 data-nosnippet>93</a>        fingerprint: u64,
-<a href=#94 id=94 data-nosnippet>94</a>        tier: DrapeTier,
-<a href=#95 id=95 data-nosnippet>95</a>        keep_spare: bool,
-<a href=#96 id=96 data-nosnippet>96</a>    ) {
-<a href=#97 id=97 data-nosnippet>97</a>        <span class="kw">let </span>(largest, format) = (<span class="self">self</span>.drape_size, <span class="self">self</span>.color_format);
-<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">let </span>edge_px = <span class="self">self</span>.tier_edge_px(tier);
-<a href=#99 id=99 data-nosnippet>99</a>        <span class="self">self</span>.drapes.replace_texture(
-<a href=#100 id=100 data-nosnippet>100</a>            (<span class="self">self</span>.drape_view, coords),
-<a href=#101 id=101 data-nosnippet>101</a>            fingerprint,
-<a href=#102 id=102 data-nosnippet>102</a>            |old| keep_spare &amp;&amp; old.extent_px() &lt;= largest,
-<a href=#103 id=103 data-nosnippet>103</a>            |spare| spare.extent_px() == edge_px,
-<a href=#104 id=104 data-nosnippet>104</a>            || create_drape_texture(device, format, edge_px),
-<a href=#105 id=105 data-nosnippet>105</a>        );
-<a href=#106 id=106 data-nosnippet>106</a>    }
-<a href=#107 id=107 data-nosnippet>107</a>}
+<a href=#66 id=66 data-nosnippet>66</a>    <span class="doccomment">/// Edge in pixels the drape of a tile is drawn at. Where the pixels the tile covers are
+<a href=#67 id=67 data-nosnippet>67</a>    /// known, they decide, and short memory or a tile ahead of the view only makes it smaller.
+<a href=#68 id=68 data-nosnippet>68</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>tier_edge_px(<span class="kw-2">&amp;</span><span class="self">self</span>, coords: WorldTileCoords, tier: DrapeTier) -&gt; u32 {
+<a href=#69 id=69 data-nosnippet>69</a>        <span class="kw">super</span>::on_screen::tier_edge(<span class="self">self</span>.on_screen_edge_px(coords), <span class="self">self</span>.drape_size, tier)
+<a href=#70 id=70 data-nosnippet>70</a>    }
+<a href=#71 id=71 data-nosnippet>71</a>
+<a href=#72 id=72 data-nosnippet>72</a>    <span class="doccomment">/// Whether a drape of `edge_px` serves `tier`: no coarser than the tier asks for, which a
+<a href=#73 id=73 data-nosnippet>73</a>    /// drape prepared ahead of the view may be, and no finer than the tile keeps.
+<a href=#74 id=74 data-nosnippet>74</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>edge_fits(<span class="kw-2">&amp;</span><span class="self">self</span>, coords: WorldTileCoords, edge_px: u32, tier: DrapeTier) -&gt; bool {
+<a href=#75 id=75 data-nosnippet>75</a>        edge_px &lt;= <span class="self">self</span>.most_edge_px(coords)
+<a href=#76 id=76 data-nosnippet>76</a>            &amp;&amp; (tier.prefetch || edge_px &gt;= <span class="self">self</span>.tier_edge_px(coords, tier))
+<a href=#77 id=77 data-nosnippet>77</a>    }
+<a href=#78 id=78 data-nosnippet>78</a>
+<a href=#79 id=79 data-nosnippet>79</a>    <span class="doccomment">/// Whether the tile's drape serves `tier`.
+<a href=#80 id=80 data-nosnippet>80</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>drape_fits(<span class="kw-2">&amp;</span><span class="self">self</span>, coords: WorldTileCoords, tier: DrapeTier) -&gt; bool {
+<a href=#81 id=81 data-nosnippet>81</a>        <span class="self">self</span>.drape_edge_px(coords)
+<a href=#82 id=82 data-nosnippet>82</a>            .is_some_and(|edge_px| <span class="self">self</span>.edge_fits(coords, edge_px, tier))
+<a href=#83 id=83 data-nosnippet>83</a>    }
+<a href=#84 id=84 data-nosnippet>84</a>
+<a href=#85 id=85 data-nosnippet>85</a>    <span class="doccomment">/// Gives a held tile a texture of the resolution `tier` asks for, to be drawn into in this
+<a href=#86 id=86 data-nosnippet>86</a>    /// frame. The old texture is kept as a spare one only while `keep_spare` holds.
+<a href=#87 id=87 data-nosnippet>87</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>resize_drape(
+<a href=#88 id=88 data-nosnippet>88</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#89 id=89 data-nosnippet>89</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#90 id=90 data-nosnippet>90</a>        coords: WorldTileCoords,
+<a href=#91 id=91 data-nosnippet>91</a>        fingerprint: u64,
+<a href=#92 id=92 data-nosnippet>92</a>        tier: DrapeTier,
+<a href=#93 id=93 data-nosnippet>93</a>        keep_spare: bool,
+<a href=#94 id=94 data-nosnippet>94</a>    ) {
+<a href=#95 id=95 data-nosnippet>95</a>        <span class="kw">let </span>(largest, format) = (<span class="self">self</span>.drape_size, <span class="self">self</span>.color_format);
+<a href=#96 id=96 data-nosnippet>96</a>        <span class="kw">let </span>edge_px = <span class="self">self</span>.tier_edge_px(coords, tier);
+<a href=#97 id=97 data-nosnippet>97</a>        <span class="self">self</span>.drapes.replace_texture(
+<a href=#98 id=98 data-nosnippet>98</a>            (<span class="self">self</span>.drape_view, coords),
+<a href=#99 id=99 data-nosnippet>99</a>            fingerprint,
+<a href=#100 id=100 data-nosnippet>100</a>            |old| keep_spare &amp;&amp; old.extent_px() &lt;= largest,
+<a href=#101 id=101 data-nosnippet>101</a>            |spare| spare.extent_px() == edge_px,
+<a href=#102 id=102 data-nosnippet>102</a>            || create_drape_texture(device, format, edge_px),
+<a href=#103 id=103 data-nosnippet>103</a>        );
+<a href=#104 id=104 data-nosnippet>104</a>    }
+<a href=#105 id=105 data-nosnippet>105</a>}
 </code></pre></div></section></main></body></html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["follow_view","frame_budget","imagery_px","is_steep_pitch","source_tile_px"]};

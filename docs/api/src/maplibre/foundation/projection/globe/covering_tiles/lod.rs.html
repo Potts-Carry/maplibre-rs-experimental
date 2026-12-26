@@ -204,205 +204,210 @@
 <a href=#204 id=204 data-nosnippet>204</a>        ZoomLevel::new(desired <span class="kw">as </span>u8)
 <a href=#205 id=205 data-nosnippet>205</a>    }
 <a href=#206 id=206 data-nosnippet>206</a>
-<a href=#207 id=207 data-nosnippet>207</a>    <span class="doccomment">/// The fractional level `tile` should be drawn at, before rounding.
-<a href=#208 id=208 data-nosnippet>208</a>    </span><span class="kw">fn </span>desired_zoom(<span class="kw-2">&amp;</span><span class="self">self</span>, tile: TileCoords) -&gt; f64 {
-<a href=#209 id=209 data-nosnippet>209</a>        <span class="kw">if </span>!<span class="self">self</span>.planar {
-<a href=#210 id=210 data-nosnippet>210</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>((eye_hat, height_radii)) = <span class="self">self</span>.eye_sphere {
-<a href=#211 id=211 data-nosnippet>211</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(focal) = <span class="self">self</span>.eye_focal_pixels {
-<a href=#212 id=212 data-nosnippet>212</a>                    <span class="kw">let </span>(q_hat, <span class="kw">_</span>) = closest_unit_sphere_point_on_tile(eye_hat, tile);
-<a href=#213 id=213 data-nosnippet>213</a>                    <span class="kw">let </span>chord_vec = eye_hat - q_hat;
-<a href=#214 id=214 data-nosnippet>214</a>                    <span class="kw">let </span>d_radii_3d = (chord_vec + eye_hat * height_radii).magnitude();
-<a href=#215 id=215 data-nosnippet>215</a>                    <span class="kw">let </span>parallel_cos = <span class="kw">if </span>u8::from(tile.z) == <span class="number">0 </span>{
-<a href=#216 id=216 data-nosnippet>216</a>                        <span class="number">1.0
-<a href=#217 id=217 data-nosnippet>217</a>                    </span>} <span class="kw">else </span>{
-<a href=#218 id=218 data-nosnippet>218</a>                        parallel_cos_from_sin_lat(q_hat.y)
-<a href=#219 id=219 data-nosnippet>219</a>                    };
-<a href=#220 id=220 data-nosnippet>220</a>                    <span class="kw">let </span>distance =
-<a href=#221 id=221 data-nosnippet>221</a>                        (d_radii_3d / (std::f64::consts::TAU * parallel_cos)).max(f64::EPSILON);
-<a href=#222 id=222 data-nosnippet>222</a>                    <span class="kw">return </span>(focal / (<span class="kw">crate</span>::coords::TILE_SIZE * distance)).log2();
-<a href=#223 id=223 data-nosnippet>223</a>                }
-<a href=#224 id=224 data-nosnippet>224</a>                <span class="comment">// Source tiles carry no raster/DEM/MVT texels or vertices poleward of ±85.051129°
-<a href=#225 id=225 data-nosnippet>225</a>                // (the polar fan to ±90° is synthetic), so measure S^2 distance to the tile's
-<a href=#226 id=226 data-nosnippet>226</a>                // actual Web Mercator data domain rather than demanding 2^z empty polar wedges.
-<a href=#227 id=227 data-nosnippet>227</a>                </span><span class="kw">let </span>(<span class="kw">_</span>, chebyshev_chord) = closest_mercator_data_point_on_tile(eye_hat, tile);
-<a href=#228 id=228 data-nosnippet>228</a>                <span class="kw">return </span><span class="self">self</span>.pitch.tile_zoom(
-<a href=#229 id=229 data-nosnippet>229</a>                    <span class="self">self</span>.requested_zoom,
-<a href=#230 id=230 data-nosnippet>230</a>                    chebyshev_chord,
-<a href=#231 id=231 data-nosnippet>231</a>                    <span class="self">self</span>.distance_z,
-<a href=#232 id=232 data-nosnippet>232</a>                    <span class="self">self</span>.distance_to_center_3d,
-<a href=#233 id=233 data-nosnippet>233</a>                );
-<a href=#234 id=234 data-nosnippet>234</a>            }
-<a href=#235 id=235 data-nosnippet>235</a>        }
-<a href=#236 id=236 data-nosnippet>236</a>        <span class="kw">let </span>distance_2d = <span class="kw">if </span><span class="self">self</span>.planar {
-<a href=#237 id=237 data-nosnippet>237</a>            distance_to_tile_planar(<span class="self">self</span>.camera, tile)
-<a href=#238 id=238 data-nosnippet>238</a>        } <span class="kw">else </span>{
-<a href=#239 id=239 data-nosnippet>239</a>            distance_to_tile_2d(<span class="self">self</span>.camera, tile)
-<a href=#240 id=240 data-nosnippet>240</a>        };
-<a href=#241 id=241 data-nosnippet>241</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(focal) = <span class="self">self</span>.eye_focal_pixels {
-<a href=#242 id=242 data-nosnippet>242</a>            <span class="kw">let </span>distance = distance_2d.hypot(<span class="self">self</span>.distance_z).max(f64::EPSILON);
-<a href=#243 id=243 data-nosnippet>243</a>            <span class="comment">// Bound the longest projected texel axis. A grazing-angle area estimate
-<a href=#244 id=244 data-nosnippet>244</a>            // would erase cross-slope detail on terrain and blur roads toward the horizon.
-<a href=#245 id=245 data-nosnippet>245</a>            </span>(focal / (<span class="kw">crate</span>::coords::TILE_SIZE * distance)).log2()
-<a href=#246 id=246 data-nosnippet>246</a>        } <span class="kw">else </span>{
-<a href=#247 id=247 data-nosnippet>247</a>            <span class="self">self</span>.pitch.tile_zoom(
-<a href=#248 id=248 data-nosnippet>248</a>                <span class="self">self</span>.requested_zoom,
-<a href=#249 id=249 data-nosnippet>249</a>                distance_2d,
-<a href=#250 id=250 data-nosnippet>250</a>                <span class="self">self</span>.distance_z,
-<a href=#251 id=251 data-nosnippet>251</a>                <span class="self">self</span>.distance_to_center_3d,
-<a href=#252 id=252 data-nosnippet>252</a>            )
-<a href=#253 id=253 data-nosnippet>253</a>        }
-<a href=#254 id=254 data-nosnippet>254</a>    }
-<a href=#255 id=255 data-nosnippet>255</a>}
-<a href=#256 id=256 data-nosnippet>256</a>
-<a href=#257 id=257 data-nosnippet>257</a><span class="kw">fn </span>parallel_cos_from_sin_lat(sin_lat: f64) -&gt; f64 {
-<a href=#258 id=258 data-nosnippet>258</a>    <span class="kw">let </span>min_cos = MAX_MERCATOR_LATITUDE_DEGREES.to_radians().cos();
-<a href=#259 id=259 data-nosnippet>259</a>    (<span class="number">1.0 </span>- sin_lat * sin_lat).max(<span class="number">0.0</span>).sqrt().max(min_cos)
+<a href=#207 id=207 data-nosnippet>207</a>    <span class="doccomment">/// The screen pixels the edge of `tile` spans at its nearest point.
+<a href=#208 id=208 data-nosnippet>208</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pixels_across(<span class="kw-2">&amp;</span><span class="self">self</span>, tile: TileCoords) -&gt; f64 {
+<a href=#209 id=209 data-nosnippet>209</a>        <span class="kw">crate</span>::coords::TILE_SIZE * <span class="number">2_f64</span>.powf(<span class="self">self</span>.desired_zoom(tile) - f64::from(u8::from(tile.z)))
+<a href=#210 id=210 data-nosnippet>210</a>    }
+<a href=#211 id=211 data-nosnippet>211</a>
+<a href=#212 id=212 data-nosnippet>212</a>    <span class="doccomment">/// The fractional level `tile` should be drawn at, before rounding.
+<a href=#213 id=213 data-nosnippet>213</a>    </span><span class="kw">fn </span>desired_zoom(<span class="kw-2">&amp;</span><span class="self">self</span>, tile: TileCoords) -&gt; f64 {
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="kw">if </span>!<span class="self">self</span>.planar {
+<a href=#215 id=215 data-nosnippet>215</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>((eye_hat, height_radii)) = <span class="self">self</span>.eye_sphere {
+<a href=#216 id=216 data-nosnippet>216</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(focal) = <span class="self">self</span>.eye_focal_pixels {
+<a href=#217 id=217 data-nosnippet>217</a>                    <span class="kw">let </span>(q_hat, <span class="kw">_</span>) = closest_unit_sphere_point_on_tile(eye_hat, tile);
+<a href=#218 id=218 data-nosnippet>218</a>                    <span class="kw">let </span>chord_vec = eye_hat - q_hat;
+<a href=#219 id=219 data-nosnippet>219</a>                    <span class="kw">let </span>d_radii_3d = (chord_vec + eye_hat * height_radii).magnitude();
+<a href=#220 id=220 data-nosnippet>220</a>                    <span class="kw">let </span>parallel_cos = <span class="kw">if </span>u8::from(tile.z) == <span class="number">0 </span>{
+<a href=#221 id=221 data-nosnippet>221</a>                        <span class="number">1.0
+<a href=#222 id=222 data-nosnippet>222</a>                    </span>} <span class="kw">else </span>{
+<a href=#223 id=223 data-nosnippet>223</a>                        parallel_cos_from_sin_lat(q_hat.y)
+<a href=#224 id=224 data-nosnippet>224</a>                    };
+<a href=#225 id=225 data-nosnippet>225</a>                    <span class="kw">let </span>distance =
+<a href=#226 id=226 data-nosnippet>226</a>                        (d_radii_3d / (std::f64::consts::TAU * parallel_cos)).max(f64::EPSILON);
+<a href=#227 id=227 data-nosnippet>227</a>                    <span class="kw">return </span>(focal / (<span class="kw">crate</span>::coords::TILE_SIZE * distance)).log2();
+<a href=#228 id=228 data-nosnippet>228</a>                }
+<a href=#229 id=229 data-nosnippet>229</a>                <span class="comment">// Source tiles carry no raster/DEM/MVT texels or vertices poleward of ±85.051129°
+<a href=#230 id=230 data-nosnippet>230</a>                // (the polar fan to ±90° is synthetic), so measure S^2 distance to the tile's
+<a href=#231 id=231 data-nosnippet>231</a>                // actual Web Mercator data domain rather than demanding 2^z empty polar wedges.
+<a href=#232 id=232 data-nosnippet>232</a>                </span><span class="kw">let </span>(<span class="kw">_</span>, chebyshev_chord) = closest_mercator_data_point_on_tile(eye_hat, tile);
+<a href=#233 id=233 data-nosnippet>233</a>                <span class="kw">return </span><span class="self">self</span>.pitch.tile_zoom(
+<a href=#234 id=234 data-nosnippet>234</a>                    <span class="self">self</span>.requested_zoom,
+<a href=#235 id=235 data-nosnippet>235</a>                    chebyshev_chord,
+<a href=#236 id=236 data-nosnippet>236</a>                    <span class="self">self</span>.distance_z,
+<a href=#237 id=237 data-nosnippet>237</a>                    <span class="self">self</span>.distance_to_center_3d,
+<a href=#238 id=238 data-nosnippet>238</a>                );
+<a href=#239 id=239 data-nosnippet>239</a>            }
+<a href=#240 id=240 data-nosnippet>240</a>        }
+<a href=#241 id=241 data-nosnippet>241</a>        <span class="kw">let </span>distance_2d = <span class="kw">if </span><span class="self">self</span>.planar {
+<a href=#242 id=242 data-nosnippet>242</a>            distance_to_tile_planar(<span class="self">self</span>.camera, tile)
+<a href=#243 id=243 data-nosnippet>243</a>        } <span class="kw">else </span>{
+<a href=#244 id=244 data-nosnippet>244</a>            distance_to_tile_2d(<span class="self">self</span>.camera, tile)
+<a href=#245 id=245 data-nosnippet>245</a>        };
+<a href=#246 id=246 data-nosnippet>246</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(focal) = <span class="self">self</span>.eye_focal_pixels {
+<a href=#247 id=247 data-nosnippet>247</a>            <span class="kw">let </span>distance = distance_2d.hypot(<span class="self">self</span>.distance_z).max(f64::EPSILON);
+<a href=#248 id=248 data-nosnippet>248</a>            <span class="comment">// Bound the longest projected texel axis. A grazing-angle area estimate
+<a href=#249 id=249 data-nosnippet>249</a>            // would erase cross-slope detail on terrain and blur roads toward the horizon.
+<a href=#250 id=250 data-nosnippet>250</a>            </span>(focal / (<span class="kw">crate</span>::coords::TILE_SIZE * distance)).log2()
+<a href=#251 id=251 data-nosnippet>251</a>        } <span class="kw">else </span>{
+<a href=#252 id=252 data-nosnippet>252</a>            <span class="self">self</span>.pitch.tile_zoom(
+<a href=#253 id=253 data-nosnippet>253</a>                <span class="self">self</span>.requested_zoom,
+<a href=#254 id=254 data-nosnippet>254</a>                distance_2d,
+<a href=#255 id=255 data-nosnippet>255</a>                <span class="self">self</span>.distance_z,
+<a href=#256 id=256 data-nosnippet>256</a>                <span class="self">self</span>.distance_to_center_3d,
+<a href=#257 id=257 data-nosnippet>257</a>            )
+<a href=#258 id=258 data-nosnippet>258</a>        }
+<a href=#259 id=259 data-nosnippet>259</a>    }
 <a href=#260 id=260 data-nosnippet>260</a>}
 <a href=#261 id=261 data-nosnippet>261</a>
-<a href=#262 id=262 data-nosnippet>262</a><span class="doccomment">/// The straight distance from a point to a tile's rectangle in Mercator `0..1` units.
-<a href=#263 id=263 data-nosnippet>263</a></span><span class="kw">fn </span>distance_to_tile_planar(point: Point2&lt;f64&gt;, tile: TileCoords) -&gt; f64 {
-<a href=#264 id=264 data-nosnippet>264</a>    <span class="kw">let </span>scale = tile.z.grid_scale();
-<a href=#265 id=265 data-nosnippet>265</a>    <span class="kw">let </span>size = <span class="number">1.0 </span>/ scale;
-<a href=#266 id=266 data-nosnippet>266</a>    <span class="kw">let </span>axis = |point: f64, corner: f64| {
-<a href=#267 id=267 data-nosnippet>267</a>        <span class="kw">let </span>delta = point - corner;
-<a href=#268 id=268 data-nosnippet>268</a>        <span class="kw">if </span>delta &lt; <span class="number">0.0 </span>{
-<a href=#269 id=269 data-nosnippet>269</a>            -delta
-<a href=#270 id=270 data-nosnippet>270</a>        } <span class="kw">else </span>{
-<a href=#271 id=271 data-nosnippet>271</a>            (delta - size).max(<span class="number">0.0</span>)
-<a href=#272 id=272 data-nosnippet>272</a>        }
-<a href=#273 id=273 data-nosnippet>273</a>    };
-<a href=#274 id=274 data-nosnippet>274</a>    axis(point.x, f64::from(tile.x) / scale).hypot(axis(point.y, f64::from(tile.y) / scale))
-<a href=#275 id=275 data-nosnippet>275</a>}
-<a href=#276 id=276 data-nosnippet>276</a>
-<a href=#277 id=277 data-nosnippet>277</a><span class="doccomment">/// A location in Mercator `0..1` units.
-<a href=#278 id=278 data-nosnippet>278</a></span><span class="attr">#[cfg(test)]
-<a href=#279 id=279 data-nosnippet>279</a></span><span class="kw">fn </span>mercator_point(location: LatLon) -&gt; Point2&lt;f64&gt; {
-<a href=#280 id=280 data-nosnippet>280</a>    <span class="kw">let </span>x = location.longitude / <span class="number">360.0 </span>+ <span class="number">0.5</span>;
-<a href=#281 id=281 data-nosnippet>281</a>    <span class="kw">let </span>latitude = location
-<a href=#282 id=282 data-nosnippet>282</a>        .latitude
-<a href=#283 id=283 data-nosnippet>283</a>        .clamp(
-<a href=#284 id=284 data-nosnippet>284</a>            -MAX_MERCATOR_LATITUDE_DEGREES,
-<a href=#285 id=285 data-nosnippet>285</a>            MAX_MERCATOR_LATITUDE_DEGREES,
-<a href=#286 id=286 data-nosnippet>286</a>        )
-<a href=#287 id=287 data-nosnippet>287</a>        .to_radians();
-<a href=#288 id=288 data-nosnippet>288</a>    <span class="kw">let </span>y = (<span class="number">1.0 </span>- latitude.tan().asinh() / std::f64::consts::PI) * <span class="number">0.5</span>;
-<a href=#289 id=289 data-nosnippet>289</a>    Point2::new(x, y)
-<a href=#290 id=290 data-nosnippet>290</a>}
-<a href=#291 id=291 data-nosnippet>291</a>
-<a href=#292 id=292 data-nosnippet>292</a><span class="doccomment">/// The globe's radius in Mercator `0..1` units at a latitude, where a world unit spans the
-<a href=#293 id=293 data-nosnippet>293</a>/// circumference scaled by the Mercator stretch there.
-<a href=#294 id=294 data-nosnippet>294</a></span><span class="attr">#[cfg(test)]
-<a href=#295 id=295 data-nosnippet>295</a></span><span class="kw">fn </span>radius_world_units(latitude_degrees: f64) -&gt; f64 {
-<a href=#296 id=296 data-nosnippet>296</a>    <span class="kw">let </span>latitude = latitude_degrees
-<a href=#297 id=297 data-nosnippet>297</a>        .clamp(
-<a href=#298 id=298 data-nosnippet>298</a>            -MAX_MERCATOR_LATITUDE_DEGREES,
-<a href=#299 id=299 data-nosnippet>299</a>            MAX_MERCATOR_LATITUDE_DEGREES,
-<a href=#300 id=300 data-nosnippet>300</a>        )
-<a href=#301 id=301 data-nosnippet>301</a>        .to_radians();
-<a href=#302 id=302 data-nosnippet>302</a>    <span class="number">1.0 </span>/ (<span class="number">2.0 </span>* std::f64::consts::PI * latitude.cos())
-<a href=#303 id=303 data-nosnippet>303</a>}
-<a href=#304 id=304 data-nosnippet>304</a>
-<a href=#305 id=305 data-nosnippet>305</a><span class="attr">#[cfg(test)]
-<a href=#306 id=306 data-nosnippet>306</a></span><span class="kw">fn </span>calculate_tile_zoom(
-<a href=#307 id=307 data-nosnippet>307</a>    requested_center_zoom: f64,
-<a href=#308 id=308 data-nosnippet>308</a>    distance_to_tile_2d: f64,
-<a href=#309 id=309 data-nosnippet>309</a>    distance_to_tile_z: f64,
-<a href=#310 id=310 data-nosnippet>310</a>    distance_to_center_3d: f64,
-<a href=#311 id=311 data-nosnippet>311</a>    field_of_view_degrees: f64,
-<a href=#312 id=312 data-nosnippet>312</a>) -&gt; f64 {
-<a href=#313 id=313 data-nosnippet>313</a>    PitchTerms::new(
-<a href=#314 id=314 data-nosnippet>314</a>        distance_to_tile_z,
-<a href=#315 id=315 data-nosnippet>315</a>        distance_to_center_3d,
-<a href=#316 id=316 data-nosnippet>316</a>        field_of_view_degrees,
-<a href=#317 id=317 data-nosnippet>317</a>    )
-<a href=#318 id=318 data-nosnippet>318</a>    .tile_zoom(
-<a href=#319 id=319 data-nosnippet>319</a>        requested_center_zoom,
-<a href=#320 id=320 data-nosnippet>320</a>        distance_to_tile_2d,
-<a href=#321 id=321 data-nosnippet>321</a>        distance_to_tile_z,
-<a href=#322 id=322 data-nosnippet>322</a>        distance_to_center_3d,
-<a href=#323 id=323 data-nosnippet>323</a>    )
-<a href=#324 id=324 data-nosnippet>324</a>}
-<a href=#325 id=325 data-nosnippet>325</a>
-<a href=#326 id=326 data-nosnippet>326</a><span class="doccomment">/// The terms of GL JS's tile zoom that depend only on the view: its pitch behaviour, the
-<a href=#327 id=327 data-nosnippet>327</a>/// half-field cosine floor, and the correction for the tile count a pitched view loads. The
-<a href=#328 id=328 data-nosnippet>328</a>/// count is two numeric integrals of a cosine power, twenty `powf` calls, which a covering
-<a href=#329 id=329 data-nosnippet>329</a>/// would otherwise repeat for every candidate tile of every frame.
-<a href=#330 id=330 data-nosnippet>330</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq)]
-<a href=#331 id=331 data-nosnippet>331</a></span><span class="kw">struct </span>PitchTerms {
-<a href=#332 id=332 data-nosnippet>332</a>    behavior: f64,
-<a href=#333 id=333 data-nosnippet>333</a>    half_fov_cos_floor: f64,
-<a href=#334 id=334 data-nosnippet>334</a>    tile_count_correction: f64,
-<a href=#335 id=335 data-nosnippet>335</a>}
-<a href=#336 id=336 data-nosnippet>336</a>
-<a href=#337 id=337 data-nosnippet>337</a><span class="kw">impl </span>PitchTerms {
-<a href=#338 id=338 data-nosnippet>338</a>    <span class="kw">fn </span>new(
-<a href=#339 id=339 data-nosnippet>339</a>        distance_to_tile_z: f64,
-<a href=#340 id=340 data-nosnippet>340</a>        distance_to_center_3d: f64,
-<a href=#341 id=341 data-nosnippet>341</a>        field_of_view_degrees: f64,
-<a href=#342 id=342 data-nosnippet>342</a>    ) -&gt; <span class="self">Self </span>{
-<a href=#343 id=343 data-nosnippet>343</a>        <span class="comment">// GL JS's factor grows without bound as the field narrows, so a sensor's view of a few
-<a href=#344 id=344 data-nosnippet>344</a>        // degrees, tilted, would load tiles levels coarser than its screen resolves. The factor
-<a href=#345 id=345 data-nosnippet>345</a>        // holds back the tile count of a view spanning much of the ground toward the horizon; a
-<a href=#346 id=346 data-nosnippet>346</a>        // field narrower than the normal one sees less ground and needs no more restraint.
-<a href=#347 id=347 data-nosnippet>347</a>        </span><span class="kw">let </span>behavior =
-<a href=#348 id=348 data-nosnippet>348</a>            pitch_tile_loading_behavior(field_of_view_degrees.max(NORMAL_FIELD_OF_VIEW_DEGREES));
-<a href=#349 id=349 data-nosnippet>349</a>        <span class="kw">let </span>center_pitch = (distance_to_tile_z / distance_to_center_3d).acos();
-<a href=#350 id=350 data-nosnippet>350</a>        <span class="kw">let </span>half_fov = (field_of_view_degrees * <span class="number">0.5</span>).to_radians();
-<a href=#351 id=351 data-nosnippet>351</a>        <span class="kw">let </span>tile_count_correction = <span class="kw">if </span>center_pitch &lt;= <span class="number">1e-6 </span>{
-<a href=#352 id=352 data-nosnippet>352</a>            <span class="number">0.0
-<a href=#353 id=353 data-nosnippet>353</a>        </span>} <span class="kw">else </span>{
-<a href=#354 id=354 data-nosnippet>354</a>            <span class="kw">let </span>tile_count_pitch_zero = <span class="number">2.0 </span>* integral_cos_power(behavior - <span class="number">1.0</span>, <span class="number">0.0</span>, half_fov);
-<a href=#355 id=355 data-nosnippet>355</a>            <span class="kw">let </span>highest_pitch =
-<a href=#356 id=356 data-nosnippet>356</a>                (center_pitch + half_fov).min(MAX_MERCATOR_HORIZON_DEGREES.to_radians());
-<a href=#357 id=357 data-nosnippet>357</a>            <span class="kw">let </span>lowest_pitch = (center_pitch - half_fov).min(highest_pitch);
-<a href=#358 id=358 data-nosnippet>358</a>            <span class="kw">let </span>tile_count = integral_cos_power(behavior - <span class="number">1.0</span>, lowest_pitch, highest_pitch);
-<a href=#359 id=359 data-nosnippet>359</a>            (tile_count / tile_count_pitch_zero / TILE_COUNT_MAX_MIN_RATIO)
-<a href=#360 id=360 data-nosnippet>360</a>                .max(<span class="number">1.0</span>)
-<a href=#361 id=361 data-nosnippet>361</a>                .log2()
-<a href=#362 id=362 data-nosnippet>362</a>                * <span class="number">0.5
-<a href=#363 id=363 data-nosnippet>363</a>        </span>};
-<a href=#364 id=364 data-nosnippet>364</a>        <span class="self">Self </span>{
-<a href=#365 id=365 data-nosnippet>365</a>            behavior,
-<a href=#366 id=366 data-nosnippet>366</a>            half_fov_cos_floor: <span class="number">0.5_f64</span>.max(half_fov.cos()),
-<a href=#367 id=367 data-nosnippet>367</a>            tile_count_correction,
-<a href=#368 id=368 data-nosnippet>368</a>        }
-<a href=#369 id=369 data-nosnippet>369</a>    }
-<a href=#370 id=370 data-nosnippet>370</a>
-<a href=#371 id=371 data-nosnippet>371</a>    <span class="kw">fn </span>tile_zoom(
-<a href=#372 id=372 data-nosnippet>372</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#373 id=373 data-nosnippet>373</a>        requested_center_zoom: f64,
-<a href=#374 id=374 data-nosnippet>374</a>        distance_to_tile_2d: f64,
-<a href=#375 id=375 data-nosnippet>375</a>        distance_to_tile_z: f64,
-<a href=#376 id=376 data-nosnippet>376</a>        distance_to_center_3d: f64,
-<a href=#377 id=377 data-nosnippet>377</a>    ) -&gt; f64 {
-<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span>tile_pitch = (distance_to_tile_2d / distance_to_tile_z).atan();
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">let </span>distance_to_tile_3d = distance_to_tile_2d.hypot(distance_to_tile_z);
-<a href=#380 id=380 data-nosnippet>380</a>        <span class="kw">let </span>distance_scale = distance_to_center_3d / distance_to_tile_3d / <span class="self">self</span>.half_fov_cos_floor;
-<a href=#381 id=381 data-nosnippet>381</a>        requested_center_zoom
-<a href=#382 id=382 data-nosnippet>382</a>            + distance_scale.log2()
-<a href=#383 id=383 data-nosnippet>383</a>            + <span class="self">self</span>.behavior * tile_pitch.cos().log2() * <span class="number">0.5
-<a href=#384 id=384 data-nosnippet>384</a>            </span>- <span class="self">self</span>.tile_count_correction
-<a href=#385 id=385 data-nosnippet>385</a>    }
-<a href=#386 id=386 data-nosnippet>386</a>}
-<a href=#387 id=387 data-nosnippet>387</a>
-<a href=#388 id=388 data-nosnippet>388</a><span class="kw">fn </span>pitch_tile_loading_behavior(field_of_view_degrees: f64) -&gt; f64 {
-<a href=#389 id=389 data-nosnippet>389</a>    <span class="kw">let </span>numerator = (MAX_MERCATOR_HORIZON_DEGREES - field_of_view_degrees)
-<a href=#390 id=390 data-nosnippet>390</a>        .to_radians()
-<a href=#391 id=391 data-nosnippet>391</a>        .cos();
-<a href=#392 id=392 data-nosnippet>392</a>    <span class="kw">let </span>denominator = MAX_MERCATOR_HORIZON_DEGREES.to_radians().cos();
-<a href=#393 id=393 data-nosnippet>393</a>    <span class="number">2.0 </span>* ((MAX_ZOOM_LEVELS_ON_SCREEN - <span class="number">1.0</span>) / (numerator / denominator).log2() - <span class="number">1.0</span>)
-<a href=#394 id=394 data-nosnippet>394</a>}
-<a href=#395 id=395 data-nosnippet>395</a>
-<a href=#396 id=396 data-nosnippet>396</a><span class="kw">fn </span>integral_cos_power(power: f64, start: f64, end: f64) -&gt; f64 {
-<a href=#397 id=397 data-nosnippet>397</a>    <span class="kw">let </span>width = (end - start) / INTEGRATION_POINTS <span class="kw">as </span>f64;
-<a href=#398 id=398 data-nosnippet>398</a>    (<span class="number">0</span>..INTEGRATION_POINTS)
-<a href=#399 id=399 data-nosnippet>399</a>        .map(|index| {
-<a href=#400 id=400 data-nosnippet>400</a>            <span class="kw">let </span>x = start + (index <span class="kw">as </span>f64 + <span class="number">0.5</span>) * width;
-<a href=#401 id=401 data-nosnippet>401</a>            width * x.cos().powf(power)
-<a href=#402 id=402 data-nosnippet>402</a>        })
-<a href=#403 id=403 data-nosnippet>403</a>        .sum()
-<a href=#404 id=404 data-nosnippet>404</a>}
-<a href=#405 id=405 data-nosnippet>405</a>
-<a href=#406 id=406 data-nosnippet>406</a><span class="attr">#[cfg(test)]
-<a href=#407 id=407 data-nosnippet>407</a></span><span class="kw">mod </span>tests;
+<a href=#262 id=262 data-nosnippet>262</a><span class="kw">fn </span>parallel_cos_from_sin_lat(sin_lat: f64) -&gt; f64 {
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">let </span>min_cos = MAX_MERCATOR_LATITUDE_DEGREES.to_radians().cos();
+<a href=#264 id=264 data-nosnippet>264</a>    (<span class="number">1.0 </span>- sin_lat * sin_lat).max(<span class="number">0.0</span>).sqrt().max(min_cos)
+<a href=#265 id=265 data-nosnippet>265</a>}
+<a href=#266 id=266 data-nosnippet>266</a>
+<a href=#267 id=267 data-nosnippet>267</a><span class="doccomment">/// The straight distance from a point to a tile's rectangle in Mercator `0..1` units.
+<a href=#268 id=268 data-nosnippet>268</a></span><span class="kw">fn </span>distance_to_tile_planar(point: Point2&lt;f64&gt;, tile: TileCoords) -&gt; f64 {
+<a href=#269 id=269 data-nosnippet>269</a>    <span class="kw">let </span>scale = tile.z.grid_scale();
+<a href=#270 id=270 data-nosnippet>270</a>    <span class="kw">let </span>size = <span class="number">1.0 </span>/ scale;
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">let </span>axis = |point: f64, corner: f64| {
+<a href=#272 id=272 data-nosnippet>272</a>        <span class="kw">let </span>delta = point - corner;
+<a href=#273 id=273 data-nosnippet>273</a>        <span class="kw">if </span>delta &lt; <span class="number">0.0 </span>{
+<a href=#274 id=274 data-nosnippet>274</a>            -delta
+<a href=#275 id=275 data-nosnippet>275</a>        } <span class="kw">else </span>{
+<a href=#276 id=276 data-nosnippet>276</a>            (delta - size).max(<span class="number">0.0</span>)
+<a href=#277 id=277 data-nosnippet>277</a>        }
+<a href=#278 id=278 data-nosnippet>278</a>    };
+<a href=#279 id=279 data-nosnippet>279</a>    axis(point.x, f64::from(tile.x) / scale).hypot(axis(point.y, f64::from(tile.y) / scale))
+<a href=#280 id=280 data-nosnippet>280</a>}
+<a href=#281 id=281 data-nosnippet>281</a>
+<a href=#282 id=282 data-nosnippet>282</a><span class="doccomment">/// A location in Mercator `0..1` units.
+<a href=#283 id=283 data-nosnippet>283</a></span><span class="attr">#[cfg(test)]
+<a href=#284 id=284 data-nosnippet>284</a></span><span class="kw">fn </span>mercator_point(location: LatLon) -&gt; Point2&lt;f64&gt; {
+<a href=#285 id=285 data-nosnippet>285</a>    <span class="kw">let </span>x = location.longitude / <span class="number">360.0 </span>+ <span class="number">0.5</span>;
+<a href=#286 id=286 data-nosnippet>286</a>    <span class="kw">let </span>latitude = location
+<a href=#287 id=287 data-nosnippet>287</a>        .latitude
+<a href=#288 id=288 data-nosnippet>288</a>        .clamp(
+<a href=#289 id=289 data-nosnippet>289</a>            -MAX_MERCATOR_LATITUDE_DEGREES,
+<a href=#290 id=290 data-nosnippet>290</a>            MAX_MERCATOR_LATITUDE_DEGREES,
+<a href=#291 id=291 data-nosnippet>291</a>        )
+<a href=#292 id=292 data-nosnippet>292</a>        .to_radians();
+<a href=#293 id=293 data-nosnippet>293</a>    <span class="kw">let </span>y = (<span class="number">1.0 </span>- latitude.tan().asinh() / std::f64::consts::PI) * <span class="number">0.5</span>;
+<a href=#294 id=294 data-nosnippet>294</a>    Point2::new(x, y)
+<a href=#295 id=295 data-nosnippet>295</a>}
+<a href=#296 id=296 data-nosnippet>296</a>
+<a href=#297 id=297 data-nosnippet>297</a><span class="doccomment">/// The globe's radius in Mercator `0..1` units at a latitude, where a world unit spans the
+<a href=#298 id=298 data-nosnippet>298</a>/// circumference scaled by the Mercator stretch there.
+<a href=#299 id=299 data-nosnippet>299</a></span><span class="attr">#[cfg(test)]
+<a href=#300 id=300 data-nosnippet>300</a></span><span class="kw">fn </span>radius_world_units(latitude_degrees: f64) -&gt; f64 {
+<a href=#301 id=301 data-nosnippet>301</a>    <span class="kw">let </span>latitude = latitude_degrees
+<a href=#302 id=302 data-nosnippet>302</a>        .clamp(
+<a href=#303 id=303 data-nosnippet>303</a>            -MAX_MERCATOR_LATITUDE_DEGREES,
+<a href=#304 id=304 data-nosnippet>304</a>            MAX_MERCATOR_LATITUDE_DEGREES,
+<a href=#305 id=305 data-nosnippet>305</a>        )
+<a href=#306 id=306 data-nosnippet>306</a>        .to_radians();
+<a href=#307 id=307 data-nosnippet>307</a>    <span class="number">1.0 </span>/ (<span class="number">2.0 </span>* std::f64::consts::PI * latitude.cos())
+<a href=#308 id=308 data-nosnippet>308</a>}
+<a href=#309 id=309 data-nosnippet>309</a>
+<a href=#310 id=310 data-nosnippet>310</a><span class="attr">#[cfg(test)]
+<a href=#311 id=311 data-nosnippet>311</a></span><span class="kw">fn </span>calculate_tile_zoom(
+<a href=#312 id=312 data-nosnippet>312</a>    requested_center_zoom: f64,
+<a href=#313 id=313 data-nosnippet>313</a>    distance_to_tile_2d: f64,
+<a href=#314 id=314 data-nosnippet>314</a>    distance_to_tile_z: f64,
+<a href=#315 id=315 data-nosnippet>315</a>    distance_to_center_3d: f64,
+<a href=#316 id=316 data-nosnippet>316</a>    field_of_view_degrees: f64,
+<a href=#317 id=317 data-nosnippet>317</a>) -&gt; f64 {
+<a href=#318 id=318 data-nosnippet>318</a>    PitchTerms::new(
+<a href=#319 id=319 data-nosnippet>319</a>        distance_to_tile_z,
+<a href=#320 id=320 data-nosnippet>320</a>        distance_to_center_3d,
+<a href=#321 id=321 data-nosnippet>321</a>        field_of_view_degrees,
+<a href=#322 id=322 data-nosnippet>322</a>    )
+<a href=#323 id=323 data-nosnippet>323</a>    .tile_zoom(
+<a href=#324 id=324 data-nosnippet>324</a>        requested_center_zoom,
+<a href=#325 id=325 data-nosnippet>325</a>        distance_to_tile_2d,
+<a href=#326 id=326 data-nosnippet>326</a>        distance_to_tile_z,
+<a href=#327 id=327 data-nosnippet>327</a>        distance_to_center_3d,
+<a href=#328 id=328 data-nosnippet>328</a>    )
+<a href=#329 id=329 data-nosnippet>329</a>}
+<a href=#330 id=330 data-nosnippet>330</a>
+<a href=#331 id=331 data-nosnippet>331</a><span class="doccomment">/// The terms of GL JS's tile zoom that depend only on the view: its pitch behaviour, the
+<a href=#332 id=332 data-nosnippet>332</a>/// half-field cosine floor, and the correction for the tile count a pitched view loads. The
+<a href=#333 id=333 data-nosnippet>333</a>/// count is two numeric integrals of a cosine power, twenty `powf` calls, which a covering
+<a href=#334 id=334 data-nosnippet>334</a>/// would otherwise repeat for every candidate tile of every frame.
+<a href=#335 id=335 data-nosnippet>335</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq)]
+<a href=#336 id=336 data-nosnippet>336</a></span><span class="kw">struct </span>PitchTerms {
+<a href=#337 id=337 data-nosnippet>337</a>    behavior: f64,
+<a href=#338 id=338 data-nosnippet>338</a>    half_fov_cos_floor: f64,
+<a href=#339 id=339 data-nosnippet>339</a>    tile_count_correction: f64,
+<a href=#340 id=340 data-nosnippet>340</a>}
+<a href=#341 id=341 data-nosnippet>341</a>
+<a href=#342 id=342 data-nosnippet>342</a><span class="kw">impl </span>PitchTerms {
+<a href=#343 id=343 data-nosnippet>343</a>    <span class="kw">fn </span>new(
+<a href=#344 id=344 data-nosnippet>344</a>        distance_to_tile_z: f64,
+<a href=#345 id=345 data-nosnippet>345</a>        distance_to_center_3d: f64,
+<a href=#346 id=346 data-nosnippet>346</a>        field_of_view_degrees: f64,
+<a href=#347 id=347 data-nosnippet>347</a>    ) -&gt; <span class="self">Self </span>{
+<a href=#348 id=348 data-nosnippet>348</a>        <span class="comment">// GL JS's factor grows without bound as the field narrows, so a sensor's view of a few
+<a href=#349 id=349 data-nosnippet>349</a>        // degrees, tilted, would load tiles levels coarser than its screen resolves. The factor
+<a href=#350 id=350 data-nosnippet>350</a>        // holds back the tile count of a view spanning much of the ground toward the horizon; a
+<a href=#351 id=351 data-nosnippet>351</a>        // field narrower than the normal one sees less ground and needs no more restraint.
+<a href=#352 id=352 data-nosnippet>352</a>        </span><span class="kw">let </span>behavior =
+<a href=#353 id=353 data-nosnippet>353</a>            pitch_tile_loading_behavior(field_of_view_degrees.max(NORMAL_FIELD_OF_VIEW_DEGREES));
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">let </span>center_pitch = (distance_to_tile_z / distance_to_center_3d).acos();
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">let </span>half_fov = (field_of_view_degrees * <span class="number">0.5</span>).to_radians();
+<a href=#356 id=356 data-nosnippet>356</a>        <span class="kw">let </span>tile_count_correction = <span class="kw">if </span>center_pitch &lt;= <span class="number">1e-6 </span>{
+<a href=#357 id=357 data-nosnippet>357</a>            <span class="number">0.0
+<a href=#358 id=358 data-nosnippet>358</a>        </span>} <span class="kw">else </span>{
+<a href=#359 id=359 data-nosnippet>359</a>            <span class="kw">let </span>tile_count_pitch_zero = <span class="number">2.0 </span>* integral_cos_power(behavior - <span class="number">1.0</span>, <span class="number">0.0</span>, half_fov);
+<a href=#360 id=360 data-nosnippet>360</a>            <span class="kw">let </span>highest_pitch =
+<a href=#361 id=361 data-nosnippet>361</a>                (center_pitch + half_fov).min(MAX_MERCATOR_HORIZON_DEGREES.to_radians());
+<a href=#362 id=362 data-nosnippet>362</a>            <span class="kw">let </span>lowest_pitch = (center_pitch - half_fov).min(highest_pitch);
+<a href=#363 id=363 data-nosnippet>363</a>            <span class="kw">let </span>tile_count = integral_cos_power(behavior - <span class="number">1.0</span>, lowest_pitch, highest_pitch);
+<a href=#364 id=364 data-nosnippet>364</a>            (tile_count / tile_count_pitch_zero / TILE_COUNT_MAX_MIN_RATIO)
+<a href=#365 id=365 data-nosnippet>365</a>                .max(<span class="number">1.0</span>)
+<a href=#366 id=366 data-nosnippet>366</a>                .log2()
+<a href=#367 id=367 data-nosnippet>367</a>                * <span class="number">0.5
+<a href=#368 id=368 data-nosnippet>368</a>        </span>};
+<a href=#369 id=369 data-nosnippet>369</a>        <span class="self">Self </span>{
+<a href=#370 id=370 data-nosnippet>370</a>            behavior,
+<a href=#371 id=371 data-nosnippet>371</a>            half_fov_cos_floor: <span class="number">0.5_f64</span>.max(half_fov.cos()),
+<a href=#372 id=372 data-nosnippet>372</a>            tile_count_correction,
+<a href=#373 id=373 data-nosnippet>373</a>        }
+<a href=#374 id=374 data-nosnippet>374</a>    }
+<a href=#375 id=375 data-nosnippet>375</a>
+<a href=#376 id=376 data-nosnippet>376</a>    <span class="kw">fn </span>tile_zoom(
+<a href=#377 id=377 data-nosnippet>377</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#378 id=378 data-nosnippet>378</a>        requested_center_zoom: f64,
+<a href=#379 id=379 data-nosnippet>379</a>        distance_to_tile_2d: f64,
+<a href=#380 id=380 data-nosnippet>380</a>        distance_to_tile_z: f64,
+<a href=#381 id=381 data-nosnippet>381</a>        distance_to_center_3d: f64,
+<a href=#382 id=382 data-nosnippet>382</a>    ) -&gt; f64 {
+<a href=#383 id=383 data-nosnippet>383</a>        <span class="kw">let </span>tile_pitch = (distance_to_tile_2d / distance_to_tile_z).atan();
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw">let </span>distance_to_tile_3d = distance_to_tile_2d.hypot(distance_to_tile_z);
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="kw">let </span>distance_scale = distance_to_center_3d / distance_to_tile_3d / <span class="self">self</span>.half_fov_cos_floor;
+<a href=#386 id=386 data-nosnippet>386</a>        requested_center_zoom
+<a href=#387 id=387 data-nosnippet>387</a>            + distance_scale.log2()
+<a href=#388 id=388 data-nosnippet>388</a>            + <span class="self">self</span>.behavior * tile_pitch.cos().log2() * <span class="number">0.5
+<a href=#389 id=389 data-nosnippet>389</a>            </span>- <span class="self">self</span>.tile_count_correction
+<a href=#390 id=390 data-nosnippet>390</a>    }
+<a href=#391 id=391 data-nosnippet>391</a>}
+<a href=#392 id=392 data-nosnippet>392</a>
+<a href=#393 id=393 data-nosnippet>393</a><span class="kw">fn </span>pitch_tile_loading_behavior(field_of_view_degrees: f64) -&gt; f64 {
+<a href=#394 id=394 data-nosnippet>394</a>    <span class="kw">let </span>numerator = (MAX_MERCATOR_HORIZON_DEGREES - field_of_view_degrees)
+<a href=#395 id=395 data-nosnippet>395</a>        .to_radians()
+<a href=#396 id=396 data-nosnippet>396</a>        .cos();
+<a href=#397 id=397 data-nosnippet>397</a>    <span class="kw">let </span>denominator = MAX_MERCATOR_HORIZON_DEGREES.to_radians().cos();
+<a href=#398 id=398 data-nosnippet>398</a>    <span class="number">2.0 </span>* ((MAX_ZOOM_LEVELS_ON_SCREEN - <span class="number">1.0</span>) / (numerator / denominator).log2() - <span class="number">1.0</span>)
+<a href=#399 id=399 data-nosnippet>399</a>}
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a><span class="kw">fn </span>integral_cos_power(power: f64, start: f64, end: f64) -&gt; f64 {
+<a href=#402 id=402 data-nosnippet>402</a>    <span class="kw">let </span>width = (end - start) / INTEGRATION_POINTS <span class="kw">as </span>f64;
+<a href=#403 id=403 data-nosnippet>403</a>    (<span class="number">0</span>..INTEGRATION_POINTS)
+<a href=#404 id=404 data-nosnippet>404</a>        .map(|index| {
+<a href=#405 id=405 data-nosnippet>405</a>            <span class="kw">let </span>x = start + (index <span class="kw">as </span>f64 + <span class="number">0.5</span>) * width;
+<a href=#406 id=406 data-nosnippet>406</a>            width * x.cos().powf(power)
+<a href=#407 id=407 data-nosnippet>407</a>        })
+<a href=#408 id=408 data-nosnippet>408</a>        .sum()
+<a href=#409 id=409 data-nosnippet>409</a>}
+<a href=#410 id=410 data-nosnippet>410</a>
+<a href=#411 id=411 data-nosnippet>411</a><span class="attr">#[cfg(test)]
+<a href=#412 id=412 data-nosnippet>412</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

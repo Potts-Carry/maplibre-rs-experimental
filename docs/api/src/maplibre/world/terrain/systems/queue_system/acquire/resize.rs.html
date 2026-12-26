@@ -51,71 +51,78 @@
 <a href=#51 id=51 data-nosnippet>51</a>    /// first, among those prepared `ahead` of the view or those it shows, and counts them.
 <a href=#52 id=52 data-nosnippet>52</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>choose(
 <a href=#53 id=53 data-nosnippet>53</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#54 id=54 data-nosnippet>54</a>        (states, prefetch): (<span class="kw-2">&amp;</span>[DrapeState], <span class="kw-2">&amp;</span>[bool]),
+<a href=#54 id=54 data-nosnippet>54</a>        (specs, states, prefetch): (<span class="kw-2">&amp;</span>[TargetSpec], <span class="kw-2">&amp;</span>[DrapeState], <span class="kw-2">&amp;</span>[bool]),
 <a href=#55 id=55 data-nosnippet>55</a>        ahead: bool,
 <a href=#56 id=56 data-nosnippet>56</a>        budget: usize,
 <a href=#57 id=57 data-nosnippet>57</a>        redraw: <span class="kw-2">&amp;mut </span>[bool],
 <a href=#58 id=58 data-nosnippet>58</a>        terrain: <span class="kw-2">&amp;</span>TerrainResources,
 <a href=#59 id=59 data-nosnippet>59</a>    ) -&gt; usize {
 <a href=#60 id=60 data-nosnippet>60</a>        <span class="kw">let </span><span class="kw-2">mut </span>chosen = <span class="number">0</span>;
-<a href=#61 id=61 data-nosnippet>61</a>        <span class="kw">for </span>(rank, ((state, <span class="kw-2">&amp;</span>is_prefetch), slot)) <span class="kw">in
-<a href=#62 id=62 data-nosnippet>62</a>            </span>states.iter().zip(prefetch).zip(redraw).enumerate()
-<a href=#63 id=63 data-nosnippet>63</a>        {
-<a href=#64 id=64 data-nosnippet>64</a>            <span class="kw">if </span>chosen &gt;= budget {
-<a href=#65 id=65 data-nosnippet>65</a>                <span class="kw">break</span>;
-<a href=#66 id=66 data-nosnippet>66</a>            }
-<a href=#67 id=67 data-nosnippet>67</a>            <span class="kw">if </span><span class="kw-2">*</span>state == DrapeState::Resize
-<a href=#68 id=68 data-nosnippet>68</a>                &amp;&amp; is_prefetch == ahead
-<a href=#69 id=69 data-nosnippet>69</a>                &amp;&amp; <span class="self">self</span>.take_allowance(terrain.tier_edge_px(<span class="self">self</span>.tier(rank, is_prefetch)))
-<a href=#70 id=70 data-nosnippet>70</a>            {
-<a href=#71 id=71 data-nosnippet>71</a>                <span class="kw-2">*</span>slot = <span class="bool-val">true</span>;
-<a href=#72 id=72 data-nosnippet>72</a>                chosen += <span class="number">1</span>;
-<a href=#73 id=73 data-nosnippet>73</a>            }
-<a href=#74 id=74 data-nosnippet>74</a>        }
-<a href=#75 id=75 data-nosnippet>75</a>        chosen
-<a href=#76 id=76 data-nosnippet>76</a>    }
-<a href=#77 id=77 data-nosnippet>77</a>
-<a href=#78 id=78 data-nosnippet>78</a>    <span class="doccomment">/// Gives the drapes drawn this frame textures of the resolution their tiles want. A tile
-<a href=#79 id=79 data-nosnippet>79</a>    /// drawn for its changed content takes the new resolution along, unless that would be one
-<a href=#80 id=80 data-nosnippet>80</a>    /// full-size drape too many. Returns whether such a tile is left for a later frame.
-<a href=#81 id=81 data-nosnippet>81</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>apply(
-<a href=#82 id=82 data-nosnippet>82</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#83 id=83 data-nosnippet>83</a>        specs: <span class="kw-2">&amp;</span>[TargetSpec],
-<a href=#84 id=84 data-nosnippet>84</a>        (prints, states): (<span class="kw-2">&amp;</span>[u64], <span class="kw-2">&amp;</span>[DrapeState]),
-<a href=#85 id=85 data-nosnippet>85</a>        (prefetch, redraw): (<span class="kw-2">&amp;</span>[bool], <span class="kw-2">&amp;</span>[bool]),
-<a href=#86 id=86 data-nosnippet>86</a>        terrain: <span class="kw-2">&amp;mut </span>TerrainResources,
-<a href=#87 id=87 data-nosnippet>87</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
-<a href=#88 id=88 data-nosnippet>88</a>    ) -&gt; bool {
-<a href=#89 id=89 data-nosnippet>89</a>        <span class="kw">let </span><span class="kw-2">mut </span>waiting = <span class="bool-val">false</span>;
-<a href=#90 id=90 data-nosnippet>90</a>        <span class="kw">for </span>(rank, ((((spec, print), state), <span class="kw-2">&amp;</span>is_prefetch), drawn)) <span class="kw">in </span>specs
-<a href=#91 id=91 data-nosnippet>91</a>            .iter()
-<a href=#92 id=92 data-nosnippet>92</a>            .zip(prints)
-<a href=#93 id=93 data-nosnippet>93</a>            .zip(states)
-<a href=#94 id=94 data-nosnippet>94</a>            .zip(prefetch)
-<a href=#95 id=95 data-nosnippet>95</a>            .zip(redraw)
-<a href=#96 id=96 data-nosnippet>96</a>            .enumerate()
-<a href=#97 id=97 data-nosnippet>97</a>        {
-<a href=#98 id=98 data-nosnippet>98</a>            <span class="kw">let </span>tier = <span class="self">self</span>.tier(rank, is_prefetch);
-<a href=#99 id=99 data-nosnippet>99</a>            <span class="kw">let </span>resized = <span class="kw">match </span>state {
-<a href=#100 id=100 data-nosnippet>100</a>                <span class="kw">_ if </span>!drawn =&gt; <span class="bool-val">false</span>,
-<a href=#101 id=101 data-nosnippet>101</a>                DrapeState::Resize =&gt; <span class="bool-val">true</span>,
-<a href=#102 id=102 data-nosnippet>102</a>                DrapeState::Changed =&gt; !terrain.drape_fits(spec.coords, tier),
-<a href=#103 id=103 data-nosnippet>103</a>                DrapeState::New | DrapeState::Unchanged | DrapeState::Withheld =&gt; <span class="bool-val">false</span>,
-<a href=#104 id=104 data-nosnippet>104</a>            };
-<a href=#105 id=105 data-nosnippet>105</a>            <span class="kw">if </span>!resized {
-<a href=#106 id=106 data-nosnippet>106</a>                <span class="kw">continue</span>;
-<a href=#107 id=107 data-nosnippet>107</a>            }
-<a href=#108 id=108 data-nosnippet>108</a>            <span class="kw">if </span><span class="kw-2">*</span>state == DrapeState::Changed &amp;&amp; !<span class="self">self</span>.take_allowance(terrain.tier_edge_px(tier)) {
-<a href=#109 id=109 data-nosnippet>109</a>                waiting = <span class="bool-val">true</span>;
-<a href=#110 id=110 data-nosnippet>110</a>                <span class="kw">continue</span>;
-<a href=#111 id=111 data-nosnippet>111</a>            }
-<a href=#112 id=112 data-nosnippet>112</a>            <span class="kw">let </span>keep_spare = !<span class="self">self</span>.memory.is_tight()
-<a href=#113 id=113 data-nosnippet>113</a>                &amp;&amp; <span class="self">self
-<a href=#114 id=114 data-nosnippet>114</a>                    </span>.memory
-<a href=#115 id=115 data-nosnippet>115</a>                    .allows_drape_texture(terrain.drape_texture_total());
-<a href=#116 id=116 data-nosnippet>116</a>            terrain.resize_drape(device, spec.coords, <span class="kw-2">*</span>print, tier, keep_spare);
-<a href=#117 id=117 data-nosnippet>117</a>        }
-<a href=#118 id=118 data-nosnippet>118</a>        waiting
-<a href=#119 id=119 data-nosnippet>119</a>    }
-<a href=#120 id=120 data-nosnippet>120</a>}
+<a href=#61 id=61 data-nosnippet>61</a>        <span class="kw">for </span>(rank, (((spec, state), <span class="kw-2">&amp;</span>is_prefetch), slot)) <span class="kw">in </span>specs
+<a href=#62 id=62 data-nosnippet>62</a>            .iter()
+<a href=#63 id=63 data-nosnippet>63</a>            .zip(states)
+<a href=#64 id=64 data-nosnippet>64</a>            .zip(prefetch)
+<a href=#65 id=65 data-nosnippet>65</a>            .zip(redraw)
+<a href=#66 id=66 data-nosnippet>66</a>            .enumerate()
+<a href=#67 id=67 data-nosnippet>67</a>        {
+<a href=#68 id=68 data-nosnippet>68</a>            <span class="kw">if </span>chosen &gt;= budget {
+<a href=#69 id=69 data-nosnippet>69</a>                <span class="kw">break</span>;
+<a href=#70 id=70 data-nosnippet>70</a>            }
+<a href=#71 id=71 data-nosnippet>71</a>            <span class="kw">if </span><span class="kw-2">*</span>state == DrapeState::Resize
+<a href=#72 id=72 data-nosnippet>72</a>                &amp;&amp; is_prefetch == ahead
+<a href=#73 id=73 data-nosnippet>73</a>                &amp;&amp; <span class="self">self
+<a href=#74 id=74 data-nosnippet>74</a>                    </span>.take_allowance(terrain.tier_edge_px(spec.coords, <span class="self">self</span>.tier(rank, is_prefetch)))
+<a href=#75 id=75 data-nosnippet>75</a>            {
+<a href=#76 id=76 data-nosnippet>76</a>                <span class="kw-2">*</span>slot = <span class="bool-val">true</span>;
+<a href=#77 id=77 data-nosnippet>77</a>                chosen += <span class="number">1</span>;
+<a href=#78 id=78 data-nosnippet>78</a>            }
+<a href=#79 id=79 data-nosnippet>79</a>        }
+<a href=#80 id=80 data-nosnippet>80</a>        chosen
+<a href=#81 id=81 data-nosnippet>81</a>    }
+<a href=#82 id=82 data-nosnippet>82</a>
+<a href=#83 id=83 data-nosnippet>83</a>    <span class="doccomment">/// Gives the drapes drawn this frame textures of the resolution their tiles want. A tile
+<a href=#84 id=84 data-nosnippet>84</a>    /// drawn for its changed content takes the new resolution along, unless that would be one
+<a href=#85 id=85 data-nosnippet>85</a>    /// full-size drape too many. Returns whether such a tile is left for a later frame.
+<a href=#86 id=86 data-nosnippet>86</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>apply(
+<a href=#87 id=87 data-nosnippet>87</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#88 id=88 data-nosnippet>88</a>        specs: <span class="kw-2">&amp;</span>[TargetSpec],
+<a href=#89 id=89 data-nosnippet>89</a>        (prints, states): (<span class="kw-2">&amp;</span>[u64], <span class="kw-2">&amp;</span>[DrapeState]),
+<a href=#90 id=90 data-nosnippet>90</a>        (prefetch, redraw): (<span class="kw-2">&amp;</span>[bool], <span class="kw-2">&amp;</span>[bool]),
+<a href=#91 id=91 data-nosnippet>91</a>        terrain: <span class="kw-2">&amp;mut </span>TerrainResources,
+<a href=#92 id=92 data-nosnippet>92</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#93 id=93 data-nosnippet>93</a>    ) -&gt; bool {
+<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">let </span><span class="kw-2">mut </span>waiting = <span class="bool-val">false</span>;
+<a href=#95 id=95 data-nosnippet>95</a>        <span class="kw">for </span>(rank, ((((spec, print), state), <span class="kw-2">&amp;</span>is_prefetch), drawn)) <span class="kw">in </span>specs
+<a href=#96 id=96 data-nosnippet>96</a>            .iter()
+<a href=#97 id=97 data-nosnippet>97</a>            .zip(prints)
+<a href=#98 id=98 data-nosnippet>98</a>            .zip(states)
+<a href=#99 id=99 data-nosnippet>99</a>            .zip(prefetch)
+<a href=#100 id=100 data-nosnippet>100</a>            .zip(redraw)
+<a href=#101 id=101 data-nosnippet>101</a>            .enumerate()
+<a href=#102 id=102 data-nosnippet>102</a>        {
+<a href=#103 id=103 data-nosnippet>103</a>            <span class="kw">let </span>tier = <span class="self">self</span>.tier(rank, is_prefetch);
+<a href=#104 id=104 data-nosnippet>104</a>            <span class="kw">let </span>resized = <span class="kw">match </span>state {
+<a href=#105 id=105 data-nosnippet>105</a>                <span class="kw">_ if </span>!drawn =&gt; <span class="bool-val">false</span>,
+<a href=#106 id=106 data-nosnippet>106</a>                DrapeState::Resize =&gt; <span class="bool-val">true</span>,
+<a href=#107 id=107 data-nosnippet>107</a>                DrapeState::Changed =&gt; !terrain.drape_fits(spec.coords, tier),
+<a href=#108 id=108 data-nosnippet>108</a>                DrapeState::New | DrapeState::Unchanged | DrapeState::Withheld =&gt; <span class="bool-val">false</span>,
+<a href=#109 id=109 data-nosnippet>109</a>            };
+<a href=#110 id=110 data-nosnippet>110</a>            <span class="kw">if </span>!resized {
+<a href=#111 id=111 data-nosnippet>111</a>                <span class="kw">continue</span>;
+<a href=#112 id=112 data-nosnippet>112</a>            }
+<a href=#113 id=113 data-nosnippet>113</a>            <span class="kw">if </span><span class="kw-2">*</span>state == DrapeState::Changed
+<a href=#114 id=114 data-nosnippet>114</a>                &amp;&amp; !<span class="self">self</span>.take_allowance(terrain.tier_edge_px(spec.coords, tier))
+<a href=#115 id=115 data-nosnippet>115</a>            {
+<a href=#116 id=116 data-nosnippet>116</a>                waiting = <span class="bool-val">true</span>;
+<a href=#117 id=117 data-nosnippet>117</a>                <span class="kw">continue</span>;
+<a href=#118 id=118 data-nosnippet>118</a>            }
+<a href=#119 id=119 data-nosnippet>119</a>            <span class="kw">let </span>keep_spare = !<span class="self">self</span>.memory.is_tight()
+<a href=#120 id=120 data-nosnippet>120</a>                &amp;&amp; <span class="self">self
+<a href=#121 id=121 data-nosnippet>121</a>                    </span>.memory
+<a href=#122 id=122 data-nosnippet>122</a>                    .allows_drape_texture(terrain.drape_texture_total());
+<a href=#123 id=123 data-nosnippet>123</a>            terrain.resize_drape(device, spec.coords, <span class="kw-2">*</span>print, tier, keep_spare);
+<a href=#124 id=124 data-nosnippet>124</a>        }
+<a href=#125 id=125 data-nosnippet>125</a>        waiting
+<a href=#126 id=126 data-nosnippet>126</a>    }
+<a href=#127 id=127 data-nosnippet>127</a>}
 </code></pre></div></section></main></body></html>

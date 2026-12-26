@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["center_elevation_system","resolve_terrain_frame_view_system"],"mod":["drape_phase","drape_prepare","frame","layer_specs","polar","prepare_uniforms","queue","readiness","spec_cache","targets"],"struct":["TerrainPlugin"]};
+window.SIDEBAR_ITEMS = {"fn":["center_elevation_system","resolve_terrain_frame_view_system"],"mod":["drape_phase","drape_prepare","frame","layer_specs","polar","prepare_uniforms","queue","readiness","sizes","spec_cache","targets"],"struct":["TerrainPlugin"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["is_placed","on_screen","over_globe"]};
