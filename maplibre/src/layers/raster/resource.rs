@@ -164,6 +164,15 @@ impl RasterResources {
             .map(|(_, revision, _)| *revision)
     }
 
+    /// Edge in pixels of a layer's imagery tile, once its texture is uploaded.
+    pub(crate) fn texture_edge_px(&self, layer: &str, coords: WorldTileCoords) -> Option<u32> {
+        self.bound_textures
+            .get(self.layer_sources.get(layer)?)?
+            .get(coords)
+            .and_then(|(_, _, texture)| texture.as_ref())
+            .map(|texture| texture.extent().width)
+    }
+
     /// Drops every source binding at these coordinates.
     pub fn remove_texture(&mut self, coords: WorldTileCoords) {
         for textures in self.bound_textures.values_mut() {

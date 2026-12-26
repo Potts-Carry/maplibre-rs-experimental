@@ -66,12 +66,12 @@ pub(super) fn awaiting_first_draw(states: &[DrapeState], redraw: &[bool]) -> Vec
 /// Whether a tile's first drape is capped at 1024 px: full-size drapes are drawn at most
 /// `hi_res_upgrades_left` a frame, and a capped tile is resized in a later one.
 fn drape_cap_for_tile(
-    (rank, is_prefetch, tight_memory, cap_to_1024): (usize, bool, bool, bool),
+    (coarse, is_prefetch, tight_memory, cap_to_1024): (bool, bool, bool, bool),
     target_drape_size: u32,
     hi_res_upgrades_left: &mut usize,
     pending_hi_res_upgrade: &mut bool,
 ) -> bool {
-    if cap_to_1024 || is_prefetch || tight_memory || rank >= 8 || target_drape_size <= 1024 {
+    if cap_to_1024 || is_prefetch || tight_memory || coarse || target_drape_size <= 1024 {
         return true;
     }
     if *hi_res_upgrades_left > 0 {
@@ -116,8 +116,11 @@ fn collect_drape_states(
                 let tile_cap_to_1024 = if drawn_before {
                     cap_to_1024
                 } else {
+                    let coarse = terrain
+                        .on_screen_edge_px(spec.coords)
+                        .map_or(rank >= 8, |edge_px| edge_px <= 1024);
                     drape_cap_for_tile(
-                        (rank, *prefetch, tight_memory, cap_to_1024),
+                        (coarse, *prefetch, tight_memory, cap_to_1024),
                         target_drape_size,
                         &mut hi_res_upgrades_left,
                         &mut pending_hi_res_upgrade,
@@ -346,10 +349,16 @@ fn choose_redraws_into(
         }
     }
     let spare = budget.saturating_sub(drawn);
-    let spare = spare - resizes.choose((states, prefetch), false, spare, redraw, terrain);
+    let spare = spare - resizes.choose((specs, states, prefetch), false, spare, redraw, terrain);
     if spare > 0 {
         let ahead = fill_budget_redraws(states, Some(prefetch), true, spare, redraw);
-        resizes.choose((states, prefetch), true, spare - ahead, redraw, terrain);
+        resizes.choose(
+            (specs, states, prefetch),
+            true,
+            spare - ahead,
+            redraw,
+            terrain,
+        );
     }
 }
 
@@ -402,7 +411,7 @@ mod tests {
 
         // Motion / steep pitch always caps to 1024 without scheduling upgrades.
         assert!(drape_cap_for_tile(
-            (0, false, false, true),
+            (false, false, false, true),
             2048,
             &mut upgrades,
             &mut pending,
@@ -412,7 +421,7 @@ mod tests {
 
         // Settled low-pitch draws one full-size tile per frame.
         assert!(!drape_cap_for_tile(
-            (1, false, false, false),
+            (false, false, false, false),
             2048,
             &mut upgrades,
             &mut pending,
@@ -421,7 +430,7 @@ mod tests {
         assert!(!pending);
 
         assert!(drape_cap_for_tile(
-            (2, false, false, false),
+            (false, false, false, false),
             2048,
             &mut upgrades,
             &mut pending,

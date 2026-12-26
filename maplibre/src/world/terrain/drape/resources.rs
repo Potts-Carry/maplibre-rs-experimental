@@ -24,11 +24,13 @@ mod bindings;
 mod drapes;
 mod edge_heights;
 mod elevation_textures;
+mod on_screen;
 mod resize;
 #[cfg(test)]
 mod tests;
 
 use elevation_textures::DemTexture;
+pub(crate) use on_screen::TileDetail;
 pub(crate) use resize::DrapeTier;
 
 static NEXT_TERRAIN_TEXTURE_ID: AtomicU64 = AtomicU64::new(1);
@@ -177,6 +179,7 @@ pub struct TerrainResources {
     color_format: wgpu::TextureFormat,
     depth_format: wgpu::TextureFormat,
     drape_size: u32,
+    on_screen_edges: on_screen::OnScreenEdges,
     drape_mode: TerrainDrapeMode,
 }
 
@@ -256,6 +259,7 @@ impl TerrainResources {
             color_format,
             depth_format,
             drape_size,
+            on_screen_edges: Default::default(),
             drape_mode,
         }
     }
