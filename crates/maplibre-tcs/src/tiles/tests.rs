@@ -200,3 +200,39 @@ fn tile_content_rev_tracks_inserts_and_mutable_queries_only() {
     let rev_respawn = tiles.tile_content_rev(coords).expect("respawn rev");
     assert!(rev_respawn > rev_after_tuple_mut);
 }
+
+/// The tiles within three of a place, at each zoom level: what a view keeps loaded.
+fn tiles_around_a_place() -> Vec<WorldTileCoords> {
+    let mut tiles = Vec::new();
+    for z in 0..=18u8 {
+        let across = 1i32 << z;
+        let [x, y] = [0.522_2, 0.352_9].map(|at| (at * f64::from(across)) as i32);
+        for y in (y - 3).max(0)..(y + 4).min(across) {
+            for x in (x - 3).max(0)..(x + 4).min(across) {
+                tiles.push((x, y, z.into()).into());
+            }
+        }
+    }
+    tiles
+}
+
+#[test]
+fn the_tiles_of_a_view_spread_over_the_lookup_table() {
+    use std::hash::BuildHasher;
+
+    let tiles = tiles_around_a_place();
+    let mut buckets = vec![0; tiles.len().next_power_of_two() * 2];
+    let mask = buckets.len() as u64 - 1;
+    for coords in &tiles {
+        let key = coords.build_quad_key().expect("a tile of the grid");
+        let hash = rustc_hash::FxBuildHasher.hash_one(key);
+        buckets[(hash & mask) as usize] += 1;
+    }
+
+    let fullest = buckets.iter().max().expect("buckets");
+    assert!(
+        *fullest <= 8,
+        "{fullest} of {} tiles share a bucket",
+        tiles.len()
+    );
+}
