@@ -1,6 +1,8 @@
 //! Offsets of a few metres on the globe keep their precision on the GPU, whose sine and
 //! arctangent are only held to an absolute error.
 
+#![cfg(not(target_arch = "wasm32"))]
+
 use super::pure_globe::run_probe;
 use crate::render::projection::ShaderProjectionData;
 
@@ -64,7 +66,7 @@ async fn an_offset_of_metres_is_right_to_the_millimetre() {
     .await;
 
     let base = on_sphere(centre[0], centre[1]);
-    for (delta, offset) in deltas.iter().zip(values.chunks_exact(4)) {
+    for (delta, offset) in deltas.iter().zip(values.as_chunks::<4>().0) {
         let point = on_sphere(centre[0] + delta[0], centre[1] + delta[1]);
         let error = (0..3)
             .map(|axis| (f64::from(offset[axis]) - (point[axis] - base[axis])).powi(2))

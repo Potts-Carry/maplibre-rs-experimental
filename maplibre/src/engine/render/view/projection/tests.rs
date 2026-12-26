@@ -497,5 +497,4 @@ mod orbit_target {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod pure_globe;
-#[cfg(not(target_arch = "wasm32"))]
 mod small_offsets;
