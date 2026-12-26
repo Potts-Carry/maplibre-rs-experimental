@@ -101,6 +101,25 @@ fn projection_expm1(x: f32) -> f32 {
     return x * (1.0 + x * (0.5 + x * (1.0 / 6.0 + x / 24.0)));
 }
 
+// The sine and arctangent of an angle that may be tiny. The built-in functions are only held to
+// an absolute error, and one of 1e-7 is 0.6 m on the Earth's surface: enough to open gaps
+// between tiles a few metres wide. The series keep the relative precision of `x`.
+fn projection_sin(x: f32) -> f32 {
+    if abs(x) > 0.05 {
+        return sin(x);
+    }
+    let x2 = x * x;
+    return x * (1.0 - x2 / 6.0 * (1.0 - x2 / 20.0));
+}
+
+fn projection_atan(x: f32) -> f32 {
+    if abs(x) > 0.02 {
+        return atan(x);
+    }
+    let x2 = x * x;
+    return x * (1.0 - x2 * (1.0 / 3.0 - x2 / 5.0));
+}
+
 // The unit-sphere vector from the point at Mercator `base` to the point `delta` further on,
 // built from the differences of longitude and latitude so that it keeps its precision when it
 // is metres long. The base's own sines and cosines carry f32 rounding, which moves the result
@@ -111,20 +130,20 @@ fn unit_sphere_offset(base: vec2<f32>, delta: vec2<f32>) -> vec3<f32> {
     // Latitude from the Mercator row: lat = 2 atan(t) - pi/2 with t = exp(pi - 2 pi y).
     let t0 = exp(clamp(PROJECTION_PI - base.y * PROJECTION_TWO_PI, -40.0, 40.0));
     let grow = projection_expm1(-delta.y * PROJECTION_TWO_PI);
-    let d_latitude = 2.0 * atan(t0 * grow / (1.0 + t0 * t0 * (1.0 + grow)));
+    let d_latitude = 2.0 * projection_atan(t0 * grow / (1.0 + t0 * t0 * (1.0 + grow)));
     let denominator = t0 * t0 + 1.0;
     let sin_lat0 = (t0 * t0 - 1.0) / denominator;
     let cos_lat0 = 2.0 * t0 / denominator;
-    let half_lat = sin(0.5 * d_latitude);
+    let half_lat = projection_sin(0.5 * d_latitude);
     let versine_lat = -2.0 * half_lat * half_lat;
-    let d_sin_lat = sin_lat0 * versine_lat + cos_lat0 * sin(d_latitude);
-    let d_cos_lat = cos_lat0 * versine_lat - sin_lat0 * sin(d_latitude);
+    let d_sin_lat = sin_lat0 * versine_lat + cos_lat0 * projection_sin(d_latitude);
+    let d_cos_lat = cos_lat0 * versine_lat - sin_lat0 * projection_sin(d_latitude);
     let sin_lon0 = sin(longitude);
     let cos_lon0 = cos(longitude);
-    let half_lon = sin(0.5 * d_longitude);
+    let half_lon = projection_sin(0.5 * d_longitude);
     let versine_lon = -2.0 * half_lon * half_lon;
-    let d_sin_lon = sin_lon0 * versine_lon + cos_lon0 * sin(d_longitude);
-    let d_cos_lon = cos_lon0 * versine_lon - sin_lon0 * sin(d_longitude);
+    let d_sin_lon = sin_lon0 * versine_lon + cos_lon0 * projection_sin(d_longitude);
+    let d_cos_lon = cos_lon0 * versine_lon - sin_lon0 * projection_sin(d_longitude);
     return vec3<f32>(
         sin_lon0 * d_cos_lat + d_sin_lon * cos_lat0 + d_sin_lon * d_cos_lat,
         d_sin_lat,

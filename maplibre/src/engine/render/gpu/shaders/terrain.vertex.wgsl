@@ -81,14 +81,14 @@ fn polar_cap_clip(
             let d_lon = ((terrain_tile.tile_mercator_coords.x - center.x)
                 + position.x * terrain_tile.tile_mercator_coords.z) * PROJECTION_TWO_PI;
             let d_lat = select(theta - 2.0 * atan(t0), 2.0 * atan(1.0 / t0) - theta, north_cap);
-            let half_lat = sin(0.5 * d_lat);
+            let half_lat = projection_sin(0.5 * d_lat);
             let versine_lat = -2.0 * half_lat * half_lat;
-            let d_sin_lat = sin_lat0 * versine_lat + cos_lat0 * sin(d_lat);
-            let d_cos_lat = cos_lat0 * versine_lat - sin_lat0 * sin(d_lat);
-            let half_lon = sin(0.5 * d_lon);
+            let d_sin_lat = sin_lat0 * versine_lat + cos_lat0 * projection_sin(d_lat);
+            let d_cos_lat = cos_lat0 * versine_lat - sin_lat0 * projection_sin(d_lat);
+            let half_lon = projection_sin(0.5 * d_lon);
             let versine_lon = -2.0 * half_lon * half_lon;
-            let d_sin_lon = sin_lon0 * versine_lon + cos_lon0 * sin(d_lon);
-            let d_cos_lon = cos_lon0 * versine_lon - sin_lon0 * sin(d_lon);
+            let d_sin_lon = sin_lon0 * versine_lon + cos_lon0 * projection_sin(d_lon);
+            let d_cos_lon = cos_lon0 * versine_lon - sin_lon0 * projection_sin(d_lon);
             sphere_delta = vec3<f32>(
                 sin_lon0 * d_cos_lat + d_sin_lon * cos_lat0 + d_sin_lon * d_cos_lat,
                 d_sin_lat,
@@ -116,9 +116,9 @@ fn tile_relative_globe(position: vec2<f32>, elevation: f32) -> vec4<f32> {
     let ds = -origin.y * origin.y * sh / denominator;
     let dc = origin.y * (origin.x * sh - ch_minus_one) / denominator;
     let cosine = origin.y + dc;
-    let half_sine = sin(angle.x * 0.5);
+    let half_sine = projection_sin(angle.x * 0.5);
     let longitude_sag = 2.0 * cosine * half_sine * half_sine;
-    let delta = vec3<f32>(cosine * sin(angle.x),
+    let delta = vec3<f32>(cosine * projection_sin(angle.x),
         origin.y * ds - origin.x * (dc - longitude_sag),
         -0.5 * (ds * ds + dc * dc) - origin.y * longitude_sag);
     let metres = delta * (origin.w + elevation) + vec3<f32>(0.0, 0.0, elevation);
