@@ -2,7 +2,7 @@
 
 use cgmath::{InnerSpace, Vector3, Vector4};
 
-use super::{super::mercator_to_angular_radians, GlobeTileBoundsError};
+use super::GlobeTileBoundsError;
 use crate::coords::TileCoords;
 pub(crate) use crate::projection::sphere::Intersection;
 
@@ -40,16 +40,12 @@ fn closest_unit_sphere_point_in_lat_band(
     let (sin_north, cos_north) = if include_poles && tile.y == 0 {
         (1.0, 0.0)
     } else {
-        mercator_to_angular_radians(0.5, f64::from(tile.y) / scale)
-            .1
-            .sin_cos()
+        mercator_latitude_sin_cos(f64::from(tile.y) / scale)
     };
     let (sin_south, cos_south) = if include_poles && tile.y == tile_count - 1 {
         (-1.0, 0.0)
     } else {
-        mercator_to_angular_radians(0.5, f64::from(tile.y + 1) / scale)
-            .1
-            .sin_cos()
+        mercator_latitude_sin_cos(f64::from(tile.y + 1) / scale)
     };
     let r_xz = eye_hat.x.hypot(eye_hat.z);
     let (hx, hz, a) = closest_meridian(eye_hat, tile.x, zoom, scale, r_xz);
@@ -67,6 +63,15 @@ fn closest_unit_sphere_point_in_lat_band(
     let chord_lat = (r_xz - cos_lat).hypot(eye_hat.y - sin_lat);
     let chord_lon = (2.0 * cos_lat * (r_xz - a)).max(0.0).sqrt();
     (q_hat, chord_lon.max(chord_lat))
+}
+
+/// The sine and cosine of the latitude at normalized Web Mercator `y`, straight from the
+/// projection's exponential instead of through the angle.
+pub(super) fn mercator_latitude_sin_cos(y: f64) -> (f64, f64) {
+    let tangent = (std::f64::consts::PI - y * std::f64::consts::TAU).exp();
+    let squared = tangent * tangent;
+    let sum = squared + 1.0;
+    ((squared - 1.0) / sum, 2.0 * tangent / sum)
 }
 
 fn closest_meridian(
