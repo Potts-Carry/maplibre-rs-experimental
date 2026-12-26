@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["depth_copy","graph","graph_runner","layer_composite","main_pass","render_commands","render_phase","translucent_pass"]};
+window.SIDEBAR_ITEMS = {"mod":["depth_copy","encoder_pool","graph","graph_runner","layer_composite","main_pass","render_commands","render_phase","translucent_pass"]};

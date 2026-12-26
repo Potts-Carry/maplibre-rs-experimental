@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Outcome"],"mod":["local_file"],"struct":["Failure","Inner","Key","Leader","SharedFailure","SharedLoader","SharedResponse"],"trait":["ResourceLoader"]};
+window.SIDEBAR_ITEMS = {"enum":["Outcome"],"mod":["local_file","server_pause"],"struct":["Failure","Inner","Key","Leader","SharedFailure","SharedLoader","SharedResponse"],"trait":["ResourceLoader"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PAUSES","WHILE_ASKED"],"enum":["Turn"],"fn":["is_well","refusal","server_of"],"struct":["LeftAlone","Pause","Probe","ServerPauses"],"type":["Answer"]};
