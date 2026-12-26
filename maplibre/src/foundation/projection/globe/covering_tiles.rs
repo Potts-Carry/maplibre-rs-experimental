@@ -20,7 +20,7 @@ pub(crate) mod frustum;
 pub(crate) mod lod;
 
 pub(crate) use frustum::FarPlane;
-use frustum::GlobeFrustum;
+use frustum::{intersects_cap, CapPlanes, GlobeFrustum};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CoveringMargins {
@@ -212,10 +212,11 @@ pub(crate) fn covering_tiles_with_margins(
         return Ok((Vec::new(), frustum, margins));
     }
     let focus_unit = priority_focus_unit_sphere(camera);
+    let cap_planes = frustum.cap_planes(camera.clipping_plane());
     let inspect = |tile: WorldTileCoords, fully_visible| {
         inspect_covering_tile(
             camera,
-            &frustum,
+            (&frustum, &cap_planes),
             options,
             (lod, elevation, history),
             (tile, fully_visible),
@@ -236,7 +237,7 @@ pub(crate) fn covering_tiles_with_margins(
 
 fn inspect_covering_tile(
     camera: &GlobeCameraState,
-    frustum: &GlobeFrustum,
+    (frustum, cap_planes): (&GlobeFrustum, &CapPlanes),
     options: GlobeCoveringOptions,
     (lod, elevation, history): (
         lod::LodContext,
@@ -256,12 +257,8 @@ fn inspect_covering_tile(
         let max_radius = camera.body().unit_radius_at(range.max_meters.max(0.0));
         margins.max_point_radius = margins.max_point_radius.max(max_radius);
         let cap = super::covering::tile_spherical_cap(tile);
-        let (cap_intersection, cap_margin) = frustum.intersects_cap_with_margin(
-            &cap,
-            camera.clipping_plane(),
-            min_radius,
-            max_radius,
-        );
+        let (cap_intersection, cap_margin) =
+            intersects_cap(cap_planes, &cap, min_radius, max_radius);
         margins.min_plane_margin = margins.min_plane_margin.min(cap_margin);
         match cap_intersection {
             Intersection::None => Intersection::None,

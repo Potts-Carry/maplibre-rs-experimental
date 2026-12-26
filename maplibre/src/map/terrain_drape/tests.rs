@@ -36,7 +36,8 @@ fn terrain_tiles_draw_in_gl_js_covering_order() {
 #[test]
 fn a_level_eyes_drapes_fit_the_texture_budget_its_horizon_would_exceed() {
     use crate::{
-        render::memory_budget::MemoryBudget, tcs::world::World,
+        render::{memory_budget::MemoryBudget, tile_view_pattern::ViewTileSources},
+        tcs::world::World,
         terrain::request_system::DrapeRequests,
     };
     let (style, view) = crate::render::projection::sea_eye();
@@ -57,7 +58,22 @@ fn a_level_eyes_drapes_fit_the_texture_budget_its_horizon_would_exceed() {
         surfaces > allowed,
         "the eye sees {surfaces} surface tiles, too few to test the {allowed}-texture budget"
     );
-    super::targets::target_specs(&style, &view, &mut world).expect("targets");
+    let mut plan = World::default();
+    for world in [&mut world, &mut plan] {
+        world.resources.insert(ViewTileSources::default());
+    }
+    let drawn: Vec<_> = super::targets::target_specs(&style, &view, &mut world)
+        .expect("targets")
+        .iter()
+        .map(|spec| spec.coords)
+        .collect();
+    assert!(!drawn.is_empty());
+    #[cfg(feature = "headless")]
+    assert_eq!(
+        super::targets::planned_drape_tiles(&style, &view, &mut plan).expect("plan"),
+        drawn,
+        "the requests are planned for the drapes that are drawn"
+    );
     let drapes = world
         .resources
         .get::<DrapeRequests>()

@@ -3,7 +3,6 @@ use super::layer_specs::{collect_layer_specs, select_targets_as_with_depth};
 use crate::{
     coords::WorldTileCoords,
     render::{
-        eventually::Eventually,
         eye_covering::{ensure_drawn_covering_for_raster, SharedCovering},
         memory_budget::MemoryBudget,
         tile_view_pattern::{RasterCoverings as SliceRasterCoverings, DEFAULT_TILE_SIZE},
@@ -15,9 +14,13 @@ use crate::{
     terrain::{
         drape_targets::{Arrivals, TargetSpec},
         queue_system::{cohort, covering, prefetch, surface_covering},
-        resources::TerrainResources,
     },
 };
+
+mod ahead;
+#[cfg(feature = "headless")]
+pub(crate) use ahead::planned_drape_tiles;
+use ahead::{plan_prefetch_drapes, PrefetchPlan};
 
 /// The tiles a frame drapes ahead of the view: prepared, never redrawn, and drawn only with
 /// the time the view's own drapes leave.
@@ -31,8 +34,8 @@ pub(crate) fn uses_uniform_texture_covering(view_state: &ViewState) -> bool {
     })
 }
 
-/// The drapes `view_state` will show, planned ahead of the requests of the same frame.
-#[cfg(any(test, feature = "headless"))]
+/// The drapes `view_state` shows, with what is drawn into each.
+#[cfg(test)]
 pub(crate) fn target_specs(
     style: &Style,
     view_state: &ViewState,
@@ -64,17 +67,7 @@ fn plan_specs(
         return Ok((std::sync::Arc::new(Vec::new()), false));
     };
     let owned_raster = resolve_frame_raster(style, view_state, world)?;
-    let Some(view_region) = crate::terrain::coverage::take_or_compute_tight_terrain_region(
-        style,
-        view_state,
-        world,
-        dem.tile_size,
-    )
-    .map_err(|error| {
-        tracing::error!(%error, "unable to select terrain tiles");
-        SystemError::Setup
-    })?
-    else {
+    let Some(view_region) = frame_terrain_region(style, view_state, world, dem.tile_size)? else {
         return Ok((std::sync::Arc::new(Vec::new()), false));
     };
     let (tiles, uniform_globe, unrequested) =
@@ -86,10 +79,7 @@ fn plan_specs(
     } else {
         crate::terrain::drape_targets::DEFAULT_DESCENDANT_DEPTH
     };
-    let pitched_terrain = view_state.camera().get_pitch().0.to_degrees() >= 15.0
-        || view_state.free_globe_pitch().is_some_and(|p| p.0 >= 15.0);
-    let arrivals_over_standin =
-        view_state.has_external_view() || view_state.pose_view().is_some() || pitched_terrain;
+    let arrivals_over_standin = arrives_over_standin(view_state);
     let (fresh_prefetch, prefetch_plan) = plan_prefetch_drapes(
         style,
         view_state,
@@ -127,6 +117,32 @@ fn plan_specs(
     };
     commit_spec_cache(world, &specs, pending, digests);
     Ok((specs, unrequested))
+}
+
+fn frame_terrain_region(
+    style: &Style,
+    view_state: &ViewState,
+    world: &mut World,
+    dem_tile_size: u32,
+) -> Result<Option<crate::coords::ViewRegion>, SystemError> {
+    crate::terrain::coverage::take_or_compute_tight_terrain_region(
+        style,
+        view_state,
+        world,
+        dem_tile_size,
+    )
+    .map_err(|error| {
+        tracing::error!(%error, "unable to select terrain tiles");
+        SystemError::Setup
+    })
+}
+
+/// Whether a drape shows what has arrived over a coarser stand-in, as tilted views do.
+fn arrives_over_standin(view_state: &ViewState) -> bool {
+    view_state.has_external_view()
+        || view_state.pose_view().is_some()
+        || view_state.camera().get_pitch().0.to_degrees() >= 15.0
+        || view_state.free_globe_pitch().is_some_and(|p| p.0 >= 15.0)
 }
 
 fn resolve_frame_raster(
@@ -318,90 +334,6 @@ fn select_frame_drape_tiles(
         world.resources.insert(PrefetchDrapes::default());
     }
     (tiles, uniform_globe, unrequested)
-}
-
-type PrefetchPlan = (
-    Vec<WorldTileCoords>,
-    crate::render::eye_covering::RasterCoverings,
-);
-
-fn cached_loose_raster_regions(
-    style: &Style,
-    view_state: &ViewState,
-    world: &mut World,
-) -> Option<crate::render::eye_covering::RasterCoverings> {
-    let host_frame = crate::render::frame_signals::host_frame_in_progress(world);
-    let terrain_key = crate::render::eye_covering::terrain_index_key(world);
-    if let Some(cached) = world
-        .resources
-        .get::<crate::render::eye_covering::FrameLooseCovering>()
-        .filter(|cache| cache.host_frame == host_frame)
-        .and_then(|cache| cache.raster_regions.as_ref())
-        .filter(|(_, padding, cached_terrain)| {
-            *padding == crate::render::view_state::ViewStatePadding::Loose
-                && *cached_terrain == terrain_key
-        })
-        .map(|(regions, _, _)| regions.clone())
-    {
-        return Some(cached);
-    }
-    let vp_bits = crate::render::eye_covering::frame_view_proj_bits(world, style, view_state);
-    let cache_key = (vp_bits, terrain_key, style.drape_revision());
-    if let Some(cached) = world
-        .resources
-        .get::<super::spec_cache::DrapePrepareCache>()
-        .and_then(|cache| cache.get_loose_raster(cache_key))
-    {
-        return Some(cached);
-    }
-    let loose_raster = crate::render::eye_covering::raster_source_regions(
-        style,
-        view_state,
-        world,
-        crate::render::view_state::ViewStatePadding::Loose,
-    )
-    .ok()?;
-    Some(
-        world
-            .resources
-            .get_or_init_mut::<super::spec_cache::DrapePrepareCache>()
-            .commit_loose_raster(cache_key, loose_raster),
-    )
-}
-
-fn plan_prefetch_drapes(
-    style: &Style,
-    view_state: &ViewState,
-    world: &mut World,
-    tiles: &[WorldTileCoords],
-    skip: bool,
-) -> (Vec<WorldTileCoords>, Option<PrefetchPlan>) {
-    if skip {
-        return (Vec::new(), None);
-    }
-    let prefetch_tiles = world
-        .resources
-        .get::<crate::terrain::request_system::DrapePrefetchRequests>()
-        .map(|requests| requests.0.clone())
-        .unwrap_or_default();
-    if prefetch_tiles.is_empty() {
-        return (Vec::new(), None);
-    }
-    let Some(loose_raster) = cached_loose_raster_regions(style, view_state, world) else {
-        return (Vec::new(), None);
-    };
-    let draped: rustc_hash::FxHashSet<WorldTileCoords> = tiles.iter().copied().collect();
-    let held =
-        |coords: &WorldTileCoords| match world.resources.get::<Eventually<TerrainResources>>() {
-            Some(Eventually::Initialized(terrain)) => terrain.holds_shown_drape(*coords),
-            _ => false,
-        };
-    let fresh_prefetch: Vec<_> = prefetch_tiles
-        .into_iter()
-        .filter(|coords| !draped.contains(coords) && !held(coords))
-        .collect();
-    let plan = Some((fresh_prefetch.clone(), loose_raster));
-    (fresh_prefetch, plan)
 }
 
 fn build_frame_digests(

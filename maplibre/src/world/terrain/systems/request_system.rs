@@ -1,9 +1,12 @@
 //! Requests the DEM tiles covering the tiles in view.
 
 mod memo;
+mod order;
+mod surroundings;
 
 use std::{borrow::Cow, marker::PhantomData, rc::Rc};
 
+use order::append_ordered_into;
 use rustc_hash::FxHashSet;
 
 use crate::{
@@ -26,7 +29,6 @@ use crate::{
     schedule::system::{System, SystemError, SystemResult},
     tcs::tiles::Tiles,
     terrain::{
-        dem::dem_tile_coords,
         source::dem_source,
         transferables::{DemTransferables, LayerDem, LayerDemMissing},
         DemTileComponent,
@@ -428,8 +430,9 @@ fn fill_wanted(
     let terrain_tiles = multi.map_or(scratch.single_view_tiles.as_slice(), |m| {
         m.terrain_tiles.as_slice()
     });
+    let visible = || terrain_tiles.iter().chain(drapes).copied();
     append_ordered_into(
-        terrain_tiles.iter().copied().chain(drapes.iter().copied()),
+        visible(),
         &world.tiles,
         (dem.minzoom, dem.maxzoom),
         (
@@ -438,6 +441,12 @@ fn fill_wanted(
             &mut scratch.remaining,
             &mut scratch.wanted,
         ),
+    );
+    surroundings::insert(
+        visible(),
+        &world.tiles,
+        (dem.minzoom, dem.maxzoom),
+        &mut scratch.wanted,
     );
     append_ordered_into(
         prefetch.iter().copied(),
@@ -449,52 +458,5 @@ fn fill_wanted(
             &mut scratch.remaining,
             &mut scratch.wanted,
         ),
-    );
-}
-
-fn append_ordered_into(
-    tiles: impl Iterator<Item = WorldTileCoords>,
-    loaded: &Tiles,
-    (minzoom, maxzoom): (u8, u8),
-    (seen, fine, remaining, out): (
-        &mut FxHashSet<WorldTileCoords>,
-        &mut Vec<WorldTileCoords>,
-        &mut Vec<WorldTileCoords>,
-        &mut Vec<WorldTileCoords>,
-    ),
-) {
-    seen.clear();
-    fine.clear();
-    remaining.clear();
-    for coords in tiles {
-        if let Some(dem_coords) = dem_tile_coords(coords, minzoom, maxzoom)
-            && seen.insert(dem_coords)
-        {
-            fine.push(dem_coords);
-        }
-    }
-    let ancestor_start = out.len();
-    for &coords in fine.iter() {
-        let already_loaded = matches!(
-            loaded.query::<&DemTileComponent>(coords),
-            Some(DemTileComponent::Loaded(_))
-        );
-        if !already_loaded
-            && let Some(parent) = dem_ancestor_coords(coords, minzoom)
-            && seen.insert(parent)
-        {
-            if out.len() - ancestor_start < 4 {
-                out.push(parent);
-            } else {
-                remaining.push(parent);
-            }
-        }
-    }
-    out.extend_from_slice(fine);
-    out.extend_from_slice(remaining);
-    out.extend(
-        fine.iter()
-            .copied()
-            .filter_map(|coords| missing_dem_fallback(loaded, coords, minzoom)),
     );
 }
