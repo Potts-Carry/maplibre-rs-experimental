@@ -207,13 +207,16 @@ impl TerrainResources {
         (tight_memory, steep_pitch): (bool, bool),
     ) -> DrapeState {
         let format = self.color_format;
-        let largest = self.drape_size;
-        let size = self.tier_edge_px(DrapeTier {
-            rank,
-            prefetch: false,
-            tight_memory,
-            steep_pitch,
-        });
+        let largest = self.most_edge_px(coords);
+        let size = self.tier_edge_px(
+            coords,
+            DrapeTier {
+                rank,
+                prefetch: false,
+                tight_memory,
+                steep_pitch,
+            },
+        );
         let key = self.drape_key(coords);
         self.drapes.acquire_matching(
             key,
@@ -247,12 +250,15 @@ impl TerrainResources {
     ) -> DrapeState {
         let format = self.color_format;
         let largest = self.drape_size;
-        let size = self.tier_edge_px(DrapeTier {
-            rank: usize::MAX,
-            prefetch: true,
-            tight_memory,
-            steep_pitch: false,
-        });
+        let size = self.tier_edge_px(
+            coords,
+            DrapeTier {
+                rank: usize::MAX,
+                prefetch: true,
+                tight_memory,
+                steep_pitch: false,
+            },
+        );
         let key = self.drape_key(coords);
         self.drapes.acquire_ahead_matching(
             key,
@@ -274,7 +280,7 @@ impl TerrainResources {
     ) -> bool {
         self.drapes
             .matches(self.drape_key(coords), fingerprint, |drape| {
-                self.edge_fits(drape.extent_px(), tier)
+                self.edge_fits(coords, drape.extent_px(), tier)
             })
     }
 
