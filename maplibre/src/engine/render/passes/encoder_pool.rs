@@ -40,12 +40,14 @@ impl FinishedPasses {
     pub(crate) fn finish(self, last: wgpu::CommandEncoder) -> Vec<wgpu::CommandBuffer> {
         let last = last.finish();
         #[cfg(not(target_arch = "wasm32"))]
-        let mut buffers = self
-            .handed_over
-            .map_or_else(Vec::new, threads::Batch::finished);
+        {
+            let mut buffers = self
+                .handed_over
+                .map_or_else(Vec::new, threads::Batch::finished);
+            buffers.push(last);
+            buffers
+        }
         #[cfg(target_arch = "wasm32")]
-        let mut buffers = Vec::new();
-        buffers.push(last);
-        buffers
+        vec![last]
     }
 }
