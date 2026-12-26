@@ -27,7 +27,8 @@ const HEIGHT: u32 = 640;
 /// not hold answer 404.
 #[derive(Clone, Default)]
 struct SyntheticTiles {
-    /// URLs containing this answer 503, which the map retries after a backoff.
+    /// URLs containing this answer 500, a failure of the tile, which the map retries after a
+    /// backoff. A 503 is the server's, which is then left alone by the clock of the computer.
     failing: Option<&'static str>,
     failures: Arc<AtomicUsize>,
     frames: Arc<AtomicU64>,
@@ -76,7 +77,7 @@ impl HttpClient for SyntheticTiles {
             .await;
         if self.failing.is_some_and(|failing| url.contains(failing)) {
             self.failures.fetch_add(1, Ordering::SeqCst);
-            return Err(SourceFetchError::http_response(url, 503, std::fmt::Error));
+            return Err(SourceFetchError::http_response(url, 500, std::fmt::Error));
         }
         if z >= 2 && (x + y) % 3 == 0 {
             return Err(SourceFetchError::not_found(url));
