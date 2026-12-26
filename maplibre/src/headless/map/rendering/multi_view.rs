@@ -13,6 +13,8 @@ use thiserror::Error;
 
 mod covering;
 mod execute;
+#[cfg(feature = "experimental")]
+mod overlay;
 
 use covering::StereoSnapshot;
 
@@ -34,7 +36,7 @@ use crate::{
 };
 #[cfg(feature = "experimental")]
 use crate::{
-    overlay::{DepthProbe, HostOverlay, OverlayGpu, OverlayMesh, ProbeGpu, ProbeResults},
+    overlay::{HostOverlay, OverlayGpu, ProbeGpu},
     starfield::sun::depth::SunDepth,
 };
 
@@ -386,36 +388,6 @@ impl HeadlessMap {
             }
         }
         removed
-    }
-
-    /// Replaces the host [`OverlayMesh`] drawn inside `slot` (`OverlayPlugin` required).
-    #[cfg(feature = "experimental")]
-    pub fn set_view_slot_overlay(
-        &mut self,
-        slot: ViewSlotId,
-        mesh: OverlayMesh,
-    ) -> Result<(), MultiViewError> {
-        self.slot_mut(slot)?.overlay.set(mesh);
-        Ok(())
-    }
-
-    /// Submits [`DepthProbe`]s to be tested against `slot`'s depth buffer (`OverlayPlugin` required).
-    #[cfg(feature = "experimental")]
-    pub fn set_view_slot_depth_probes(
-        &mut self,
-        slot: ViewSlotId,
-        probes: Vec<DepthProbe>,
-    ) -> Result<u64, MultiViewError> {
-        Ok(self.slot_mut(slot)?.overlay.set_probes(probes))
-    }
-
-    /// Takes the latest completed [`ProbeResults`] for `slot`, if ready.
-    #[cfg(feature = "experimental")]
-    pub fn take_view_slot_depth_probe_results(
-        &mut self,
-        slot: ViewSlotId,
-    ) -> Result<Option<ProbeResults>, MultiViewError> {
-        Ok(self.slot_mut(slot)?.overlay.take_answers())
     }
 
     /// Borrows `slot`'s resolved single-sample color [`wgpu::Texture`].

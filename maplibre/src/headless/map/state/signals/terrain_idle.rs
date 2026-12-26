@@ -197,6 +197,25 @@ async fn frames_until_idle(
 }
 
 #[test]
+fn a_map_without_the_symbol_plugin_rests_although_its_style_has_symbols() {
+    crate::headless::map::test_async::run_async(async {
+        let tiles = SyntheticTiles::default();
+        let mut map = terrain_map(1.2, 0.0, tiles.clone()).await;
+        let added = map.mutate_style(|style| {
+            style.add_layer(
+                serde_json::json!({"id": "names", "type": "symbol", "source": "places",
+                    "layout": {"text-field": "A", "symbol-placement": "line"}}),
+                None,
+            )
+        });
+        assert!(added.is_ok());
+        let idle = frames_until_idle(&mut map, &tiles, 600).await;
+        assert!(idle.is_ok(), "still asking after 600 frames: {idle:?}");
+        assert!(!map.has_ready_work());
+    })
+}
+
+#[test]
 fn a_resting_terrain_map_stops_asking_for_frames() {
     crate::headless::map::test_async::run_async(async {
         for (zoom, pitch) in [(1.2, 0.0), (11.0, 70.0)] {

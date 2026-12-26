@@ -22,6 +22,7 @@ use crate::io::chartpack::{ChartpackReader, ChartpackUrl};
 use crate::io::mbtiles::{MbtilesReader, MbtilesUrl};
 #[cfg(not(target_arch = "wasm32"))]
 mod local_file;
+mod server_pause;
 
 use crate::io::{
     pmtiles::{PmtilesReader, PmtilesUrl},
@@ -124,6 +125,7 @@ pub struct SharedLoader(Arc<Inner>);
 struct Inner {
     loader: Box<dyn ResourceLoader>,
     in_flight: Mutex<HashMap<Key, Vec<oneshot::Sender<Outcome>>>>,
+    pauses: server_pause::ServerPauses,
     pmtiles: PmtilesReader,
     #[cfg(all(not(target_arch = "wasm32"), feature = "chartpack"))]
     chartpack: ChartpackReader,
@@ -314,7 +316,7 @@ impl Inner {
                         leader.finish(Outcome::new(&result));
                         return result;
                     }
-                    let result = self.loader.load_response_with_status(req, status).await;
+                    let result = self.load_from_server(req, status).await;
                     leader.finish(Outcome::new(&result));
                     return result;
                 }
@@ -329,6 +331,7 @@ impl SharedLoader {
         Self(Arc::new(Inner {
             loader: Box::new(loader),
             in_flight: Mutex::default(),
+            pauses: server_pause::ServerPauses::default(),
             pmtiles: PmtilesReader::default(),
             #[cfg(all(not(target_arch = "wasm32"), feature = "chartpack"))]
             chartpack: ChartpackReader::default(),
@@ -337,6 +340,12 @@ impl SharedLoader {
             #[cfg(not(target_arch = "wasm32"))]
             local_files: Mutex::default(),
         }))
+    }
+
+    /// Sets the time that the pauses of overloaded servers are measured in.
+    #[cfg(test)]
+    pub(crate) fn set_pause_time(&self, now: std::time::Duration) {
+        self.0.pauses.set_time(now);
     }
 
     /// Drops cached PMTiles metadata for `archive` so the next request re-reads its header and root.

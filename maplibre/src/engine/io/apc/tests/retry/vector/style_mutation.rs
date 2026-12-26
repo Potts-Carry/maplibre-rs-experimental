@@ -334,7 +334,7 @@ async fn a_removed_url_source_is_not_requested_again_and_a_readded_one_loads_its
     assert_eq!(
         test.source.requests(),
         1,
-        "the first attempt failed with a 503 and backs off"
+        "the first attempt failed with a 500 and backs off"
     );
 
     test.context

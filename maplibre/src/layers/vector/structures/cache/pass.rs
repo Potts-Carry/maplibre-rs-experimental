@@ -6,7 +6,8 @@ use std::sync::Arc;
 use rustc_hash::FxHashMap;
 
 use super::{
-    dem_sig_near, CachedEntry, CachedProfiles, EntryKey, EntryStamp, FrameStructures, Staging,
+    dem_sig_near, marker_ground, CachedEntry, CachedProfiles, EntryKey, EntryStamp,
+    FrameStructures, Staging,
 };
 use crate::{
     coords::WorldTileCoords,
@@ -197,12 +198,13 @@ impl<'a> StructurePass<'a> {
         );
     }
 
-    fn visit_tile(&mut self, cache: &mut CachedProfiles, coords: WorldTileCoords, marker_sig: u64) {
+    fn visit_tile(&mut self, cache: &mut CachedProfiles, coords: WorldTileCoords) {
         // Taken out while the pass writes the other parts of the cache.
         let Some(meta) = cache.style_meta.take() else {
             return;
         };
         let mut tile_started = false;
+        let mut marker_sig = None;
         let tile_dem_sig = dem_sig_near(coords, &cache.dem_sigs);
         let tiles = self.tiles;
         let replacement_rev = tiles
@@ -215,7 +217,16 @@ impl<'a> StructurePass<'a> {
             if bucket.buffer.vertices.is_empty() {
                 continue;
             }
-            let is_marker = matches!(kind, StructureKind::Marker);
+            let marker_sig = if matches!(kind, StructureKind::Marker) {
+                marker_sig
+                    .get_or_insert_with(|| {
+                        self.drawn
+                            .and_then(|drawn| marker_ground::signature(drawn, coords))
+                    })
+                    .unwrap_or_else(|| cache.marker_ground_of(&(coords, layer.id.clone())))
+            } else {
+                0
+            };
             let structure = Structure {
                 coords,
                 bucket,
@@ -225,7 +236,7 @@ impl<'a> StructurePass<'a> {
                     meta.digest,
                     bucket_signature(bucket, replacement_rev),
                     tile_dem_sig,
-                    if is_marker { marker_sig } else { 0 },
+                    marker_sig,
                 ),
             };
             if self.reuse(&mut cache.entries, structure)
@@ -247,7 +258,7 @@ impl<'a> StructurePass<'a> {
 pub(super) fn collect_structures(
     (tiles, drawn, dem): (&Tiles, Option<&TerrainCoverageIndex>, &DemSource),
     sources: &[WorldTileCoords],
-    (marker_sig, pacing): (u64, (bool, bool)),
+    pacing: (bool, bool),
     cache: &mut CachedProfiles,
 ) -> FrameStructures {
     let mut pass = StructurePass::new((tiles, drawn, dem), pacing, cache.frame_counter);
@@ -264,11 +275,11 @@ pub(super) fn collect_structures(
         .unwrap_or(0);
     let (before, from_first) = sources.split_at(first);
     for coords in from_first {
-        pass.visit_tile(cache, *coords, marker_sig);
+        pass.visit_tile(cache, *coords);
     }
     let visited_first = pass.all.len();
     for coords in before {
-        pass.visit_tile(cache, *coords, marker_sig);
+        pass.visit_tile(cache, *coords);
     }
     // The list keeps the order of the sources, whichever tile went first.
     pass.all.rotate_left(visited_first);

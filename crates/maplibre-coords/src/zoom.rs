@@ -3,6 +3,7 @@
 use std::{
     fmt,
     fmt::{Display, Formatter},
+    hash::{Hash, Hasher},
 };
 
 use bytemuck_derive::{Pod, Zeroable};
@@ -48,7 +49,7 @@ pub const ZOOM_BOUNDS: [u32; MAX_ZOOM] = [
 ];
 
 /// Ordered tile key containing its zoom level and the quadrant digit for each coordinate bit pair.
-#[derive(Ord, PartialOrd, Eq, PartialEq, Hash, Clone, Copy)]
+#[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy)]
 pub struct Quadkey(pub(crate) u128);
 
 impl Quadkey {
@@ -68,6 +69,16 @@ impl Quadkey {
             bits |= u128::from(part.0 & 0b11) << (118 - 2 * i);
         }
         Self(bits)
+    }
+}
+
+// The key holds the lowest coordinate bits in its highest places. A multiplicative hash carries
+// differences upwards only, so neighbouring tiles would share a bucket. Turn the bytes round.
+impl Hash for Quadkey {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(((self.0 >> 56) as u64).swap_bytes());
+        state.write_u8((self.0 >> 120) as u8);
     }
 }
 

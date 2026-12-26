@@ -455,7 +455,8 @@ use clock::{now, observed_now, observed_now_at};
 #[cfg(test)]
 pub(crate) use index::cancel_unwanted;
 pub(crate) use index::{
-    awaits_retry, cancel_unwanted_with_kinds, queue_cancelled, stop_cancelled, want,
+    awaits_retry, cancel_unwanted_with_kinds, due_in_hidden_views, queue_cancelled, stop_cancelled,
+    want,
 };
 pub(crate) use rejection::{backing_off, rejected};
 

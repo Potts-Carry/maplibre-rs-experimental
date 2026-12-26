@@ -269,6 +269,10 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                 .iter()
                 .chain(view_tiles.iter().filter(|_| needs_view_tiles));
             let stand_ins = fallback::stand_ins::stand_ins(style, world, targets.copied());
+            let hidden_due = multi.as_ref().map_or_else(Vec::new, |multi| {
+                let hidden = &multi.skipped_wanted_vector;
+                tile_retry::due_in_hidden_views(world, RequestKind::Vector, hidden)
+            });
             let mut deferred = false;
             let mut deferred_overscaled = false;
             let mut issued_any = false;
@@ -288,6 +292,7 @@ impl<E: Environment, T: VectorTransferables> System for RequestSystem<E, T> {
                         .into_iter()
                         .filter(|_| !motion.rapid_tilt),
                 )
+                .chain(hidden_due)
             {
                 // Past the deepest source zoom the ancestor tile is fetched once and the view
                 // pattern scales it into every descendant in view; a source that ends sooner

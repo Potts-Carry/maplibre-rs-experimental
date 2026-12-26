@@ -5,7 +5,7 @@ use image::ImageEncoder;
 use super::{
     super::{
         fixture::{Fixture, Kind, TestEnvironment},
-        source::Response,
+        source::{healthy_url, Response},
     },
     render::{assert_center, Frames},
     tests::{inline, NOTHING, WORLD_POLYGON},
@@ -44,7 +44,7 @@ fn style(url: &str, maxzoom: u8) -> crate::style::Style {
         "sources": {
             "base": {"type": "vector", "tiles": [format!("{url}/base/{{z}}/{{x}}/{{y}}")], "maxzoom": maxzoom},
             "live": {"type": "geojson", "data": polygon}},
-        "glyphs": format!("{url}/healthy/glyphs/{{fontstack}}/{{range}}.pbf"),
+        "glyphs": format!("{}/healthy/glyphs/{{fontstack}}/{{range}}.pbf", healthy_url(url)),
         "layers": [
             {"id": "base", "source": "base", "source-layer": "land", "type": "fill",
                 "paint": {"fill-color": "#ff0000"}},
@@ -159,15 +159,18 @@ impl Live {
 /// next, by which time it has recovered.
 type Refusal = (Response, &'static [u64], Option<u64>);
 
-fn refusals() -> [Refusal; 6] {
+fn refusals() -> [Refusal; 7] {
     let growing: &[u64] = &[0, 30, 90, 210];
     let temporary: &[u64] = &[0, 1, 3, 7, 15, 31, 61, 91, 121, 151, 181, 211, 241, 271];
+    // The server as a whole is left alone for longer and longer.
+    let overloaded: &[u64] = &[0, 1, 3, 7, 15, 31, 63, 127, 255];
     [
         (Response::Status(403), growing, Some(450)),
         (Response::Corrupt, growing, Some(450)),
         (Response::Status(404), &[0], None),
         (Response::Status(425), temporary, Some(301)),
-        (Response::Status(503), temporary, Some(301)),
+        (Response::Status(500), temporary, Some(301)),
+        (Response::Status(503), overloaded, Some(511)),
         (Response::RetryAfter(429, 120), &[0, 120, 240], Some(360)),
     ]
 }
@@ -381,10 +384,11 @@ async fn live_pictures_are_drawn_beside_a_base_map_that_refuses() {
     for (answer, asked, _) in refusals() {
         let mut test = Fixture::new(Kind::Raster, false).await;
         let url = test.source.url.clone();
+        let pictures = healthy_url(&url);
         test.context.style = serde_json::from_value(serde_json::json!({"version": 8,
             "sources": {
                 "base": {"type": "raster", "tiles": [format!("{url}/base/{{z}}/{{x}}/{{y}}")], "maxzoom": 0},
-                "live": {"type": "image", "url": format!("{url}/healthy/none.png"),
+                "live": {"type": "image", "url": format!("{pictures}/healthy/none.png"),
                     "coordinates": [[-180, 85.0511], [180, 85.0511], [180, -85.0511], [-180, -85.0511]]}},
             "layers": [{"id": "base", "source": "base", "type": "raster"},
                 {"id": "live", "source": "live", "type": "raster",
@@ -396,7 +400,7 @@ async fn live_pictures_are_drawn_beside_a_base_map_that_refuses() {
         for second in 0..300 {
             let color = if second % 2 == 0 { GREEN } else { RED };
             test.source.set_healthy(Response::Bytes(picture(color)));
-            let next = format!("{url}/healthy/{second}.png");
+            let next = format!("{pictures}/healthy/{second}.png");
             test.context
                 .mutate_style(|style| style.update_image_source("live", next, None))
                 .expect("new picture");

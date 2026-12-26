@@ -159,6 +159,34 @@ pub(super) fn needs_frame_indexed(world: &World, now: Option<Duration>) -> bool 
     has_due_scheduled_tile(world, index, super::observed_now_at(world, now))
 }
 
+/// The tiles of `hidden` whose retry of `kind` is due, coarse to fine.
+///
+/// A view left out of a frame keeps its tiles, and with them the wish for frames that request
+/// what is due. A frame that did not request it would be followed by another without end.
+pub(crate) fn due_in_hidden_views(
+    world: &World,
+    kind: RequestKind,
+    hidden: &FxHashSet<WorldTileCoords>,
+) -> Vec<WorldTileCoords> {
+    let Some(index) = world.resources.get::<RetryIndex>() else {
+        return Vec::new();
+    };
+    let now = observed_now(world);
+    let mut due: Vec<WorldTileCoords> = slot(&index.scheduled, kind)
+        .iter()
+        .copied()
+        .filter(|coords| hidden.contains(coords))
+        .filter(|&coords| {
+            world
+                .tiles
+                .query::<&TileRequestRetries>(coords)
+                .is_some_and(|retries| retries.slot(kind).retry_due(now))
+        })
+        .collect();
+    due.sort_unstable_by_key(|coords| (coords.z, coords.x, coords.y));
+    due
+}
+
 pub(super) fn kind_has_due_retry_indexed(world: &World, kind: RequestKind) -> bool {
     let Some(index) = world.resources.get::<RetryIndex>() else {
         return false;

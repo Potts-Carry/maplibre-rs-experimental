@@ -33,8 +33,11 @@ pub mod draw_graph {
 pub struct RenderContext<'d> {
     /// Device that owns the resources the passes use.
     pub device: &'d wgpu::Device,
-    /// The frame's single command stream; passes append to it and the runner submits it.
+    /// The commands recorded since the last pass that was handed over to be finished; passes
+    /// append to it and the runner submits everything in recording order.
     pub command_encoder: wgpu::CommandEncoder,
+    /// The passes recorded before.
+    pub(crate) finished: super::encoder_pool::FinishedPasses,
     /// Whether `main_pass` should inline `translucent_pass` draws directly into its own render pass
     /// because no intermediate pass or symbol depth copy runs between them this frame.
     pub(crate) inline_translucent_pass: bool,
@@ -49,6 +52,7 @@ impl<'d> RenderContext<'d> {
         Self {
             device,
             command_encoder,
+            finished: Default::default(),
             inline_translucent_pass: false,
             between_main_and_translucent_has_work: false,
         }
@@ -232,6 +236,9 @@ impl RenderGraph {
             #[cfg(feature = "trace")]
             let _span = tracing::info_span!("render_pass", name = pass.name.as_ref()).entered();
             pass.node.run(render_context, resources, world);
+            render_context
+                .finished
+                .hand_over(render_context.device, &mut render_context.command_encoder);
         }
         Ok(())
     }

@@ -2,6 +2,8 @@
 //! image.
 #![allow(clippy::expect_used, clippy::panic)]
 
+mod hidden_views;
+
 use std::time::Duration;
 
 use super::{
@@ -42,7 +44,11 @@ struct Host {
 impl Host {
     async fn with_slots(count: usize) -> Self {
         let tiles = LateTiles::default();
-        let (mut map, first) = flying_map(&tiles, None).await;
+        let (map, first) = flying_map(&tiles, None).await;
+        Self::new(map, first, tiles, count)
+    }
+
+    fn new(mut map: HeadlessMap, first: ViewSlotId, tiles: LateTiles, count: usize) -> Self {
         let mut slots = vec![first];
         slots.resize_with(count, || {
             map.register_view_slot(ViewSlotConfig {

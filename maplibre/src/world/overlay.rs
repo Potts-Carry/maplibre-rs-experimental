@@ -7,7 +7,8 @@
 //! headless map's `set_overlay`: triangles in the render target's pixels, drawn over the
 //! map's layers and under its symbols in the order given, so a host that lists every casing
 //! before any line gets casings under all of its lines, and the map's labels stay readable
-//! over them.
+//! over them. What the labels must not cover either, such as the mark of the host's own
+//! vehicle, goes into a second mesh ([`HostOverlay::set_above_symbols`]), drawn after them.
 //!
 //! Each vertex carries the depth of the ground it draws, and the pass tests it against the
 //! frame's depth as the map's own 3D geometry is tested, so terrain hides overlay content
@@ -32,6 +33,7 @@
 mod pass;
 mod pipeline;
 mod probes;
+mod top;
 pub mod tracks;
 
 use std::rc::Rc;
@@ -114,11 +116,14 @@ impl OverlayMesh {
     }
 }
 
-/// The mesh the overlay pass draws, and a revision that changes with it.
+/// The meshes drawn over the map, under and above its symbols, and revisions that change
+/// with them.
 #[derive(Debug, Default)]
 pub struct HostOverlay {
     mesh: OverlayMesh,
     revision: u64,
+    above_symbols: OverlayMesh,
+    above_symbols_revision: u64,
     probes: Vec<DepthProbe>,
     probes_request: u64,
     answers: Option<ProbeResults>,
@@ -138,6 +143,24 @@ impl HostOverlay {
 
     pub(crate) fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// Replaces the mesh drawn above the map's symbols from the next frame on. It is tested
+    /// against the ground like the other one, and drawn before the navigation controls of a
+    /// map whose [`NavigationHudPlugin`](crate::hud::NavigationHudPlugin) comes after the
+    /// [`OverlayPlugin`].
+    pub fn set_above_symbols(&mut self, mesh: OverlayMesh) {
+        self.above_symbols = mesh;
+        self.above_symbols_revision = self.above_symbols_revision.wrapping_add(1);
+    }
+
+    /// The mesh drawn above the symbols.
+    pub fn above_symbols(&self) -> &OverlayMesh {
+        &self.above_symbols
+    }
+
+    pub(crate) fn above_symbols_revision(&self) -> u64 {
+        self.above_symbols_revision
     }
 
     /// Asks which of `probes` lie in sight in a coming frame, and returns the request's
@@ -162,7 +185,8 @@ impl HostOverlay {
     }
 }
 
-/// Draws the host's [`HostOverlay`] after the map's layers and before its symbols.
+/// Draws the host's [`HostOverlay`] after the map's layers: one mesh before the symbols and
+/// one after them.
 #[derive(Default)]
 pub struct OverlayPlugin;
 
@@ -183,6 +207,7 @@ impl<E: Environment> Plugin<E> for OverlayPlugin {
             .resources
             .insert(Eventually::<probes::ProbeGpu>::Uninitialized);
         schedule.add_system_to_stage(RenderStageLabel::Queue, pipeline::prepare_system)?;
+        top::register(world);
         schedule.add_system_to_stage(RenderStageLabel::Prepare, probes::prepare_system)?;
         if let Some(callbacks) = world
             .resources

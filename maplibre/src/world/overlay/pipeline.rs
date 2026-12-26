@@ -9,8 +9,8 @@ use super::{
 use crate::{
     context::MapContext,
     render::{
-        eventually::Eventually, settings::Msaa, upload_queue::UploadQueue, RenderResources,
-        Renderer,
+        eventually::Eventually, settings::Msaa, tracked_pass::TrackedRenderPass,
+        upload_queue::UploadQueue, RenderResources, Renderer,
     },
     schedule::system::{SystemError, SystemResult},
     style::Style,
@@ -59,6 +59,7 @@ pub(crate) struct OverlayGpu {
     size: Option<(u32, u32)>,
     mesh: Option<MeshBuffers>,
     occluded_mesh: Option<MeshBuffers>,
+    top_mesh: Option<MeshBuffers>,
     last_track_key: Option<TrackViewKey>,
     last_overlay_rev: Option<u64>,
 }
@@ -67,6 +68,7 @@ impl Drop for OverlayGpu {
     fn drop(&mut self) {
         self.mesh = None;
         self.occluded_mesh = None;
+        self.top_mesh = None;
         self.viewport.destroy();
     }
 }
@@ -199,6 +201,7 @@ impl OverlayGpu {
             size: None,
             mesh: None,
             occluded_mesh: None,
+            top_mesh: None,
             last_track_key: None,
             last_overlay_rev: None,
         }
@@ -292,6 +295,30 @@ impl OverlayGpu {
         buffers.revision = rev;
     }
 
+    /// Keeps the mesh above the symbols current.
+    fn sync_top(&mut self, device: &wgpu::Device, queue: &UploadQueue, host: &HostOverlay) {
+        let revision = host.above_symbols_revision();
+        if self.top_mesh.as_ref().map_or(0, |top| top.revision) != revision {
+            let (slot, mesh) = (&mut self.top_mesh, host.above_symbols());
+            Self::upload_mesh_into(slot, device, queue, mesh, revision, "overlay above symbols");
+        }
+    }
+
+    pub(super) fn has_top(&self) -> bool {
+        self.top_mesh.as_ref().is_some_and(|top| top.count > 0)
+    }
+
+    /// Draws the mesh above the symbols into the pass that drew them.
+    pub(super) fn draw_top<'w>(&'w self, pass: &mut TrackedRenderPass<'w>) {
+        if let Some(top) = self.top_mesh.as_ref().filter(|top| top.count > 0) {
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.set_vertex_buffer(0, top.vertices.slice(..));
+            pass.set_index_buffer(top.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..top.count, 0, 0..1);
+        }
+    }
+
     #[inline]
     pub(super) fn has_mesh(&self) -> bool {
         self.mesh.as_ref().is_some_and(|m| m.count > 0)
@@ -360,6 +387,9 @@ pub(super) fn prepare_system(
         )
     });
     gpu.set_size(queue, &surface_size);
+    if let Some(host) = world.resources.get::<HostOverlay>() {
+        gpu.sync_top(device, queue, host);
+    }
 
     let overlay_rev = world
         .resources

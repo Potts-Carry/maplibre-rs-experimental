@@ -33,6 +33,7 @@ use crate::{
         systems::{
             populate_world_system::PopulateWorldSystem, queue_system::queue_system,
             request_system::RequestSystem, resource_system::resource_system,
+            unread_symbols_system::UnreadSymbolsSystem,
         },
         tessellation::IndexDataType,
     },
@@ -385,6 +386,10 @@ impl<E: Environment, T: VectorTransferables> Plugin<E> for VectorPlugin<T> {
         schedule.add_early_system_to_stage(
             RenderStageLabel::Request,
             SystemContainer::new(PopulateWorldSystem::<E, T>::new(&kernel)),
+        )?;
+        schedule.add_early_system_to_stage(
+            RenderStageLabel::Request,
+            SystemContainer::new(UnreadSymbolsSystem::<E, T>::new(&kernel)),
         )?;
         schedule.add_system_to_stage(
             RenderStageLabel::Request,

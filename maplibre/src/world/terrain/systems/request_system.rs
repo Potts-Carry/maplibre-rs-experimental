@@ -251,6 +251,11 @@ fn dispatch_wanted<E: Environment, T: DemTransferables>(
     let has_raster = style.cached_has_visible_raster_type(&RASTER_LAYER_TYPES);
     let mut budget = dem_request_budget(world, has_raster);
     fill_wanted(world, scratch, dem, multi);
+    if let Some(multi) = multi {
+        let hidden = &multi.skipped_wanted_dem;
+        let due = tile_retry::due_in_hidden_views(world, RequestKind::Dem, hidden);
+        scratch.wanted.extend(due);
+    }
     let mut deferred = false;
     let mut frame_style = FrameStyle::new(style);
     for coords in scratch.wanted.drain(..) {

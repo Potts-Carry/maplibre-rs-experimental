@@ -5,6 +5,7 @@ use std::{
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
+mod marker_ground;
 mod pass;
 
 use pass::collect_structures;
@@ -73,6 +74,18 @@ struct CachedProfiles {
     frame_counter: u64,
     dem_sigs: CachedDemSigs,
     style_meta: Option<StyleMeta>,
+}
+
+impl CachedProfiles {
+    /// What the markers of `key` stand on in a frame that does not draw the ground under them:
+    /// they are out of its sight, so they stay as the last view that showed them left them.
+    fn marker_ground_of(&self, key: &EntryKey) -> u64 {
+        let staged = self.staging.as_ref().filter(|staged| staged.key == *key);
+        staged
+            .map(|staged| staged.stamp.3)
+            .or_else(|| self.entries.get(key).map(|entry| entry.stamp.3))
+            .unwrap_or(0)
+    }
 }
 
 fn marker_drawn_signature(drawn: Option<&TerrainCoverageIndex>) -> u64 {
@@ -317,11 +330,6 @@ pub(crate) fn for_frame(
         .resources
         .get::<crate::render::memory_budget::FrameUploads>()
         .map_or((false, true), |b| (b.is_moving(), b.is_paced()));
-    let marker_sig = if has_markers {
-        marker_drawn_signature(drawn)
-    } else {
-        0
-    };
     let dem_epoch = crate::terrain::dem_arrival_epoch(world);
     let mut cache = world
         .resources
@@ -335,12 +343,8 @@ pub(crate) fn for_frame(
         (dem.minzoom, dem.maxzoom),
     );
     let drawn_ref = world.resources.get::<TerrainCoverageIndex>();
-    let structures = collect_structures(
-        (&world.tiles, drawn_ref, &dem),
-        sources,
-        (marker_sig, pacing),
-        &mut cache,
-    );
+    let structures =
+        collect_structures((&world.tiles, drawn_ref, &dem), sources, pacing, &mut cache);
     prune_entries(&mut cache.entries, sources);
     cache.last_all = Arc::clone(&structures.all);
     cache.precheck_key = if structures.deferred { None } else { precheck };

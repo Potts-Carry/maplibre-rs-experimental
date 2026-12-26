@@ -43,7 +43,7 @@ async fn stale_success(kind: Kind) {
 
 async fn stale_missing(kind: Kind) {
     for response in [
-        Response::Status(503),
+        Response::Status(500),
         Response::Status(404),
         Response::Corrupt,
     ] {

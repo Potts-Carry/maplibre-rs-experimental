@@ -258,7 +258,7 @@ async fn url_geojson_retries_a_transient_failure_and_then_renders() {
     test.frame(0);
     test.receive().await;
     assert_eq!(test.source.requests(), 1);
-    assert!(!test.loaded(), "a 503 leaves the tile without data");
+    assert!(!test.loaded(), "a 500 leaves the tile without data");
     test.source
         .set(Response::Bytes(WORLD_POLYGON.as_bytes().to_vec()));
     test.frame(999);
@@ -394,7 +394,7 @@ async fn set_data_does_not_cut_short_the_backoff_of_a_failing_tile() {
     assert_eq!(
         test.source.requests(),
         1,
-        "the first attempt failed with a 503"
+        "the first attempt failed with a 500"
     );
     test.context
         .set_geojson_data("shapes", crate::style::source::GeoJsonData::Url(url))

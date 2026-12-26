@@ -6,12 +6,13 @@ use std::sync::{Arc, Mutex};
 
 use super::super::HeadlessMap;
 use crate::{
-    headless::create_headless_renderer_with_loader,
+    headless::{create_headless_renderer_with_loader, environment::HeadlessEnvironment},
     io::{
         resource_loader::SharedLoader,
         source_client::{HttpClient, SourceFetchError},
     },
     map::RenderPlugin,
+    plugin::Plugin,
     render::frame_signals::ResourceReady,
     sdf::SdfPlugin,
     style::Style,
@@ -28,6 +29,8 @@ mod horizon;
 mod line_ground;
 mod motion;
 mod mvt;
+#[cfg(feature = "experimental")]
+mod overlay;
 mod provided;
 mod retry;
 
@@ -235,6 +238,16 @@ impl SymbolMap {
 
     /// A map fetching from `server` into a target of `size` device pixels.
     pub(super) async fn serving_sized(style: Style, server: AssetServer, size: [u32; 2]) -> Self {
+        Self::with_plugins(style, server, size, Vec::new()).await
+    }
+
+    /// The same with `more` plugins after the usual ones.
+    async fn with_plugins(
+        style: Style,
+        server: AssetServer,
+        size: [u32; 2],
+        more: Vec<Box<dyn Plugin<HeadlessEnvironment>>>,
+    ) -> Self {
         let (kernel, renderer) = create_headless_renderer_with_loader(
             size[0],
             size[1],
@@ -243,24 +256,20 @@ impl SymbolMap {
         )
         .await
         .expect("renderer");
-        let map = HeadlessMap::new(
-            style,
-            renderer,
-            kernel,
-            vec![
-                Box::new(RenderPlugin),
-                Box::new(crate::raster::RasterPlugin::<
-                    crate::raster::DefaultRasterTransferables,
-                >::default()),
-                Box::new(crate::background::BackgroundPlugin),
-                Box::new(crate::map::TerrainPlugin::<
-                    crate::terrain::DefaultDemTransferables,
-                >::default()),
-                Box::new(VectorPlugin::<DefaultVectorTransferables>::default()),
-                Box::new(SdfPlugin::<DefaultVectorTransferables>::default()),
-            ],
-        )
-        .expect("map");
+        let mut plugins: Vec<Box<dyn Plugin<HeadlessEnvironment>>> = vec![
+            Box::new(RenderPlugin),
+            Box::new(crate::raster::RasterPlugin::<
+                crate::raster::DefaultRasterTransferables,
+            >::default()),
+            Box::new(crate::background::BackgroundPlugin),
+            Box::new(crate::map::TerrainPlugin::<
+                crate::terrain::DefaultDemTransferables,
+            >::default()),
+            Box::new(VectorPlugin::<DefaultVectorTransferables>::default()),
+            Box::new(SdfPlugin::<DefaultVectorTransferables>::default()),
+        ];
+        plugins.extend(more);
+        let map = HeadlessMap::new(style, renderer, kernel, plugins).expect("map");
         Self {
             map,
             server,

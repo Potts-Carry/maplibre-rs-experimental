@@ -6,7 +6,7 @@ use std::{
     vec::IntoIter,
 };
 
-use super::source::Source;
+use super::source::{healthy_url, Source};
 use crate::{
     context::MapContext,
     coords::{WorldCoords, Zoom},
@@ -136,7 +136,7 @@ impl Kind {
             json["terrain"] = serde_json::json!({"source":"source"});
         }
         if multiple {
-            json["sources"]["healthy"] = serde_json::json!({"type":"raster","tiles":[format!("{url}/healthy/{{z}}/{{x}}/{{y}}")],"maxzoom":0});
+            json["sources"]["healthy"] = serde_json::json!({"type":"raster","tiles":[format!("{}/healthy/{{z}}/{{x}}/{{y}}", healthy_url(url))],"maxzoom":0});
             json["layers"]
                 .as_array_mut()
                 .expect("layers")
@@ -241,6 +241,9 @@ impl Fixture {
         }
     }
     pub fn frame(&mut self, millis: u64) {
+        if let Some(loader) = &self.kernel.apc().config.loader {
+            loader.set_pause_time(Duration::from_millis(millis));
+        }
         self.context
             .world
             .resources
@@ -300,7 +303,7 @@ fn vector_style(url: &str, multiple: bool) -> Style {
         "sources":{"source":{"type":"vector","tiles":[format!("{url}/unstable/{{z}}/{{x}}/{{y}}")],"maxzoom":0}},
         "layers":[{"id":"land","source":"source","source-layer":"land","type":"fill","paint":{"fill-color":"#00ff00"}}]});
     if multiple {
-        json["sources"]["healthy"] = serde_json::json!({"type":"vector","tiles":[format!("{url}/healthy/{{z}}/{{x}}/{{y}}")],"maxzoom":0});
+        json["sources"]["healthy"] = serde_json::json!({"type":"vector","tiles":[format!("{}/healthy/{{z}}/{{x}}/{{y}}", healthy_url(url))],"maxzoom":0});
         json["layers"].as_array_mut().expect("layers").insert(0, serde_json::json!({"id":"healthy","source":"healthy","source-layer":"land","type":"fill","paint":{"fill-color":"#ff0000"}}));
     }
     serde_json::from_value(json).expect("vector style")

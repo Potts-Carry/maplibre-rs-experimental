@@ -22,7 +22,7 @@ async fn retained_then_empty(empty: Vec<u8>) {
     deliver(&mut test, Response::Bytes(tile())).await;
     let original = frames.render(&mut test);
     render::assert_green(&original);
-    deliver(&mut test, Response::Status(503)).await;
+    deliver(&mut test, Response::Status(500)).await;
     assert!(test.loaded(), "failed refresh keeps a usable covering");
     assert_eq!(frames.render(&mut test), original, "failure keeps pixels");
     deliver(&mut test, Response::Bytes(empty)).await;

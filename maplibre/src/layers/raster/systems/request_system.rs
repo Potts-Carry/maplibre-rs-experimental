@@ -178,6 +178,9 @@ impl<E: Environment, T: RasterTransferables> RequestSystem<E, T> {
             world,
             style.cached_has_media_sources(),
         );
+        if let Some(multi) = multi {
+            memo::want_due_in_hidden_views(&mut acc, multi, all_sources, style, world);
+        }
         let mut deferred = false;
         let mut frame_style = FrameStyle::new(style);
         let wanted = std::mem::take(&mut acc.wanted);

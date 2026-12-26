@@ -224,6 +224,30 @@ impl RasterRequestMemo {
     }
 }
 
+/// Appends the tiles of views left out of this frame whose retry is due, each for the sources
+/// that have tiles there.
+pub(super) fn want_due_in_hidden_views(
+    acc: &mut WantedTilesAcc,
+    multi: &MultiViewExtractCovering,
+    sources: &[RasterSourceId],
+    style: &Style,
+    world: &World,
+) {
+    let hidden = &multi.skipped_wanted_raster;
+    for coords in tile_retry::due_in_hidden_views(world, RequestKind::Raster, hidden) {
+        acc.sources_by_coord.entry(coords).or_default();
+        for source in sources {
+            let (minzoom, bounds, maxzoom) = super::source_tile_constraints(source, style);
+            if (minzoom..=maxzoom).contains(&u8::from(coords.z))
+                && bounds.is_none_or(|b| crate::io::tile_sources::tile_in_bounds(coords, b))
+            {
+                super::record_wanted_source(&mut acc.sources_by_coord, coords, source);
+            }
+        }
+        acc.wanted.push(coords);
+    }
+}
+
 pub(super) fn coarse_raster_ancestor(
     coords: WorldTileCoords,
     minzoom: u8,

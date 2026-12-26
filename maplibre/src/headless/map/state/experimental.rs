@@ -36,6 +36,17 @@ impl HeadlessMap {
         crate::render::frame_signals::mark_dirty(&mut self.map_context.world);
     }
 
+    /// Replaces the triangles drawn above the map's symbols from the next frame on; see
+    /// [`HostOverlay::set_above_symbols`](crate::overlay::HostOverlay::set_above_symbols).
+    pub fn set_overlay_above_symbols(&mut self, mesh: OverlayMesh) {
+        self.map_context
+            .world
+            .resources
+            .get_or_init_mut::<HostOverlay>()
+            .set_above_symbols(mesh);
+        crate::render::frame_signals::mark_dirty(&mut self.map_context.world);
+    }
+
     /// Replaces the non-tiled geodesic polylines and waypoint/nadir markers drawn in
     /// [`OVERLAY_PASS`](crate::overlay::OVERLAY_PASS). Does not modify `Style` or invalidate
     /// terrain drapes, and only marks the map dirty when `scene` changed.
