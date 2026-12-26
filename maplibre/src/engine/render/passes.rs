@@ -1,6 +1,7 @@
 //! Render graph execution, render phases, main/translucent passes, depth copy, and commands.
 
 pub(crate) mod depth_copy;
+pub(crate) mod encoder_pool;
 pub mod graph;
 pub(crate) mod graph_runner;
 #[cfg(feature = "headless")]

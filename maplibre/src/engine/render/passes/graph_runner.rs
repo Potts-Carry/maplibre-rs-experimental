@@ -31,7 +31,12 @@ pub(crate) fn run_graph(
     {
         #[cfg(feature = "trace")]
         let _span = tracing::info_span!("submit_graph_commands").entered();
-        queue.submit([render_context.command_encoder.finish()]);
+        let RenderContext {
+            command_encoder,
+            finished,
+            ..
+        } = render_context;
+        queue.submit(finished.finish(command_encoder));
     }
     if let Some(callbacks) = world.resources.get::<AfterSubmitCallbacks>() {
         callbacks.run(world);
