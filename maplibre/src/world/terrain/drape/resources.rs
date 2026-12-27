@@ -147,6 +147,14 @@ pub struct DrapeScratch {
     pub depth_stencil: Texture,
 }
 
+/// Drape passes clear these attachments and discard them, so a tile-based GPU need not back
+/// them with memory. Browsers may not know the flag yet.
+const SCRATCH_USAGE: wgpu::TextureUsages = if cfg!(target_arch = "wasm32") {
+    wgpu::TextureUsages::RENDER_ATTACHMENT
+} else {
+    wgpu::TextureUsages::RENDER_ATTACHMENT.union(wgpu::TextureUsages::TRANSIENT_ATTACHMENT)
+};
+
 /// Pipeline, mesh, textures and per-frame draws of the terrain.
 pub struct TerrainResources {
     pipeline: wgpu::RenderPipeline,
@@ -335,7 +343,7 @@ impl TerrainResources {
                 edge_px,
                 edge_px,
                 self.msaa,
-                wgpu::TextureUsages::RENDER_ATTACHMENT,
+                SCRATCH_USAGE,
             )
         });
         let depth_stencil = Texture::new(
@@ -345,7 +353,7 @@ impl TerrainResources {
             edge_px,
             edge_px,
             self.msaa,
-            wgpu::TextureUsages::RENDER_ATTACHMENT,
+            SCRATCH_USAGE,
         );
         self.drape_scratches.push((
             edge_px,
